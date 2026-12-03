@@ -1,0 +1,84 @@
+/**
+ * Které digitální produkty umíme změřit, a jak se jmenují v GA4.
+ *
+ * WHY A TABLE AND NOT ONE CONSTANT
+ * --------------------------------
+ * Vánoční kuchařka je první, ne poslední. Další kuchařka nebo e-book
+ * znamená jednu položku sem a jednu proměnnou prostředí s jejím ID ve
+ * SimpleShopu - žádný druhý webhook, žádná druhá implementace purchase.
+ *
+ * KLÍČ TABULKY JE NÁŠ, ID JE SIMPLESHOPU
+ * --------------------------------------
+ * `productKey` je náš vlastní stabilní řetězec (jde do analytiky a do
+ * databáze). `externalProductIdEnvVar` říká, ve které proměnné prostředí je
+ * SKUTEČNÉ interní ID produktu ve SimpleShopu - to je číslo z jejich
+ * administrace, které webhook posílá jako {id_product}, a NENÍ to klíč
+ * prodejního formuláře (`LrpNl`). Ty dvě věci se vědomě nikde nespojují: s
+ * klíčem formuláře se v administraci nic nedohledá a webhook ho neposílá.
+ *
+ * ID v proměnné prostředí, a ne v kódu, protože ho nelze uhodnout - musí se
+ * přečíst v administraci SimpleShopu a ověřit proti skutečnému dokladu.
+ */
+
+/** Jedna položka GA4 `items`, přesně jak ji GA4 i Meta očekávají. */
+export type PurchaseItem = {
+  item_id: string;
+  item_name: string;
+  item_category: string;
+  price: number;
+  quantity: number;
+};
+
+export type ProductRule = {
+  /** Náš klíč. Objeví se v databázi a v `product_key` konverze. */
+  productKey: string;
+  /** Proměnná prostředí s interním ID produktu ve SimpleShopu. */
+  externalProductIdEnvVar: string;
+  /** Klíč prodejního formuláře - jen pro dohledání, nikdy pro ověřování. */
+  formKey: string;
+  /** Cena, kterou očekáváme. Doklad, který říká něco jiného, konverzi nevykáže. */
+  expectedValue: number;
+  expectedCurrency: string;
+  item: PurchaseItem;
+};
+
+export const PRODUCT_RULES: readonly ProductRule[] = [
+  {
+    productKey: "vanocni-kucharka",
+    externalProductIdEnvVar: "SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID",
+    formKey: "LrpNl",
+    expectedValue: 197,
+    expectedCurrency: "CZK",
+    item: {
+      item_id: "vanocni-kucharka",
+      item_name: "Vánoční kuchařka Fit bez času",
+      item_category: "kucharky",
+      price: 197,
+      quantity: 1,
+    },
+  },
+];
+
+export function findProductRuleByKey(productKey: string): ProductRule | null {
+  return PRODUCT_RULES.find((rule) => rule.productKey === productKey) ?? null;
+}
+
+/**
+ * Najde produkt podle ID, které přišlo ve webhooku. Čte proměnné prostředí,
+ * takže produkt bez nastaveného ID se nikdy nenajde - a to je úmysl: dokud
+ * ID nikdo neověřil v administraci, nesmí se za ten produkt nic vykázat.
+ */
+export function findProductRuleByExternalProductId(
+  externalProductId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): ProductRule | null {
+  const wanted = externalProductId.trim();
+  if (!wanted) return null;
+
+  for (const rule of PRODUCT_RULES) {
+    const configured = env[rule.externalProductIdEnvVar]?.trim();
+    if (configured && configured === wanted) return rule;
+  }
+
+  return null;
+}

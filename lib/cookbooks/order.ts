@@ -32,6 +32,14 @@ export const CHRISTMAS_COOKBOOK_ORDER_PATH = "/objednavka/vanocni-kucharka";
 export const CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY = "LrpNl";
 
 /**
+ * Jak se tenhle produkt jmenuje v měření. Je to týž řetězec jako GA4
+ * `item_id` níž a jako klíč v lib/purchases/products.ts, protože jedna
+ * objednávka, jedna položka v reportu a jedno pravidlo na serveru musí
+ * mluvit o tomtéž produktu.
+ */
+export const COOKBOOK_PRODUCT_KEY = "vanocni-kucharka";
+
+/**
  * Everything the order page says in its own words. It is three lines: she
  * arrived having already decided, so the page has nothing left to sell and
  * the form should start as high up the screen as it can.
@@ -56,7 +64,7 @@ export const COOKBOOK_BEGIN_CHECKOUT = {
   value: COOKBOOK_PRICE_AMOUNT,
   items: [
     {
-      item_id: "vanocni-kucharka",
+      item_id: COOKBOOK_PRODUCT_KEY,
       item_name: COOKBOOK_ORDER_PAGE.product,
       item_category: "kucharky",
       price: COOKBOOK_PRICE_AMOUNT,

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { CheckoutAttribution } from "@/components/analytics/checkout-attribution";
 import { SimpleShopForm } from "@/components/cookbooks/SimpleShopForm";
 import {
   CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY,
   COOKBOOK_BEGIN_CHECKOUT,
   COOKBOOK_ORDER_PAGE,
+  COOKBOOK_PRODUCT_KEY,
 } from "@/lib/cookbooks/order";
 import { SITE_NAME } from "@/lib/seo";
 
@@ -81,6 +83,12 @@ export default function ChristmasCookbookOrderPage() {
             beginCheckout={COOKBOOK_BEGIN_CHECKOUT}
           />
         </div>
+
+        {/* Nic nevykresluje a nic neměří. Jen řekne našemu serveru, kdo se
+            dívá na formulář - GA4 client_id, _fbp, UTM a stav souhlasu -
+            protože až webhook o zaplacení přijde, nebude to vědět nikdo.
+            Viz components/analytics/checkout-attribution.tsx. */}
+        <CheckoutAttribution productKey={COOKBOOK_PRODUCT_KEY} />
 
         {/* Checked in the form's own output: the only link inside it goes to
             SimpleShop.cz, so without this line there is no way from a
