@@ -166,6 +166,22 @@ test("KUCHARKA 6: the 23./24. December plan is gone from the sales story, sectio
   }
   // And no empty section was left behind where it used to be.
   assert.ok(!/\{\/\* 4\. The main argument/.test(PAGE));
+  // The gallery is a client component, so every string in the preview
+  // assets - the internal hand-off label included - is serialised into the
+  // page's HTML payload. An internal note about the two days ships with the
+  // page just as surely as a paragraph would, so it is covered here too.
+  for (const preview of COOKBOOK_PREVIEWS) {
+    for (const [field, text] of [
+      ["requirement", preview.requirement],
+      ["alt", preview.alt],
+      ["caption", preview.caption],
+    ] as const) {
+      assert.ok(
+        !/23\.|24\. prosince|plán přípravy/i.test(text),
+        `${preview.id}.${field} is sent to the browser, so it must not plan the two days either`,
+      );
+    }
+  }
 });
 
 test("KUCHARKA 7: the objection comes first in the FAQ, and the questions feed the schema", () => {

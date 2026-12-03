@@ -123,8 +123,8 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
     emphasis: false,
     src: `${DIR}/ukazka-stedry-vecer-s-kaprem.webp`,
     requirement:
-      "Náhled menu Štědrý večer s kaprem – přehled menu, nákupní seznam pro čtyři a plán přípravy na 23. a 24. prosince. Nejdůležitější ukázka na stránce, musí být čitelná i na telefonu.",
-    alt: "Ukázka z kuchařky: menu Štědrý večer s kaprem s nákupním seznamem a plánem přípravy",
+      "Náhled menu Štědrý večer s kaprem – přehled celého menu a nákupní seznam pro čtyři osoby. Nejhustší strana z celé ukázky, musí být čitelná i na telefonu.",
+    alt: "Ukázka z kuchařky: menu Štědrý večer s kaprem a nákupní seznam pro čtyři osoby",
     width: 1786,
     height: 2526,
     // The menu page ends about three quarters down; the rest is blank
