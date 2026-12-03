@@ -571,6 +571,22 @@ export default function ChristmasCookbookPage() {
                 className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[var(--color-accent-purple)] opacity-[0.14] blur-3xl"
               />
               <div className="relative mx-auto max-w-3xl">
+                {/* The cover again, at the one place where she is deciding
+                    and the hero is 9 000 px behind her. No placeholder
+                    here: if the export is ever missing, the hero already
+                    says so, and a second stand-in on the closing offer
+                    would be noise rather than a hand-off note. */}
+                {ASSETS.cover.available && (
+                  <Image
+                    src={ASSETS.cover.src}
+                    alt={ASSETS.cover.alt}
+                    width={ASSETS.cover.width}
+                    height={ASSETS.cover.height}
+                    loading="lazy"
+                    sizes="12rem"
+                    className="mx-auto mb-9 h-auto w-36 rounded-[0.6rem] shadow-[0_24px_55px_-24px_rgba(60,20,90,0.5)] sm:w-44"
+                  />
+                )}
                 <h2
                   id="cookbook-closing-heading"
                   className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"

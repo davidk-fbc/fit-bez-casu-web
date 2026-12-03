@@ -233,6 +233,16 @@ test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () =>
   assert.match(PAGE, /COOKBOOK_CLOSING\.items\.map/);
   const closing = PAGE.slice(PAGE.indexOf("cookbook-closing-heading"));
   assert.ok(closing.includes("cookbook_final_buy"), "the closing offer carries the last buy button");
+  // The product is shown again where she decides - the real cover, never a
+  // stand-in: on a page this long the hero is thousands of pixels behind.
+  const closingBlock = PAGE.slice(PAGE.indexOf("9. Closing offer"));
+  assert.ok(
+    closingBlock.indexOf("ASSETS.cover.src") < closingBlock.indexOf('id="cookbook-closing-heading"'),
+    "the cover comes before the closing heading",
+  );
+  assert.match(closingBlock, /ASSETS\.cover\.available && \(/);
+  assert.match(closingBlock, /src=\{ASSETS\.cover\.src\}/);
+  assert.ok(!closingBlock.includes("PlaceholderImage"), "no second stand-in cover");
 });
 
 test("KUCHARKA 9: both checkout states work off one switch - live links, or inactive buttons, never a fake link", () => {
