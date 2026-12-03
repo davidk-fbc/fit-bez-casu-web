@@ -255,19 +255,16 @@ export default function ChristmasCookbookPage() {
           className="bg-[#fdf6ec] py-[var(--space-section)]"
         >
           <Container>
-            <div className="max-w-3xl">
-              <h2
-                id="cookbook-anatomy-heading"
-                className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
-              >
-                {COOKBOOK_ANATOMY.heading}
-              </h2>
-              <p className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
-                {COOKBOOK_ANATOMY.text}
-              </p>
-            </div>
+            <h2
+              id="cookbook-anatomy-heading"
+              className="max-w-3xl text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
+            >
+              {COOKBOOK_ANATOMY.heading}
+            </h2>
 
-            <ol className="mt-12 grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Three across from md up, stacked below it - at no width does
+                the row end in an empty cell where the fourth point was. */}
+            <ol className="mt-12 grid min-w-0 gap-6 md:grid-cols-3">
               {COOKBOOK_ANATOMY.items.map((item, index) => (
                 <li
                   key={item.id}

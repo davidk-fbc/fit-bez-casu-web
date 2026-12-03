@@ -60,52 +60,48 @@ export const COOKBOOK_HERO = {
   // is exactly what the book is for.
   promise: "Co letos přidáš na tác k vanilkovým rohlíčkům?",
   intro:
-    "Fíkové kuličky v kokosu, čokoládové kostky s perníkovým kořením nebo medové perníčky. Vybereš si z 22 druhů cukroví a upečeš k nim i domácí vánočku.",
+    "Vyber si z 22 druhů pečeného i nepečeného cukroví. K tomu si můžeš upéct domácí vánočku, vybrat si ze tří štědrovečerních menu pro čtyři a připravit třeba domácí vaječňák.",
   previewLinkLabel: "Prolistovat ukázku",
   formatNote: "Elektronická kuchařka v PDF · 49 stran · 40 receptů",
 } as const;
 
 export const COOKBOOK_PREVIEW_SECTION = {
-  heading: "Prolistuj si tři strany dřív, než ji koupíš",
+  heading: "Prolistuj si kuchařku dřív, než ji koupíš",
   text:
-    "Tohle jsou celé strany z kuchařky, přesně jak je dostaneš. Otevři si kteroukoli a přečti si gramáže surovin, číslovaný postup i časy – zvlášť přípravu, pečení a odležení.",
+    "Otevři si ukázku vanilkových rohlíčků, štědrovečerního menu s kaprem nebo horkého jablečného punče s pomerančem.",
   zoomHint: "Klepnutím náhled zvětšíš.",
 } as const;
 
 /**
  * The real answer to "a recipe is free on the internet", written as a
- * section rather than a slogan. Each of the four points is visible in the
- * previews right above it, so she can verify the whole section in ten
- * seconds without taking our word for anything.
+ * section rather than a slogan. Three points, each one read straight off
+ * the vanilkové rohlíčky page in the gallery right above it - the dough
+ * resting overnight, the three gram amounts, the numbered steps - so she
+ * can check the whole section in ten seconds without taking our word for
+ * anything. It explains rather than lectures: the lead paragraph and the
+ * point about finding your way around the book were cut because by this
+ * scroll position she has already seen the pages.
  */
 export const COOKBOOK_ANATOMY = {
   heading: "Jak je napsaný každý recept",
-  text:
-    "Ukázky nahoře nejsou tři vybrané strany navíc. Takhle vypadá v kuchařce každý recept – a přesně v tomhle se liší od receptu, který si najdeš mezi deseti reklamami.",
   items: [
     {
-      id: "kategorie",
-      title: "Víš, kde v kuchařce jsi",
-      text:
-        "V záhlaví strany je kategorie – pečené cukroví, štědrovečerní večeře, nealkoholické nápoje. V patičce odkaz zpátky na obsah, takže se v 49 stranách neztratíš.",
-    },
-    {
       id: "casy",
-      title: "Časy dopředu, ne až v půlce postupu",
+      title: "Časy znáš předem",
       text:
-        "Příprava, tepelná úprava, čas navíc a obtížnost. Čas navíc je ten, který tě zaskočí: u rohlíčků těsto přes noc, u punče půl hodiny táhnutí s kořením.",
+        "U vanilkových rohlíčků hned vidíš, že těsto potřebuje přes noc do lednice. Můžeš si ho tak připravit už večer před pečením.",
     },
     {
       id: "suroviny",
-      title: "Suroviny v gramech",
+      title: "Víš, kolik čeho potřebuješ",
       text:
-        "300 g mouky, 200 g másla, 1 žloutek. Žádná „hrst“ a „špetka“, takže podle seznamu rovnou nakoupíš a nemusíš nic odhadovat.",
+        "Na vanilkové rohlíčky si připravíš 300 g celozrnné špaldové mouky, 100 g mletých vlašských ořechů a 200 g másla.",
     },
     {
       id: "postup",
-      title: "Postup po číslovaných krocích",
+      title: "Postup máš krok za krokem",
       text:
-        "Ne jeden dlouhý odstavec. Když tě od linky odvolají a vrátíš se po půl hodině, poznáš, u kterého kroku jsi skončila.",
+        "Když musíš od těsta na chvíli odběhnout, podle číslovaných kroků snadno najdeš místo, kde jsi skončila.",
     },
   ],
 } as const;
@@ -179,9 +175,9 @@ export const COOKBOOK_CONTENTS = [
  * four groups the shopping list is sorted into.
  */
 export const COOKBOOK_MENU_SECTION = {
-  heading: "Štědrý večer nakoupíš na jeden nákup",
+  heading: "Jeden nákupní seznam na celou štědrovečerní večeři",
   text:
-    "Každé ze tří menu je celá večeře pro čtyři osoby a patří k němu jeden nákupní seznam. Není to výpis surovin pod každým receptem zvlášť – je to jeden seznam na celý večer, rozdělený podle toho, kde co v obchodě najdeš.",
+    "Vyber si menu a máš pohromadě všechno, co potřebuješ nakoupit pro čtyři. Seznam je rozdělený podle toho, kde suroviny v obchodě najdeš.",
   menuTitle: "Štědrý večer s kaprem",
   courses: [
     "Rybí polévka s kaprem a krutony",
@@ -247,7 +243,7 @@ export const COOKBOOK_FAQ = [
   {
     question: "Recepty si přece najdu na internetu zdarma. Proč kupovat kuchařku?",
     answer:
-      "Podívej se do ukázky výš – vidíš celou stranu tak, jak ji dostaneš. Suroviny máš v gramech na jednom místě, postup je rozepsaný po krocích a časy jsou zvlášť na přípravu, pečení a odležení, takže dopředu poznáš, co je potřeba udělat den předem.",
+      "Když si vybereš jedno ze tří štědrovečerních menu, máš rovnou pohromadě recepty i společný nákupní seznam pro čtyři. U cukroví zase předem vidíš, kolik času zabere příprava, pečení a odležení těsta. Obojí si můžeš prohlédnout v ukázkách výš.",
   },
   {
     question: "V jaké podobě kuchařku dostanu?",

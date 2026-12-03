@@ -86,10 +86,11 @@ test("KUCHARKA 2: Kuchařky is in the navigation, right next to Jídelníček, a
 test("KUCHARKA 3: the first screen names the product, makes you hungry, and carries the price only in the button", () => {
   assert.equal(COOKBOOK_HERO.title, "Vánoční kuchařka Fit bez času");
   assert.equal(COOKBOOK_HERO.promise, "Co letos přidáš na tác k vanilkovým rohlíčkům?");
-  // Concrete pieces, not a count - the one thing every Czech Christmas
-  // cookbook funnel we looked at does on its first screen.
-  for (const example of ["Fíkové kuličky", "čokoládové kostky", "perníčky"]) {
-    assert.ok(COOKBOOK_HERO.intro.includes(example), `the intro must name ${example}`);
+  // The first screen names all four parts of the book, not just the
+  // cukroví - somebody arriving cold has to see that the štědrovečerní
+  // menu and the drinks are in there too, not only a tray of biscuits.
+  for (const part of ["22 druhů", "vánočku", "štědrovečerních menu", "vaječňák"]) {
+    assert.ok(COOKBOOK_HERO.intro.includes(part), `the intro must name ${part}`);
   }
   assert.ok(COOKBOOK_HERO.intro.length < 220, "the first screen is not a wall of text");
   assert.equal(COOKBOOK_HERO.previewLinkLabel, "Prolistovat ukázku");
@@ -208,7 +209,7 @@ test("KUCHARKA 7: the objection comes first in the FAQ, and the questions feed t
   // Answered only with what she can check for herself in the preview - no
   // "saves you hours" claim, which is what the competitors reach for.
   const answer = COOKBOOK_FAQ[0].answer;
-  for (const proof of ["ukázky", "gramech", "krocích", "odležení"]) {
+  for (const proof of ["nákupní seznam", "příprava, pečení a odležení", "ukázkách výš"]) {
     assert.ok(answer.includes(proof), `the answer must point at ${proof}`);
   }
   assert.ok(!/ušetř|spoustu času|hodiny/i.test(answer), "no vague time-saving claim");
@@ -378,7 +379,12 @@ test("KUCHARKA 14: the three previews are the real pages and the rohlíčky page
   assert.match(GALLERY, /Zvětšit ukázku/);
   assert.match(GALLERY, /event\.key === "Escape"/);
   assert.match(GALLERY, /aria-label="Zavřít ukázku"/);
-  assert.equal(COOKBOOK_PREVIEW_SECTION.heading, "Prolistuj si tři strany dřív, než ji koupíš");
+  assert.equal(COOKBOOK_PREVIEW_SECTION.heading, "Prolistuj si kuchařku dřív, než ji koupíš");
+  // The lead line names the three pages she can actually open.
+  for (const preview of COOKBOOK_PREVIEWS) {
+    const word = preview.id === "rohlicky" ? "rohlíčků" : preview.id === "stedry-vecer" ? "kaprem" : "punče";
+    assert.ok(COOKBOOK_PREVIEW_SECTION.text.includes(word), `the line must name the ${preview.id} preview`);
+  }
 });
 
 test("KUCHARKA 15: the paid PDF is never served from /public, and nothing on the page links one", () => {
@@ -433,15 +439,21 @@ test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the
 
 test("KUCHARKA 17: the free-recipe objection is answered as a section, and every point of it is in the previews", () => {
   // This is the section that has to earn 197 Kč against a free recipe. It
-  // sits right under the gallery, and each of its four points is visible on
-  // the preview pages above it - no claim here needs to be believed.
-  assert.equal(COOKBOOK_ANATOMY.items.length, 4);
+  // sits right under the gallery, and each of its three points is read off
+  // the vanilkové rohlíčky page above it - no claim here needs to be
+  // believed. It carries no lead paragraph: by this point she has seen the
+  // pages, and the section explains instead of introducing itself.
+  assert.equal(COOKBOOK_ANATOMY.items.length, 3);
   assert.deepEqual(
     COOKBOOK_ANATOMY.items.map((item) => item.id),
-    ["kategorie", "casy", "suroviny", "postup"],
+    ["casy", "suroviny", "postup"],
   );
+  assert.ok(!("text" in COOKBOOK_ANATOMY), "the section opens with its points, not a paragraph");
+  assert.ok(!PAGE.includes("COOKBOOK_ANATOMY.text"), "and the page renders no lead paragraph");
+  // Three points must not leave a hole where the fourth one was.
+  assert.match(PAGE, /className="mt-12 grid min-w-0 gap-6 md:grid-cols-3"/);
   const anatomy = COOKBOOK_ANATOMY.items.map((item) => `${item.title} ${item.text}`).join(" ");
-  for (const proof of ["obsah", "Příprava", "obtížnost", "300 g", "číslovaný"]) {
+  for (const proof of ["přes noc", "300 g", "číslovan"]) {
     assert.ok(
       new RegExp(proof, "i").test(anatomy),
       `the section must point at ${proof}, which the preview shows`,
@@ -449,6 +461,9 @@ test("KUCHARKA 17: the free-recipe objection is answered as a section, and every
   }
   // No vague value claims: this section proves, it does not promise.
   assert.ok(!/ušetří|zvládneš to levou|bez práce|rychle a snadno/i.test(anatomy));
+  // Dropped on purpose: the cookbook does use "hrst" in places, so the
+  // page must not claim it never does.
+  assert.ok(!/hrst|špetka/i.test(code(COPY)), "no claim about words the cookbook may well use");
   assert.match(PAGE, /COOKBOOK_ANATOMY\.items\.map/);
   assert.match(PAGE, /id="cookbook-anatomy-heading"/);
 });
@@ -469,6 +484,8 @@ test("KUCHARKA 18: the menu section names only what is on the preview page, and 
     "Ze spíže",
   ]);
   assert.equal(COOKBOOK_MENU_SECTION.listTitle, "Nákup pro 4 osoby");
+  assert.equal(COOKBOOK_MENU_SECTION.heading, "Jeden nákupní seznam na celou štědrovečerní večeři");
+  assert.ok(COOKBOOK_MENU_SECTION.text.length < 170, "the lead line stays one breath long");
   // Still no day plan anywhere in the section that used to carry it.
   const menu = Object.values(COOKBOOK_MENU_SECTION).flat().join(" ");
   assert.ok(!/23\.|24\.|prosince/i.test(menu), "the menu section must not plan the two days");
