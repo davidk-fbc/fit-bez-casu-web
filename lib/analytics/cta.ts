@@ -20,16 +20,17 @@ export type CtaLocation =
   | "home_paths"
   | "home_app"
   | "home_final_cta"
-  // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Five surfaces
-  // kept apart deliberately: the hero button at the top, the button under
-  // the contents of the book, the one under "pro koho kuchařka je" halfway
-  // down the page, the closing offer, and opening a preview - the last one
-  // is not a purchase intent at all, so it must stay distinguishable from
-  // the four that are. Each location is named after the place the visitor
+  // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Six surfaces
+  // kept apart deliberately: the hero button at the top, the one right
+  // after she has read a whole real page of the book, the button under the
+  // contents, the one under "pro koho kuchařka je", the closing offer, and
+  // opening a preview - the last one is not a purchase intent at all, so it
+  // must stay distinguishable from the five that are. Each location is named after the place the visitor
   // actually clicked, so when a section moves or goes away, the name moves
   // with it. On a long page that is the whole point: it says how far she
   // had to read before she was convinced.
   | "cookbook_hero"
+  | "cookbook_after_preview"
   | "cookbook_contents"
   | "cookbook_audience"
   | "cookbook_final_cta"

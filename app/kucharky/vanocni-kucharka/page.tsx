@@ -10,6 +10,7 @@ import { CookbookPreviewGallery } from "@/components/cookbooks/CookbookPreviewGa
 import { ctaAttrs } from "@/lib/analytics/cta";
 import { resolveCookbookAssets } from "@/lib/cookbooks/assets";
 import {
+  COOKBOOK_AFTER_PREVIEW,
   COOKBOOK_ANATOMY,
   COOKBOOK_AUDIENCE,
   COOKBOOK_AUTHORS,
@@ -223,6 +224,20 @@ export default function ChristmasCookbookPage() {
               <CookbookPreviewGallery
                 previews={ASSETS.previews}
                 zoomHint={COOKBOOK_PREVIEW_SECTION.zoomHint}
+              />
+            </div>
+
+            {/* The ask at the highest point of interest on the page: she has
+                just read a whole page of the book. Before this, the next buy
+                button was four sections away. */}
+            <div className="mt-14 flex flex-col items-center gap-6 text-center">
+              <p className="max-w-2xl text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                {COOKBOOK_AFTER_PREVIEW.text}
+              </p>
+              <CookbookBuyButton
+                href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
+                id="cookbook_after_preview_buy"
+                location="cookbook_after_preview"
               />
             </div>
           </Container>
@@ -619,6 +634,24 @@ export default function ChristmasCookbookPage() {
                 </div>
                 <p className="mt-5 text-sm font-medium text-[var(--color-text-muted)] sm:text-base">
                   {COOKBOOK_HERO.formatNote}
+                </p>
+                {/* Somewhere to go other than away: this is the end of the
+                    page, and a visitor still deciding has nothing else to
+                    click. It is a read, not purchase intent, so it reports
+                    as cookbook_preview like the other two. */}
+                <p className="mt-4 text-sm font-medium text-[var(--color-text-muted)] sm:text-base">
+                  {COOKBOOK_CLOSING.undecided}{" "}
+                  <a
+                    href={`#${COOKBOOK_PREVIEW_ANCHOR}`}
+                    {...ctaAttrs({
+                      id: "cookbook_closing_preview_link",
+                      location: "cookbook_preview",
+                      target: "christmas_cookbook",
+                    })}
+                    className="font-semibold text-[var(--color-accent-purple)] underline decoration-[var(--color-accent-purple)]/35 underline-offset-4 transition hover:decoration-[var(--color-accent-purple)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent-purple)]"
+                  >
+                    {COOKBOOK_HERO.previewLinkLabel}
+                  </a>
                 </p>
               </div>
             </div>

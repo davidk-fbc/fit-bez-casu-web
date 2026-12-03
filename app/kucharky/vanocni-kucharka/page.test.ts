@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  COOKBOOK_AFTER_PREVIEW,
   COOKBOOK_ANATOMY,
   COOKBOOK_AUDIENCE,
   COOKBOOK_AUTHORS,
@@ -248,7 +249,7 @@ test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () =>
 test("KUCHARKA 9: both checkout states work off one switch - live links, or inactive buttons, never a fake link", () => {
   // One configuration place, used by every buy button.
   assert.match(PAGE, /CHRISTMAS_COOKBOOK_CHECKOUT_URL/);
-  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 4);
+  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 5);
   assert.ok(!code(PAGE).includes('href="#"'), 'no "#" buy link');
   assert.ok(!code(BUY_BUTTON).includes('"#"'), 'no "#" buy link');
   // Another product's cart would sell the wrong thing to somebody who came
@@ -283,20 +284,21 @@ test("KUCHARKA 9: both checkout states work off one switch - live links, or inac
   }
 });
 
-test("KUCHARKA 10: the five measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
+test("KUCHARKA 10: the six measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
   // A location is named after the place on the page, so a section that
   // moves or goes away takes its name with it.
   assert.ok(!/cookbook_menu/.test(PAGE), "no location left over from the deleted section");
   assert.ok(!/cookbook_menu/.test(readSource("../../../lib/analytics/cta.ts")));
   assert.match(PAGE, /id="cookbook_hero_buy"\s*\n\s*location="cookbook_hero"/);
+  assert.match(PAGE, /id="cookbook_after_preview_buy"\s*\n\s*location="cookbook_after_preview"/);
   assert.match(PAGE, /id="cookbook_contents_buy"\s*\n\s*location="cookbook_contents"/);
   // Added with the longer page: a visitor who only buys down here read four
   // more sections first, and the report has to be able to say so.
   assert.match(PAGE, /id="cookbook_audience_buy"\s*\n\s*location="cookbook_audience"/);
   assert.match(PAGE, /id="cookbook_final_buy"\s*\n\s*location="cookbook_final_cta"/);
-  assert.equal(PAGE.match(/location="cookbook_/g)?.length, 4, "four buy surfaces, no more");
-  // Both links down to the gallery are reads, not purchase intent.
-  assert.equal(PAGE.match(/location: "cookbook_preview"/g)?.length, 2);
+  assert.equal(PAGE.match(/location="cookbook_/g)?.length, 5, "five buy surfaces, no more");
+  // All three links down to the gallery are reads, not purchase intent.
+  assert.equal(PAGE.match(/location: "cookbook_preview"/g)?.length, 3);
   assert.match(GALLERY, /id: "cookbook_preview_open", location: "cookbook_preview"/);
   // The existing site-wide listener is what reports these; the page adds no
   // analytics of its own, and nothing here sends a purchase - a click on a
@@ -511,4 +513,31 @@ test("KUCHARKA 20: the page reads in the order the funnel needs, from appetite t
     return at;
   });
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "the sections are out of order");
+});
+
+test("KUCHARKA 21: the page asks for the sale where she is most interested, and leaves the undecided somewhere to go", () => {
+  // The gallery is the strongest moment on the page - she has just read a
+  // whole page of the book - and it used to be followed by four sections
+  // before the next button. The ask now sits right under it.
+  const gallery = PAGE.indexOf("<CookbookPreviewGallery");
+  const askAfterPreview = PAGE.indexOf('id="cookbook_after_preview_buy"');
+  const anatomy = PAGE.indexOf("cookbook-anatomy-heading");
+  assert.ok(gallery < askAfterPreview && askAfterPreview < anatomy, "the ask comes between the gallery and the next section");
+
+  // A reason to decide today that is true of the book rather than invented:
+  // the "čas navíc" row is printed on the preview pages above it.
+  assert.match(COOKBOOK_AFTER_PREVIEW.text, /čas navíc/);
+  assert.ok(
+    !/pouze|jen dnes|poslední|končí|zdraží|sleva/i.test(COOKBOOK_AFTER_PREVIEW.text),
+    "urgency comes from the baking, never from a made-up deadline",
+  );
+
+  // And the last thing on the page is not a dead end.
+  const closing = PAGE.slice(PAGE.indexOf("9. Closing offer"));
+  assert.ok(closing.includes("COOKBOOK_CLOSING.undecided"));
+  assert.ok(closing.includes('id: "cookbook_closing_preview_link"'));
+  assert.ok(
+    closing.indexOf('id="cookbook_final_buy"') < closing.indexOf("COOKBOOK_CLOSING.undecided"),
+    "the buy button comes first, the way back second",
+  );
 });

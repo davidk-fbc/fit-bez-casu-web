@@ -12,7 +12,11 @@ type CookbookBuyButtonProps = {
   /** Which of the buy surfaces this is. */
   location: Extract<
     CtaLocation,
-    "cookbook_hero" | "cookbook_contents" | "cookbook_audience" | "cookbook_final_cta"
+    | "cookbook_hero"
+    | "cookbook_after_preview"
+    | "cookbook_contents"
+    | "cookbook_audience"
+    | "cookbook_final_cta"
   >;
   className?: string;
 };

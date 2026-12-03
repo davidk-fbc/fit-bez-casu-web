@@ -110,6 +110,21 @@ export const COOKBOOK_ANATOMY = {
   ],
 } as const;
 
+/**
+ * The ask that goes directly under the gallery.
+ *
+ * Direct-response reason: she has just read a whole page of the book, which
+ * is the highest point of interest on the page, and until now the next buy
+ * button was four sections and some 4 000 px away. The line gives a reason
+ * to decide today without inventing one - the "čas navíc" row is printed on
+ * every recipe page she just looked at, so the earlier she picks, the more
+ * of them fit before Christmas. No countdown, no deadline, no scarcity.
+ */
+export const COOKBOOK_AFTER_PREVIEW = {
+  text:
+    "Vybrat si můžeš hned teď. U každého receptu je i čas navíc – těsto přes noc nebo odležení –, takže čím dřív si vybereš, tím víc toho do Vánoc stihneš.",
+} as const;
+
 export const COOKBOOK_CONTENTS_HEADING = "Co si letos připravíš?";
 
 /** Factual, countable, and deliberately not on the first screen. */
@@ -283,6 +298,10 @@ export const COOKBOOK_CLOSING = {
     "3 štědrovečerní menu pro čtyři, ke každému nákupní seznam",
     "8 vánočních nápojů, s alkoholem i bez",
   ],
+  // Somewhere to go other than away. The last button is the end of the
+  // page, and a visitor who is still deciding has nothing to click but the
+  // back button - so she is sent back to the one thing that decides it.
+  undecided: "Ještě váháš?",
 } as const;
 
 // One brand mention only - the product's own name already carries it, so no
