@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { useEffect } from "react";
 import { useConsent } from "@/components/consent/consent-provider";
+import { pushConsentUpdate } from "@/lib/analytics/consent";
 import type { GtagConsentParams, GtagFunction } from "@/lib/analytics/gtag-types";
 
 // Google Consent Mode v2 bridge for the Google Tag Manager container loaded
@@ -29,7 +30,10 @@ import type { GtagConsentParams, GtagFunction } from "@/lib/analytics/gtag-types
 //    previous visit (ConsentProvider resolves "loading" straight to
 //    "decided" on mount in that case). Fires again immediately, with no
 //    reload, whenever analytics/marketing change (accept/reject/save,
-//    including revoking a previously granted category).
+//    including revoking a previously granted category). Immediately after
+//    that update it pushes the `cookie_consent_update` event, which is what
+//    a GTM tag that may only run with consent can actually be triggered by -
+//    see lib/analytics/consent.ts for why the update alone is not enough.
 //
 // Two independent categories drive this: `analytics` (GA4, Microsoft
 // Clarity) maps to analytics_storage; `marketing` (Meta Pixel, Meta
@@ -72,10 +76,11 @@ export function ConsentMode() {
 
     const gtag = ensureGtagStub();
 
+    const analyticsState = analytics === "granted" ? "granted" : "denied";
     const marketingState = marketing === "granted" ? "granted" : "denied";
 
     const params: GtagConsentParams = {
-      analytics_storage: analytics === "granted" ? "granted" : "denied",
+      analytics_storage: analyticsState,
       ad_storage: marketingState,
       ad_user_data: marketingState,
       ad_personalization: marketingState,
@@ -85,6 +90,10 @@ export function ConsentMode() {
     };
 
     gtag("consent", "update", params);
+
+    // Strictly after the update: a tag triggered by this event must already
+    // see the new consent state when GTM checks whether it may run.
+    pushConsentUpdate({ analytics: analyticsState, marketing: marketingState });
   }, [status, analytics, marketing]);
 
   return (
