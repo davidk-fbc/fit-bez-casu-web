@@ -10,12 +10,17 @@ import { CookbookPreviewGallery } from "@/components/cookbooks/CookbookPreviewGa
 import { ctaAttrs } from "@/lib/analytics/cta";
 import { resolveCookbookAssets } from "@/lib/cookbooks/assets";
 import {
+  COOKBOOK_ANATOMY,
+  COOKBOOK_AUDIENCE,
+  COOKBOOK_AUTHORS,
   COOKBOOK_CLOSING,
   COOKBOOK_CONTENTS,
   COOKBOOK_CONTENTS_HEADING,
   COOKBOOK_FAQ,
   COOKBOOK_FAQ_HEADING,
   COOKBOOK_HERO,
+  COOKBOOK_MENU_SECTION,
+  COOKBOOK_NUMBERS,
   COOKBOOK_PAGE_DESCRIPTION,
   COOKBOOK_PAGE_TITLE,
   COOKBOOK_PREVIEW_ANCHOR,
@@ -223,7 +228,51 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 3. What is in it. Cukroví and the štědrovečerní menu are the two
+        {/* 3. Why this beats a free recipe - and every point of it is
+            visible in the three previews directly above, so the section can
+            be checked rather than believed. */}
+        <section
+          aria-labelledby="cookbook-anatomy-heading"
+          className="bg-[#fdf6ec] py-[var(--space-section)]"
+        >
+          <Container>
+            <div className="max-w-3xl">
+              <h2
+                id="cookbook-anatomy-heading"
+                className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
+              >
+                {COOKBOOK_ANATOMY.heading}
+              </h2>
+              <p className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                {COOKBOOK_ANATOMY.text}
+              </p>
+            </div>
+
+            <ol className="mt-12 grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {COOKBOOK_ANATOMY.items.map((item, index) => (
+                <li
+                  key={item.id}
+                  className="min-w-0 rounded-[var(--radius-card)] border border-[#ecdfd2] bg-white p-6 shadow-[0_18px_45px_-32px_rgba(60,30,80,0.4)] sm:p-7"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-accent-purple)]/10 text-base font-bold text-[var(--color-accent-purple)]"
+                  >
+                    {index + 1}
+                  </span>
+                  <h3 className="mt-5 text-balance text-lg font-bold leading-snug tracking-[-0.02em] text-[var(--color-text)] sm:text-xl">
+                    {item.title}
+                  </h3>
+                  <p className="mt-3 text-base leading-relaxed text-[var(--color-text-muted)]">
+                    {item.text}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </Container>
+        </section>
+
+        {/* 4. What is in it. Cukroví and the štědrovečerní menu are the two
             halves people buy this for, so they get the wide cards. */}
         <section
           aria-labelledby="cookbook-contents-heading"
@@ -236,6 +285,19 @@ export default function ChristmasCookbookPage() {
             >
               {COOKBOOK_CONTENTS_HEADING}
             </h2>
+
+            <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 border-y border-[#e7d9c8] py-8 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-4">
+              {COOKBOOK_NUMBERS.map((item) => (
+                <div key={item.label} className="min-w-0">
+                  <dt className="text-3xl font-bold tracking-[-0.03em] text-[var(--color-accent-purple)] sm:text-4xl">
+                    {item.value}
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium leading-snug text-[var(--color-text-muted)] sm:text-base">
+                    {item.label}
+                  </dd>
+                </div>
+              ))}
+            </dl>
 
             <ul className="mt-12 grid min-w-0 gap-6 lg:grid-cols-5">
               {COOKBOOK_CONTENTS.map((block) => {
@@ -296,7 +358,183 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 4. FAQ - the same dl/dt/dd shape the support pages use. */}
+        {/* 5. The menu half, opened up. Everything named here is on the
+            "Štědrý večer s kaprem" preview three sections above - the three
+            courses and the four groups the shopping list is sorted into. */}
+        <section
+          aria-labelledby="cookbook-menu-heading"
+          className="bg-[#fffaf4] py-[var(--space-section)]"
+        >
+          <Container>
+            <div className="max-w-3xl">
+              <h2
+                id="cookbook-menu-heading"
+                className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
+              >
+                {COOKBOOK_MENU_SECTION.heading}
+              </h2>
+              <p className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                {COOKBOOK_MENU_SECTION.text}
+              </p>
+            </div>
+
+            <div className="mt-12 grid min-w-0 gap-6 lg:grid-cols-2">
+              <div className="min-w-0 rounded-[var(--radius-card)] border border-[#ecdfd2] bg-white p-7 shadow-[0_22px_55px_-34px_rgba(60,30,80,0.4)] sm:p-9">
+                <h3 className="text-balance text-xl font-bold leading-snug tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
+                  {COOKBOOK_MENU_SECTION.menuTitle}
+                </h3>
+                <ol className="mt-6 space-y-4">
+                  {COOKBOOK_MENU_SECTION.courses.map((course, index) => (
+                    <li key={course} className="flex gap-4 text-base text-[var(--color-text)] sm:text-lg">
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-purple)]/10 text-sm font-bold text-[var(--color-accent-purple)]"
+                      >
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 leading-snug">{course}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-7 border-t border-[var(--color-border-light)] pt-6 text-base leading-relaxed text-[var(--color-text-muted)]">
+                  {COOKBOOK_MENU_SECTION.menuNote}
+                </p>
+              </div>
+
+              <div className="min-w-0 rounded-[var(--radius-card)] border border-[#e4d7f3] bg-[linear-gradient(135deg,#f7f0ff,#fdf6ec)] p-7 shadow-[0_22px_55px_-34px_rgba(60,30,80,0.4)] sm:p-9">
+                <h3 className="text-balance text-xl font-bold leading-snug tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
+                  {COOKBOOK_MENU_SECTION.listTitle}
+                </h3>
+                <ul className="mt-6 space-y-3">
+                  {COOKBOOK_MENU_SECTION.listGroups.map((group) => (
+                    <li
+                      key={group}
+                      className="rounded-full bg-white/80 px-5 py-3 text-base font-semibold text-[var(--color-text)] shadow-[0_8px_22px_-18px_rgba(60,30,80,0.5)]"
+                    >
+                      {group}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-7 text-base leading-relaxed text-[var(--color-text-muted)]">
+                  {COOKBOOK_MENU_SECTION.listNote}{" "}
+                  <a
+                    href={`#${COOKBOOK_PREVIEW_ANCHOR}`}
+                    {...ctaAttrs({
+                      id: "cookbook_shopping_preview_link",
+                      location: "cookbook_preview",
+                      target: "christmas_cookbook",
+                    })}
+                    className="font-semibold text-[var(--color-accent-purple)] underline decoration-[var(--color-accent-purple)]/35 underline-offset-4 transition hover:decoration-[var(--color-accent-purple)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent-purple)]"
+                  >
+                    {COOKBOOK_HERO.previewLinkLabel}
+                  </a>
+                </p>
+              </div>
+            </div>
+          </Container>
+        </section>
+
+        {/* 6. Who it is for - and who should not buy it. The second column
+            is deliberate: the one competitor aiming at the same visitor
+            sells through the fear of putting on weight over Christmas, and
+            we are not doing that, so it is said out loud. */}
+        <section
+          aria-labelledby="cookbook-audience-heading"
+          className="bg-[#faf2ff] py-[var(--space-section)]"
+        >
+          <Container>
+            <h2
+              id="cookbook-audience-heading"
+              className="max-w-3xl text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
+            >
+              {COOKBOOK_AUDIENCE.heading}
+            </h2>
+
+            <div className="mt-12 grid min-w-0 gap-6 lg:grid-cols-2">
+              <div className="min-w-0 rounded-[var(--radius-card)] border border-[#ecdfd2] bg-white p-7 shadow-[0_22px_55px_-34px_rgba(60,30,80,0.4)] sm:p-9">
+                <h3 className="text-xl font-bold tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
+                  {COOKBOOK_AUDIENCE.forTitle}
+                </h3>
+                <ul className="mt-6 space-y-4">
+                  {COOKBOOK_AUDIENCE.forItems.map((item) => (
+                    <li key={item} className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg">
+                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                        ✓
+                      </span>
+                      <span className="min-w-0">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="min-w-0 rounded-[var(--radius-card)] border border-[#e0d7ca] bg-[#fdf6ec] p-7 sm:p-9">
+                <h3 className="text-xl font-bold tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
+                  {COOKBOOK_AUDIENCE.againstTitle}
+                </h3>
+                <ul className="mt-6 space-y-4">
+                  {COOKBOOK_AUDIENCE.againstItems.map((item) => (
+                    <li
+                      key={item}
+                      className="flex gap-3 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
+                    >
+                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-text-muted)]">
+                        –
+                      </span>
+                      <span className="min-w-0">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-12 flex justify-center">
+              <CookbookBuyButton
+                href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
+                id="cookbook_audience_buy"
+                location="cookbook_audience"
+              />
+            </div>
+          </Container>
+        </section>
+
+        {/* 7. Who wrote it. Compact on purpose: at this point she is
+            deciding, not reading a profile. The round brand portrait is the
+            one the homepage already uses; the holiday snapshot from /o-nas
+            is a summer photo and fights a Christmas page. */}
+        <section
+          aria-labelledby="cookbook-authors-heading"
+          className="bg-[#fffaf4] py-[var(--space-section)]"
+        >
+          <Container>
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="relative mx-auto h-28 w-28 overflow-hidden rounded-full shadow-[0_20px_45px_-22px_rgba(60,30,80,0.55)] sm:h-32 sm:w-32">
+                <Image
+                  src="/images/about/klara-david.png"
+                  alt={COOKBOOK_AUTHORS.photoAlt}
+                  fill
+                  sizes="8rem"
+                  className="object-cover"
+                />
+              </div>
+              <h2
+                id="cookbook-authors-heading"
+                className="mt-8 text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl"
+              >
+                {COOKBOOK_AUTHORS.heading}
+              </h2>
+              {COOKBOOK_AUTHORS.paragraphs.map((paragraph) => (
+                <p
+                  key={paragraph}
+                  className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+          </Container>
+        </section>
+
+        {/* 8. FAQ - the same dl/dt/dd shape the support pages use. */}
         <section
           aria-labelledby="cookbook-faq-heading"
           className="bg-[linear-gradient(180deg,#fdf6ec_0%,#faf2ff_100%)] py-[var(--space-section)]"
@@ -321,7 +559,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 5. Closing offer. */}
+        {/* 9. Closing offer: what exactly is bought, then the last button. */}
         <section
           aria-labelledby="cookbook-closing-heading"
           className="bg-[#fffaf4] py-[var(--space-section)]"
@@ -342,7 +580,20 @@ export default function ChristmasCookbookPage() {
                 <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
                   {COOKBOOK_CLOSING.text}
                 </p>
-                <div className="mt-9 flex justify-center">
+                <ul className="mx-auto mt-8 max-w-xl space-y-3 text-left">
+                  {COOKBOOK_CLOSING.items.map((item) => (
+                    <li
+                      key={item}
+                      className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg"
+                    >
+                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                        ✓
+                      </span>
+                      <span className="min-w-0">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-10 flex justify-center">
                   <CookbookBuyButton
                     href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
                     id="cookbook_final_buy"

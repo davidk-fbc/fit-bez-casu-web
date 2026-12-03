@@ -10,7 +10,10 @@ type CookbookBuyButtonProps = {
   /** Stable id for this particular button - never generated. */
   id: string;
   /** Which of the buy surfaces this is. */
-  location: Extract<CtaLocation, "cookbook_hero" | "cookbook_contents" | "cookbook_final_cta">;
+  location: Extract<
+    CtaLocation,
+    "cookbook_hero" | "cookbook_contents" | "cookbook_audience" | "cookbook_final_cta"
+  >;
   className?: string;
 };
 

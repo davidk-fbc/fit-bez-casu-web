@@ -11,11 +11,16 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  COOKBOOK_ANATOMY,
+  COOKBOOK_AUDIENCE,
+  COOKBOOK_AUTHORS,
   COOKBOOK_BUY_LABEL,
   COOKBOOK_CLOSING,
   COOKBOOK_CONTENTS,
   COOKBOOK_FAQ,
   COOKBOOK_HERO,
+  COOKBOOK_MENU_SECTION,
+  COOKBOOK_NUMBERS,
   COOKBOOK_PAGE_DESCRIPTION,
   COOKBOOK_PAGE_TITLE,
   COOKBOOK_PREVIEW_SECTION,
@@ -188,10 +193,16 @@ test("KUCHARKA 7: the objection comes first in the FAQ, and the questions feed t
   assert.deepEqual(COOKBOOK_FAQ.map((item) => item.question), [
     "Recepty si přece najdu na internetu zdarma. Proč kupovat kuchařku?",
     "V jaké podobě kuchařku dostanu?",
+    "Zvládnu to, když mám na pečení jen víkend?",
     "Zvládnu recepty, i když moc nepeču?",
+    "Je to kuchařka na hubnutí?",
     "Jsou v kuchařce i nealkoholické nápoje?",
     "Pro kolik lidí jsou připravená menu?",
   ]);
+  // The one question the brand itself invites: we sell fitness elsewhere,
+  // so somebody who came here for that has to find out before she pays.
+  const weightLoss = COOKBOOK_FAQ.find((item) => item.question === "Je to kuchařka na hubnutí?");
+  assert.ok(weightLoss?.answer.startsWith("Není"), "the answer says no before it says anything else");
   // Answered only with what she can check for herself in the preview - no
   // "saves you hours" claim, which is what the competitors reach for.
   const answer = COOKBOOK_FAQ[0].answer;
@@ -208,9 +219,18 @@ test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () =>
   assert.equal(COOKBOOK_CLOSING.heading, "Vyber si letošní cukroví i štědrovečerní menu");
   assert.equal(
     COOKBOOK_CLOSING.text,
-    "Vánoční kuchařka Fit bez času od Kláry a Davida. 40 receptů, tři štědrovečerní menu a ke každému nákupní seznam pro čtyři.",
+    "Vánoční kuchařka Fit bez času od Kláry a Davida. Tohle dostaneš, hned jak si ji koupíš:",
   );
   assert.ok(!/prosince/i.test(COOKBOOK_CLOSING.text), "no day plan in the closing offer");
+  // The last block before the last button says exactly what is bought.
+  assert.equal(COOKBOOK_CLOSING.items.length, 5);
+  for (const must of ["40 receptů", "22 druhů", "vánočku", "nákupní seznam", "nápojů"]) {
+    assert.ok(
+      COOKBOOK_CLOSING.items.some((item) => item.includes(must)),
+      `the summary must name ${must}`,
+    );
+  }
+  assert.match(PAGE, /COOKBOOK_CLOSING\.items\.map/);
   const closing = PAGE.slice(PAGE.indexOf("cookbook-closing-heading"));
   assert.ok(closing.includes("cookbook_final_buy"), "the closing offer carries the last buy button");
 });
@@ -218,7 +238,7 @@ test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () =>
 test("KUCHARKA 9: both checkout states work off one switch - live links, or inactive buttons, never a fake link", () => {
   // One configuration place, used by every buy button.
   assert.match(PAGE, /CHRISTMAS_COOKBOOK_CHECKOUT_URL/);
-  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 3);
+  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 4);
   assert.ok(!code(PAGE).includes('href="#"'), 'no "#" buy link');
   assert.ok(!code(BUY_BUTTON).includes('"#"'), 'no "#" buy link');
   // Another product's cart would sell the wrong thing to somebody who came
@@ -253,14 +273,20 @@ test("KUCHARKA 9: both checkout states work off one switch - live links, or inac
   }
 });
 
-test("KUCHARKA 10: the four measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
+test("KUCHARKA 10: the five measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
   // A location is named after the place on the page, so a section that
   // moves or goes away takes its name with it.
   assert.ok(!/cookbook_menu/.test(PAGE), "no location left over from the deleted section");
   assert.ok(!/cookbook_menu/.test(readSource("../../../lib/analytics/cta.ts")));
   assert.match(PAGE, /id="cookbook_hero_buy"\s*\n\s*location="cookbook_hero"/);
   assert.match(PAGE, /id="cookbook_contents_buy"\s*\n\s*location="cookbook_contents"/);
+  // Added with the longer page: a visitor who only buys down here read four
+  // more sections first, and the report has to be able to say so.
+  assert.match(PAGE, /id="cookbook_audience_buy"\s*\n\s*location="cookbook_audience"/);
   assert.match(PAGE, /id="cookbook_final_buy"\s*\n\s*location="cookbook_final_cta"/);
+  assert.equal(PAGE.match(/location="cookbook_/g)?.length, 4, "four buy surfaces, no more");
+  // Both links down to the gallery are reads, not purchase intent.
+  assert.equal(PAGE.match(/location: "cookbook_preview"/g)?.length, 2);
   assert.match(GALLERY, /id: "cookbook_preview_open", location: "cookbook_preview"/);
   // The existing site-wide listener is what reports these; the page adds no
   // analytics of its own, and nothing here sends a purchase - a click on a
@@ -350,6 +376,19 @@ test("KUCHARKA 15: the paid PDF is never served from /public, and nothing on the
 });
 
 test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the copy", () => {
+  // Two places say the word "hubnutí" on purpose - to say that this is not
+  // what the page sells. They are cut out before the scan rather than
+  // weakening the pattern, and they have to still be there, so the
+  // exception cannot quietly outlive the sentences it was made for.
+  const DENIALS = [
+    "hledáš plán, jak přes svátky zhubnout – tohle je kuchařka, ne hubnoucí program,",
+    "Je to kuchařka na hubnutí?",
+  ];
+  for (const denial of DENIALS) {
+    assert.ok(COPY.includes(denial), `the copy must still contain: ${denial}`);
+  }
+  const scanned = DENIALS.reduce((text, denial) => text.split(denial).join(" "), code(COPY));
+
   const forbidden: [RegExp, string][] = [
     [/zhubn|hubnut|úbytek|kil(o|a|ech)\b/i, "weight-loss promise"],
     [/kalori|kcal|kJ\b|makro/i, "calorie or macro figures"],
@@ -362,7 +401,7 @@ test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the
     [/připravujeme|doplníme|před spuštěním|TODO/i, "an operational note left in public copy"],
   ];
   for (const [pattern, what] of forbidden) {
-    assert.ok(!pattern.test(code(COPY)), `the copy must not contain a ${what}`);
+    assert.ok(!pattern.test(scanned), `the copy must not contain a ${what}`);
   }
   // Delivery is described only where a real purchase flow confirms it; with
   // no checkout configured yet, the page promises no delivery time at all.
@@ -370,4 +409,96 @@ test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the
     !/obratem|ihned po zaplacení|do \d+ (minut|hodin)|na e-mail do/i.test(code(COPY)),
     "no delivery promise",
   );
+});
+
+test("KUCHARKA 17: the free-recipe objection is answered as a section, and every point of it is in the previews", () => {
+  // This is the section that has to earn 197 Kč against a free recipe. It
+  // sits right under the gallery, and each of its four points is visible on
+  // the preview pages above it - no claim here needs to be believed.
+  assert.equal(COOKBOOK_ANATOMY.items.length, 4);
+  assert.deepEqual(
+    COOKBOOK_ANATOMY.items.map((item) => item.id),
+    ["kategorie", "casy", "suroviny", "postup"],
+  );
+  const anatomy = COOKBOOK_ANATOMY.items.map((item) => `${item.title} ${item.text}`).join(" ");
+  for (const proof of ["obsah", "Příprava", "obtížnost", "300 g", "číslovaný"]) {
+    assert.ok(
+      new RegExp(proof, "i").test(anatomy),
+      `the section must point at ${proof}, which the preview shows`,
+    );
+  }
+  // No vague value claims: this section proves, it does not promise.
+  assert.ok(!/ušetří|zvládneš to levou|bez práce|rychle a snadno/i.test(anatomy));
+  assert.match(PAGE, /COOKBOOK_ANATOMY\.items\.map/);
+  assert.match(PAGE, /id="cookbook-anatomy-heading"/);
+});
+
+test("KUCHARKA 18: the menu section names only what is on the preview page, and links back to it", () => {
+  // Everything here is readable on ukazka-stedry-vecer-s-kaprem.webp: the
+  // three courses and the four groups the shopping list is sorted into. If
+  // the export is ever replaced, this is the test that should fail.
+  assert.deepEqual(COOKBOOK_MENU_SECTION.courses, [
+    "Rybí polévka s kaprem a krutony",
+    "Pečený kapr s petrželovou gremolatou",
+    "Bramborový salát s jogurtem a jablky",
+  ]);
+  assert.deepEqual(COOKBOOK_MENU_SECTION.listGroups, [
+    "Ryby a vývar",
+    "Zelenina, ovoce a bylinky",
+    "Mléčné výrobky a vejce",
+    "Ze spíže",
+  ]);
+  assert.equal(COOKBOOK_MENU_SECTION.listTitle, "Nákup pro 4 osoby");
+  // Still no day plan anywhere in the section that used to carry it.
+  const menu = Object.values(COOKBOOK_MENU_SECTION).flat().join(" ");
+  assert.ok(!/23\.|24\.|prosince/i.test(menu), "the menu section must not plan the two days");
+  assert.match(PAGE, /COOKBOOK_MENU_SECTION\.courses\.map/);
+  assert.match(PAGE, /id: "cookbook_shopping_preview_link"/);
+});
+
+test("KUCHARKA 19: the page says who should not buy it, and the numbers stay off the first screen", () => {
+  assert.ok(COOKBOOK_AUDIENCE.againstItems.length >= 3);
+  assert.ok(
+    COOKBOOK_AUDIENCE.againstItems.some((item) => /hubnout/.test(item)),
+    "the page has to say out loud that this is not a weight-loss product",
+  );
+  assert.ok(
+    COOKBOOK_AUDIENCE.againstItems.some((item) => /tištěnou/.test(item)),
+    "and that it is a PDF, not a printed book",
+  );
+  // Counting things is useful halfway down and noise on the first screen,
+  // so the strip lives in the contents section, below the fold.
+  assert.equal(COOKBOOK_NUMBERS.length, 5);
+  assert.deepEqual(COOKBOOK_NUMBERS.map((item) => item.value), ["49", "40", "22", "3", "8"]);
+  const hero = PAGE.slice(PAGE.indexOf("1. First screen"), PAGE.indexOf("cookbook-preview-heading"));
+  assert.ok(!hero.includes("COOKBOOK_NUMBERS"), "no statistics on the first screen");
+  assert.match(PAGE, /COOKBOOK_NUMBERS\.map/);
+  // The authors block uses a photo the site already ships.
+  assert.ok(existsSync(join(PUBLIC_DIR, "images/about/klara-david.png")));
+  assert.match(PAGE, /src="\/images\/about\/klara-david\.png"/);
+  assert.equal(COOKBOOK_AUTHORS.paragraphs.length, 2);
+});
+
+test("KUCHARKA 20: the page reads in the order the funnel needs, from appetite to purchase", () => {
+  // Longer page, same path through it: name the product, let her read a
+  // real page, prove why it beats a free recipe, show what else is in it,
+  // open up the menu, say who it is for, who wrote it, answer the rest,
+  // ask for the sale. A section that moves breaks this on purpose.
+  const order = [
+    "cookbook_hero_buy",
+    "cookbook-preview-heading",
+    "cookbook-anatomy-heading",
+    "cookbook-contents-heading",
+    "cookbook-menu-heading",
+    "cookbook-audience-heading",
+    "cookbook-authors-heading",
+    "cookbook-faq-heading",
+    "cookbook-closing-heading",
+  ];
+  const positions = order.map((marker) => {
+    const at = PAGE.indexOf(marker);
+    assert.ok(at > -1, `${marker} is missing from the page`);
+    return at;
+  });
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "the sections are out of order");
 });
