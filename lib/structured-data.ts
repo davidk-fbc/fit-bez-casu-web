@@ -152,6 +152,77 @@ export function getPageSchema({ type, path, name, description, breadcrumbPath, p
   };
 }
 
+export type FaqItem = { question: string; answer: string };
+
+/**
+ * FAQPage for a page that really does show every question and answer to the
+ * reader - that is the only case Google's own guidance allows, so this takes
+ * the exact items the page renders rather than a separate list.
+ */
+export function getFaqPageSchema(pagePath: string, items: readonly FaqItem[]) {
+  const url = absoluteUrl(pagePath);
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "@id": `${url}#faq`,
+    isPartOf: { "@id": WEBSITE_ID },
+    inLanguage: "cs-CZ",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+}
+
+type ProductSchemaInput = {
+  path: string;
+  name: string;
+  description: string;
+  /** Absolute URL of the product's own image - never the site's default. */
+  image: string;
+  price: number;
+  priceCurrency: string;
+  /** Where the order is actually taken. Omitted, and the Offer with it, while no checkout exists. */
+  offerUrl?: string;
+};
+
+/**
+ * Product + Offer for a digital product sold on this site.
+ *
+ * The Offer is only emitted when `offerUrl` is given: a price with
+ * availability InStock on a page that has nowhere to buy yet would be a
+ * claim the site cannot honour, and rich results are built on exactly that
+ * claim.
+ */
+export function getProductSchema({ path, name, description, image, price, priceCurrency, offerUrl }: ProductSchemaInput) {
+  const url = absoluteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": `${url}#product`,
+    name,
+    description,
+    image: [image],
+    url,
+    brand: { "@id": ORGANIZATION_ID },
+    inLanguage: "cs-CZ",
+    ...(offerUrl
+      ? {
+          offers: {
+            "@type": "Offer",
+            price,
+            priceCurrency,
+            url: offerUrl,
+            availability: "https://schema.org/InStock",
+            category: "https://schema.org/DigitalDocument",
+            seller: { "@id": ORGANIZATION_ID },
+          },
+        }
+      : {}),
+  };
+}
+
 // Extends the site's existing BlogPosting (previously hand-written inline
 // in app/blog/[identifier]/page.tsx) - same core fields, plus @id, url,
 // isPartOf, inLanguage and a breadcrumb reference, and a real image on

@@ -19,14 +19,24 @@ export type CtaLocation =
   | "home_cards"
   | "home_paths"
   | "home_app"
-  | "home_final_cta";
+  | "home_final_cta"
+  // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Four surfaces
+  // kept apart deliberately: the hero button at the top, the button next to
+  // the Štědrý večer plan, the closing offer, and opening a preview - the
+  // last one is not a purchase intent at all, so it must stay
+  // distinguishable from the three that are.
+  | "cookbook_hero"
+  | "cookbook_menu"
+  | "cookbook_final_cta"
+  | "cookbook_preview";
 
 /** Which offer the click is heading for - not the URL, which may change. */
 export type CtaTarget =
   | "meal_plan"
   | "personal_support"
   | "fit_talir"
-  | "challenge_21_day";
+  | "challenge_21_day"
+  | "christmas_cookbook";
 
 export type CtaMark = {
   /** Stable id for this element, e.g. "header_meal_plan". Never generated. */

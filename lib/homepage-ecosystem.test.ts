@@ -115,12 +115,22 @@ test("ECOSYSTEM 8: 'Můj Talíř' is not a product name, in any form", () => {
   }
 });
 
-test("ECOSYSTEM 9: navigation gains support, and stays six items", () => {
+test("ECOSYSTEM 9: navigation gains support and cookbooks, and stays one entry per destination", () => {
+  // Kuchařky is the seventh entry, next to Jídelníček: the two things she
+  // buys to cook from. It is a section of this site, not another product
+  // link, so the rule below - one entry per destination, never one per
+  // product - is unchanged.
   assert.deepEqual(
     NAV_LINKS.map((link) => link.label),
-    ["Jídelníček", "Fit Talíř", "Osobní podpora", "Zdarma", "Blog", "O nás"]
+    ["Jídelníček", "Kuchařky", "Fit Talíř", "Osobní podpora", "Zdarma", "Blog", "O nás"]
   );
   assert.equal(NAV_LINKS.find((link) => link.label === "Osobní podpora")?.href, "/nabidka-podpory");
+  assert.equal(NAV_LINKS.find((link) => link.label === "Kuchařky")?.href, "/kucharky/vanocni-kucharka");
+  assert.equal(
+    NAV_LINKS.findIndex((link) => link.label === "Kuchařky"),
+    NAV_LINKS.findIndex((link) => link.label === "Jídelníček") + 1,
+    "Kuchařky sits directly next to Jídelníček"
+  );
 
   // One entry per destination a reader needs, not one per product - the
   // routes section and /nabidka-podpory are the choosers.
