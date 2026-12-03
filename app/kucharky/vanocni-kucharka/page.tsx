@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { PlaceholderImage } from "@/components/PlaceholderImage";
 import { CookbookBuyButton } from "@/components/cookbooks/CookbookBuyButton";
 import { CookbookPreviewGallery } from "@/components/cookbooks/CookbookPreviewGallery";
+import { CookbookStickyBuyBar } from "@/components/cookbooks/CookbookStickyBuyBar";
 import { ctaAttrs } from "@/lib/analytics/cta";
 import { resolveCookbookAssets } from "@/lib/cookbooks/assets";
 import {
@@ -147,7 +148,10 @@ export default function ChristmasCookbookPage() {
                   {COOKBOOK_HERO.intro}
                 </p>
 
-                <div className="mt-9 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6">
+                <div
+                  id="cookbook-hero-cta"
+                  className="mt-9 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6"
+                >
                   <CookbookBuyButton
                     href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
                     id="cookbook_hero_buy"
@@ -624,7 +628,7 @@ export default function ChristmasCookbookPage() {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-10 flex justify-center">
+                <div id="cookbook-closing-cta" className="mt-10 flex justify-center">
                   <CookbookBuyButton
                     href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
                     id="cookbook_final_buy"
@@ -658,6 +662,14 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
       </main>
+
+      {/* Phones only, and only once there is a real checkout - see the
+          component. It watches the two ids above. */}
+      <CookbookStickyBuyBar
+        href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
+        heroCtaId="cookbook-hero-cta"
+        closingCtaId="cookbook-closing-cta"
+      />
 
       <Footer />
     </>

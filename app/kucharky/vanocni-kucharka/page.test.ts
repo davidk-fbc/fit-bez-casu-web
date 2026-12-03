@@ -51,6 +51,7 @@ const PAGE = readSource("./page.tsx");
 const COPY = readSource("../../../lib/cookbooks/vanocni-kucharka.ts");
 const BUY_BUTTON = readSource("../../../components/cookbooks/CookbookBuyButton.tsx");
 const GALLERY = readSource("../../../components/cookbooks/CookbookPreviewGallery.tsx");
+const STICKY = readSource("../../../components/cookbooks/CookbookStickyBuyBar.tsx");
 const HEADER = readSource("../../../components/Header.tsx");
 const MOBILE_NAV = readSource("../../../components/MobileNavigation.tsx");
 const NEXT_CONFIG = readSource("../../../next.config.ts");
@@ -249,7 +250,8 @@ test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () =>
 test("KUCHARKA 9: both checkout states work off one switch - live links, or inactive buttons, never a fake link", () => {
   // One configuration place, used by every buy button.
   assert.match(PAGE, /CHRISTMAS_COOKBOOK_CHECKOUT_URL/);
-  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 5);
+  // Five buy buttons and the sticky bar, all reading the same one line.
+  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 6);
   assert.ok(!code(PAGE).includes('href="#"'), 'no "#" buy link');
   assert.ok(!code(BUY_BUTTON).includes('"#"'), 'no "#" buy link');
   // Another product's cart would sell the wrong thing to somebody who came
@@ -284,7 +286,7 @@ test("KUCHARKA 9: both checkout states work off one switch - live links, or inac
   }
 });
 
-test("KUCHARKA 10: the six measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
+test("KUCHARKA 10: the seven measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
   // A location is named after the place on the page, so a section that
   // moves or goes away takes its name with it.
   assert.ok(!/cookbook_menu/.test(PAGE), "no location left over from the deleted section");
@@ -300,11 +302,17 @@ test("KUCHARKA 10: the six measured surfaces stay apart, name where she clicked,
   // All three links down to the gallery are reads, not purchase intent.
   assert.equal(PAGE.match(/location: "cookbook_preview"/g)?.length, 3);
   assert.match(GALLERY, /id: "cookbook_preview_open", location: "cookbook_preview"/);
+  assert.match(STICKY, /id="cookbook_sticky_buy"\s*\n\s*location="cookbook_sticky"/);
   // The existing site-wide listener is what reports these; the page adds no
   // analytics of its own, and nothing here sends a purchase - a click on a
   // button is not a purchase.
   assert.match(BUY_BUTTON, /ctaAttrs\(\{ id, location, target: "christmas_cookbook" \}\)/);
-  for (const [name, source] of [["page", PAGE], ["buy button", BUY_BUTTON], ["gallery", GALLERY]] as const) {
+  for (const [name, source] of [
+    ["page", PAGE],
+    ["buy button", BUY_BUTTON],
+    ["gallery", GALLERY],
+    ["sticky bar", STICKY],
+  ] as const) {
     assert.ok(!/purchase/i.test(code(source)), `${name} must never send a purchase event`);
     assert.ok(!/dataLayer|gtag/.test(code(source)), `${name} must not push analytics itself`);
   }
@@ -540,4 +548,31 @@ test("KUCHARKA 21: the page asks for the sale where she is most interested, and 
     closing.indexOf('id="cookbook_final_buy"') < closing.indexOf("COOKBOOK_CLOSING.undecided"),
     "the buy button comes first, the way back second",
   );
+});
+
+test("KUCHARKA 22: the sticky bar on a phone is a consequence of the checkout being live, not a second switch", () => {
+  // It reads the same resolver as every buy button, and renders nothing at
+  // all while the sale is not launched - a disabled button glued across the
+  // bottom of every screen is the one thing on the page that cannot be
+  // ignored, and it would look like a broken site.
+  assert.match(STICKY, /resolveCookbookCheckout\(href\)\.active/);
+  assert.match(STICKY, /if \(!active \|\| !visible\) return null;/);
+  assert.equal(resolveCookbookCheckout(null).active, false);
+  assert.equal(resolveCookbookCheckout("https://platebni-brana.example/x").active, true);
+  // It carries the same label and price as the rest, because it is the same
+  // component - there is no second place where the wording could drift.
+  assert.match(STICKY, /<CookbookBuyButton/);
+  assert.ok(!STICKY.includes("Koupit"), "the label comes from the shared component");
+
+  // Phones only, and only between the two real buttons it stands in for.
+  assert.match(STICKY, /md:hidden/);
+  assert.match(STICKY, /fixed inset-x-0 bottom-0/);
+  assert.match(STICKY, /env\(safe-area-inset-bottom\)/);
+  assert.match(STICKY, /new IntersectionObserver/);
+  assert.match(STICKY, /observer\.disconnect\(\)/);
+  for (const id of ["cookbook-hero-cta", "cookbook-closing-cta"]) {
+    assert.ok(PAGE.includes(`id="${id}"`), `the page must mark ${id} for the bar to watch`);
+  }
+  assert.match(PAGE, /heroCtaId="cookbook-hero-cta"/);
+  assert.match(PAGE, /closingCtaId="cookbook-closing-cta"/);
 });

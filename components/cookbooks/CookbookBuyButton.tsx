@@ -17,6 +17,7 @@ type CookbookBuyButtonProps = {
     | "cookbook_contents"
     | "cookbook_audience"
     | "cookbook_final_cta"
+    | "cookbook_sticky"
   >;
   className?: string;
 };
