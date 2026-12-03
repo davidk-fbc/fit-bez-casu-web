@@ -2,6 +2,8 @@
 
 import Script from "next/script";
 import { useCallback, useEffect, useRef } from "react";
+import { pushBeginCheckout } from "@/lib/analytics/checkout";
+import type { BeginCheckout } from "@/lib/analytics/checkout";
 
 /**
  * SimpleShop's own order form, embedded into our page.
@@ -56,6 +58,21 @@ declare global {
 }
 
 const SERVICE_SRC = "https://form.simpleshop.cz/prj/js/SimpleShopService.js";
+const SERVICE_ORIGIN = "https://form.simpleshop.cz";
+
+/**
+ * The message their form sends its own container once it has rendered and
+ * measured itself. Read in their script: the form's page posts
+ * `{ action: "SimpleShop-setHeight", iframeID, height }` from inside the
+ * iframe, and their parent-side listener resizes the iframe to match.
+ *
+ * It is the only evidence available here that the form is really in front
+ * of her: the iframe is on their origin, so nothing in it can be read, and
+ * an `<iframe>` element that exists - or even one whose `load` fired on an
+ * error page - says nothing about whether she can order. A form that failed
+ * to load never posts this, and then nothing is reported.
+ */
+const FORM_RENDERED_ACTION = "SimpleShop-setHeight";
 
 /**
  * The inside of the container, kept word for word from SimpleShop's embed
@@ -72,7 +89,17 @@ const CONTAINER_HTML = {
     '<div>Prodejní formulář je vytvořen v systému <a href="https://www.simpleshop.cz/?utm_source=simpleshop&utm_medium=form&utm_campaign=102306" target="_blank">SimpleShop.cz</a>.</div>',
 };
 
-export function SimpleShopForm({ formKey }: { formKey: string }) {
+type SimpleShopFormProps = {
+  formKey: string;
+  /**
+   * Reported to GA4 as `begin_checkout` once the form has rendered. Plain
+   * data, so the page passing it stays a server component. Leave it out and
+   * the embed measures nothing.
+   */
+  beginCheckout?: BeginCheckout;
+};
+
+export function SimpleShopForm({ formKey, beginCheckout }: SimpleShopFormProps) {
   // One form per mount. Their createForm is already safe to call twice, but
   // relying on somebody else's implementation for that is not, and this
   // also covers the double effect run in Strict Mode.
@@ -93,6 +120,50 @@ export function SimpleShopForm({ formKey }: { formKey: string }) {
   useEffect(() => {
     createForm();
   }, [createForm]);
+
+  /*
+    "She got as far as the order form, and it worked."
+
+    Reported from their render message rather than from this component
+    mounting, because mounting only means we asked for a form. It is sent
+    once per opening of the page: their script keeps re-posting heights as
+    the form grows and shrinks under her, a re-render re-attaches this
+    listener, and neither may turn into a second checkout in the report. A
+    ref, not state, because nothing on screen depends on it.
+
+    Coming back to the page later mounts this again and does report again,
+    which is right: that is a second attempt at the order, not the same one
+    counted twice.
+  */
+  const reported = useRef(false);
+
+  useEffect(() => {
+    // Captured once, so the listener below keeps the payload it was created
+    // with even if the prop is handed a new object on a re-render.
+    const checkout = beginCheckout;
+    if (!checkout) return;
+
+    // An arrow const, not a declaration: a hoisted function would lose the
+    // narrowing above and could be called before it.
+    const handleMessage = (event: MessageEvent) => {
+      if (reported.current) return;
+      // Their origin only - any page may post into this window.
+      if (event.origin !== SERVICE_ORIGIN) return;
+
+      const data = event.data as { action?: unknown; iframeID?: unknown } | null;
+      if (!data || typeof data !== "object") return;
+      if (data.action !== FORM_RENDERED_ACTION) return;
+      // Their iframe id is `<form key>.<timestamp>`, so this is the form for
+      // this product and not another embed that happens to be on the page.
+      if (typeof data.iframeID !== "string" || !data.iframeID.startsWith(`${formKey}.`)) return;
+
+      reported.current = true;
+      pushBeginCheckout(checkout);
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [beginCheckout, formKey]);
 
   return (
     <>

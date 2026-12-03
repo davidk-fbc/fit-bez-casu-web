@@ -3,6 +3,7 @@ import Image from "next/image";
 import { SimpleShopForm } from "@/components/cookbooks/SimpleShopForm";
 import {
   CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY,
+  COOKBOOK_BEGIN_CHECKOUT,
   COOKBOOK_ORDER_PAGE,
 } from "@/lib/cookbooks/order";
 import { SITE_NAME } from "@/lib/seo";
@@ -24,11 +25,16 @@ import { SITE_NAME } from "@/lib/seo";
  * the brand, the heading, the product name and the form - in that order, so
  * that on a phone the first field is reached with no scrolling to speak of.
  *
+ * WHAT IT MEASURES
+ * ----------------
+ * One event: `begin_checkout`, once SimpleShop's form has actually rendered
+ * - not when this page opens, because a form that failed to load is not a
+ * checkout that began. Direct arrivals count the same as clicks from the
+ * sales page; the two are told apart by the `cta_click` that precedes one
+ * and not the other. See lib/analytics/checkout.ts.
+ *
  * Nothing here reports a `purchase`. Opening an order form is not a
- * purchase, and the only measurement this page inherits from the layout is
- * the site's delegated `cta_click` listener, which needs a marked element to
- * fire at all and finds none here. What she actually buys is SimpleShop's
- * to report.
+ * purchase, and what she actually buys is SimpleShop's to report.
  */
 
 export const metadata: Metadata = {
@@ -70,7 +76,10 @@ export default function ChristmasCookbookOrderPage() {
         {/* From here down it is SimpleShop's form. We give it room and the
             distance from the heading, and style nothing inside it. */}
         <div className="mt-7 sm:mt-9">
-          <SimpleShopForm formKey={CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY} />
+          <SimpleShopForm
+            formKey={CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY}
+            beginCheckout={COOKBOOK_BEGIN_CHECKOUT}
+          />
         </div>
 
         {/* Checked in the form's own output: the only link inside it goes to

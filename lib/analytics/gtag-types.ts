@@ -37,7 +37,16 @@ export type DataLayerEventObject = {
   [parameter: string]: unknown;
 };
 
-export type DataLayerEntry = IArguments | unknown[] | DataLayerEventObject;
+// GA4's ecommerce reset, pushed immediately before an ecommerce event so the
+// previous one cannot leak into it (see lib/analytics/checkout.ts). It
+// deliberately carries no `event`: no GTM trigger is meant to see it.
+export type DataLayerEcommerceReset = { ecommerce: null };
+
+export type DataLayerEntry =
+  | IArguments
+  | unknown[]
+  | DataLayerEventObject
+  | DataLayerEcommerceReset;
 
 declare global {
   interface Window {

@@ -13,8 +13,11 @@ import test from "node:test";
 import {
   CHRISTMAS_COOKBOOK_ORDER_PATH,
   CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY,
+  COOKBOOK_BEGIN_CHECKOUT,
   COOKBOOK_ORDER_PAGE,
 } from "../../../lib/cookbooks/order";
+import { BEGIN_CHECKOUT_EVENT } from "../../../lib/analytics/checkout";
+import { COOKBOOK_PRICE_AMOUNT, COOKBOOK_PRICE_CURRENCY } from "../../../lib/cookbooks/vanocni-kucharka";
 import { resolveCookbookCheckout } from "../../../lib/cookbooks/checkout";
 import { CHRISTMAS_COOKBOOK_CHECKOUT_URL } from "../../../lib/links";
 
@@ -32,6 +35,7 @@ const FORM = readSource("../../../components/cookbooks/SimpleShopForm.tsx");
 const ORDER_MODULE = readSource("../../../lib/cookbooks/order.ts");
 const SALES_PAGE = readSource("../../kucharky/vanocni-kucharka/page.tsx");
 const SITEMAP = readSource("../../sitemap.ts");
+const CHECKOUT = readSource("../../../lib/analytics/checkout.ts");
 
 test("OBJEDNAVKA 1: the route is where every buy button says it is", () => {
   // The path is a constant, not a string repeated in three places, and the
@@ -137,14 +141,16 @@ test("OBJEDNAVKA 4: it really is their form, not our copy of it and not a redire
 });
 
 test("OBJEDNAVKA 5: opening the order page reports no purchase", () => {
-  // Arriving at a form is not buying anything. The page carries no
-  // measurement of its own at all - the site's delegated cta_click listener
-  // in the layout needs a marked element and finds none here.
-  for (const source of [ORDER, FORM]) {
+  // Arriving at a form is not buying anything, and nothing here can know
+  // whether she paid - that happens on SimpleShop's gateway afterwards, and
+  // their own script is the single source of that event.
+  for (const source of [ORDER, FORM, CHECKOUT]) {
     assert.ok(!/purchase/i.test(code(source)), "no purchase event");
-    assert.ok(!code(source).includes("dataLayer"), "no dataLayer push");
-    assert.ok(!code(source).includes("ctaAttrs"), "nothing here is a measured CTA");
   }
+  // Nothing on this page is a measured CTA either: the cta_click that
+  // brought her was the sales page's, and there are no buttons of ours here.
+  assert.ok(!code(ORDER).includes("ctaAttrs"));
+  assert.ok(!code(FORM).includes("ctaAttrs"));
 });
 
 test("OBJEDNAVKA 6: a checkout stays out of search results", () => {
@@ -163,4 +169,50 @@ test("OBJEDNAVKA 7: the sales page sends her here and nowhere else", () => {
   // The structured data's Offer has to be a full URL even though the
   // checkout is a path now.
   assert.match(SALES_PAGE, /offerUrl: absoluteUrl\(CHRISTMAS_COOKBOOK_CHECKOUT_URL\)/);
+});
+
+test("OBJEDNAVKA 8: begin_checkout says what she is ordering, once, and only once the form is really there", () => {
+  // GA4's own name for this moment, so the tag maps it with no translation
+  // and the funnel is the one GA4 already draws.
+  assert.equal(BEGIN_CHECKOUT_EVENT, "begin_checkout");
+
+  // The payload is built from the page's own price, never a number typed
+  // again, so the report and the sales page cannot disagree.
+  assert.equal(COOKBOOK_BEGIN_CHECKOUT.currency, COOKBOOK_PRICE_CURRENCY);
+  assert.equal(COOKBOOK_BEGIN_CHECKOUT.currency, "CZK");
+  assert.equal(COOKBOOK_BEGIN_CHECKOUT.value, COOKBOOK_PRICE_AMOUNT);
+  assert.equal(COOKBOOK_BEGIN_CHECKOUT.value, 197);
+  assert.equal(COOKBOOK_BEGIN_CHECKOUT.items.length, 1);
+  const [item] = COOKBOOK_BEGIN_CHECKOUT.items;
+  assert.equal(item.item_name, COOKBOOK_ORDER_PAGE.product);
+  assert.equal(item.item_name, "Vánoční kuchařka Fit bez času");
+  assert.equal(item.price, COOKBOOK_PRICE_AMOUNT);
+  assert.equal(item.quantity, 1);
+
+  // Pushed the way GA4 documents it: the previous ecommerce object cleared
+  // first, then the event.
+  assert.match(CHECKOUT, /push\(\{ ecommerce: null \}\)/);
+  assert.match(CHECKOUT, /event: BEGIN_CHECKOUT_EVENT/);
+
+  // Fired on SimpleShop's own "the form rendered" message, not on mount: a
+  // form that failed to load must report nothing at all.
+  assert.match(FORM, /"SimpleShop-setHeight"/);
+  assert.match(FORM, /event\.origin !== SERVICE_ORIGIN/);
+  assert.match(FORM, /data\.iframeID\.startsWith\(`\$\{formKey\}\.`\)/);
+  // And exactly once per opening, however many heights they post and
+  // however often this re-renders.
+  assert.match(FORM, /if \(reported\.current\) return;/);
+  assert.match(FORM, /reported\.current = true;\s*\n\s*pushBeginCheckout\(checkout\);/);
+  assert.match(FORM, /removeEventListener\("message", handleMessage\)/);
+
+  // The page hands over plain data, so it stays a server component.
+  assert.match(ORDER, /beginCheckout=\{COOKBOOK_BEGIN_CHECKOUT\}/);
+  assert.ok(!ORDER.includes('"use client"'));
+
+  // Consent stays GTM's decision, exactly like cta_click: no gate of our
+  // own, and app code never talks to the pixel directly.
+  for (const source of [CHECKOUT, FORM, ORDER]) {
+    assert.ok(!code(source).includes("fbq"), "the Meta Pixel is GTM's, not ours to call");
+  }
+  assert.ok(!code(CHECKOUT).includes("consent"), "consent is decided in GTM");
 });
