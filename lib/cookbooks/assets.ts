@@ -83,8 +83,11 @@ export const COOKBOOK_OG_IMAGE: CookbookAsset = {
 };
 
 /**
- * The three previews, in the order they appear. The Štědrý večer page is the
- * one that sells the cookbook, so it is the one that gets the wide slot.
+ * The three previews, in the order they appear. The vanilkové rohlíčky page
+ * gets the wide slot: it is the first thing the page promises, and it is
+ * the page that answers "why pay for a recipe I can google" - gramáže,
+ * numbered steps and the times split into preparation, baking and resting,
+ * all checkable before buying.
  */
 export type CookbookPreviewAsset = CookbookAsset & {
   name: string;
@@ -104,8 +107,8 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
   {
     id: "rohlicky",
     name: "Vanilkové rohlíčky",
-    caption: "Časový přehled a začátek postupu.",
-    emphasis: false,
+    caption: "Suroviny v gramech, časy zvlášť a první krok postupu.",
+    emphasis: true,
     src: `${DIR}/ukazka-vanilkove-rohlicky.webp`,
     requirement:
       "Náhled strany s receptem na vanilkové rohlíčky – musí být čitelný časový přehled (příprava, tepelná úprava, obtížnost) a začátek postupu.",
@@ -116,8 +119,8 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
   {
     id: "stedry-vecer",
     name: "Štědrý večer s kaprem",
-    caption: "Přehled menu, nákupní seznam a plán přípravy na 23. a 24. prosince.",
-    emphasis: true,
+    caption: "Celé menu a nákupní seznam pro čtyři osoby.",
+    emphasis: false,
     src: `${DIR}/ukazka-stedry-vecer-s-kaprem.webp`,
     requirement:
       "Náhled menu Štědrý večer s kaprem – přehled menu, nákupní seznam pro čtyři a plán přípravy na 23. a 24. prosince. Nejdůležitější ukázka na stránce, musí být čitelná i na telefonu.",
@@ -131,7 +134,7 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
   {
     id: "punc",
     name: "Horký jablečný punč s pomerančem",
-    caption: "Nápoj a část receptu.",
+    caption: "Nápoj, suroviny a začátek postupu.",
     emphasis: false,
     src: `${DIR}/ukazka-horky-jablecny-punc.webp`,
     requirement:

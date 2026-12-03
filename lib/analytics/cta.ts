@@ -21,12 +21,14 @@ export type CtaLocation =
   | "home_app"
   | "home_final_cta"
   // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Four surfaces
-  // kept apart deliberately: the hero button at the top, the button next to
-  // the Štědrý večer plan, the closing offer, and opening a preview - the
-  // last one is not a purchase intent at all, so it must stay
-  // distinguishable from the three that are.
+  // kept apart deliberately: the hero button at the top, the button under
+  // the contents of the book, the closing offer, and opening a preview -
+  // the last one is not a purchase intent at all, so it must stay
+  // distinguishable from the three that are. Each location is named after
+  // the place the visitor actually clicked, so when a section moves or goes
+  // away, the name moves with it.
   | "cookbook_hero"
-  | "cookbook_menu"
+  | "cookbook_contents"
   | "cookbook_final_cta"
   | "cookbook_preview";
 

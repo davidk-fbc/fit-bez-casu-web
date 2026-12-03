@@ -1,51 +1,61 @@
 /**
- * Vánoční kuchařka Fit bez času - the approved sales copy for
+ * Vánoční kuchařka Fit bez času - the sales copy for
  * /kucharky/vanocni-kucharka, kept out of the page component for the same
  * reason lib/support-offer-copy.ts and lib/free-lead-magnets.ts exist: the
  * copy is reviewed as text, and a page that hardcodes it drifts from what
  * was approved (see lib/hero-copy.test.ts for how that already happened
- * once on this site). Every string below is the approved wording - edit it
+ * once on this site). Every string below is the live wording - edit it
  * here, never in the page.
+ *
+ * WHY THE COPY READS THE WAY IT DOES
+ * ----------------------------------
+ * Rewritten after looking at four Czech Christmas-cookbook funnels
+ * (nebeskysladke.cz, marsalkovo.cz, shop.catandcook.cz, udrzitelnehubnuti.cz).
+ * Three things they all do, and we now do too: they name the actual pieces
+ * of cukroví instead of selling a count, they answer "I can google a recipe"
+ * head on, and they put the price next to the button rather than in a block
+ * of its own. One thing none of them does: let you read a whole real page of
+ * the book before you pay. That is our strongest argument, so the previews
+ * come straight after the first screen and the copy points at them.
  *
  * What this file deliberately does NOT contain: weight-loss promises,
  * calorie counts, customer reviews, a struck-through price, a deadline, or
- * any "ready in ten minutes" claim. None of that was approved, and the
- * page's test asserts their absence.
+ * any "ready in ten minutes" claim - all four of those funnels use at least
+ * one of them, and none of it is true of us. The page's test asserts their
+ * absence.
  */
 
-/** 197 Kč, one payment, for the PDF. Used in copy, schema.org and the buttons. */
+/** 197 Kč for the PDF. Used in the buttons and in schema.org. */
 export const COOKBOOK_PRICE_AMOUNT = 197;
 export const COOKBOOK_PRICE_CURRENCY = "CZK";
-export const COOKBOOK_PRICE = "197 Kč";
-export const COOKBOOK_PRICE_WITH_NOTE = "197 Kč · jednorázově";
 
 /**
- * The one purchase label, reused by all three buy buttons. They differ in
- * where they sit (and therefore in what they report to GTM), never in what
- * they promise.
+ * The one purchase label, reused by every buy button. They differ in where
+ * they sit (and therefore in what they report to GTM), never in what they
+ * promise. The price lives here, in the button - the page carries no price
+ * block of its own.
  */
 export const COOKBOOK_BUY_LABEL = "Koupit kuchařku za 197 Kč";
 
-/** Anchor the hero's secondary link scrolls to. */
-// Shown under the buy button while there is no checkout URL yet. The page
-// is public, so this is what a visitor reads - not a note to ourselves.
-export const COOKBOOK_PENDING_SALE_NOTE = "Prodej připravujeme";
-
+/** Anchor the hero's secondary link scrolls to, and a usable deep link. */
 export const COOKBOOK_PREVIEW_ANCHOR = "ukazka";
 
 export const COOKBOOK_HERO = {
   title: "Vánoční kuchařka Fit bez času",
-  promise: "22 druhů cukroví, 3 štědrovečerní menu a plán, co připravit den předem.",
+  // Works for somebody who has never heard of us: everybody knows what a
+  // tác of vanilkové rohlíčky is, and the question is about choosing, which
+  // is exactly what the book is for.
+  promise: "Co letos přidáš na tác k vanilkovým rohlíčkům?",
   intro:
-    "Vyber si, co letos upečeš a co dáš na štědrovečerní stůl. Ke každému menu máš nákupní seznam pro čtyři a plán na 23. a 24. prosince. V kuchařce najdeš i domácí vánočku a osm svátečních nápojů.",
+    "Fíkové kuličky v kokosu, čokoládové kostky s perníkovým kořením nebo medové perníčky. Vybereš si z 22 druhů cukroví a upečeš k nim i domácí vánočku.",
   previewLinkLabel: "Prolistovat ukázku",
   formatNote: "Elektronická kuchařka v PDF · 49 stran · 40 receptů",
 } as const;
 
 export const COOKBOOK_PREVIEW_SECTION = {
-  heading: "Takhle se ti podle ní bude vařit",
+  heading: "Prolistuj si tři strany dřív, než ji koupíš",
   text:
-    "U každého receptu vidíš zvlášť přípravu, tepelnou úpravu a obtížnost. Když těsto potřebuje přes noc odležet nebo má salát před podáváním vychladnout, víš to ještě před začátkem.",
+    "Tohle jsou celé strany z kuchařky, přesně jak je dostaneš. Otevři si kteroukoli a přečti si gramáže surovin, číslovaný postup i časy – zvlášť přípravu, pečení a odležení.",
   zoomHint: "Klepnutím náhled zvětšíš.",
 } as const;
 
@@ -63,7 +73,7 @@ export const COOKBOOK_CONTENTS = [
     weight: "major",
     title: "22 druhů pečeného i nepečeného cukroví",
     text:
-      "Vanilkové rohlíčky, linecké a medové perníčky doplňují vosí hnízda, fíkové kuličky v kokosu i čokoládové kostky s perníkovým kořením. Můžeš si vybrat podle chuti i podle toho, kdy chceš péct.",
+      "Vanilkové rohlíčky, linecké a medové perníčky, vosí hnízda, fíkové kuličky v kokosu nebo čokoládové kostky s perníkovým kořením. Vybereš si podle chuti i podle toho, jestli chceš zapínat troubu.",
   },
   {
     id: "vanocka",
@@ -77,7 +87,7 @@ export const COOKBOOK_CONTENTS = [
     weight: "major",
     title: "3 štědrovečerní menu pro čtyři",
     text:
-      "Vyber si kapra s bramborovým salátem, kuřecí řízky v kukuřičných lupíncích nebo netradiční tříchodovou večeři s treskou a krevetami. Ke každé variantě patří společný nákupní seznam.",
+      "Vyber si kapra s bramborovým salátem, kuřecí řízky v kukuřičných lupíncích nebo netradiční tříchodovou večeři s treskou a krevetami. Ke každé variantě patří společný nákupní seznam pro čtyři osoby.",
   },
   {
     id: "napoje",
@@ -88,36 +98,20 @@ export const COOKBOOK_CONTENTS = [
   },
 ] as const;
 
-/**
- * The main argument. The two day rows are the approved paragraph's own
- * tasks, split onto the two days it names - the plan page itself is already
- * shown full-size in the previews above, so the photo is not repeated here.
- * If the wording in the final PDF's plan differs, the plan wins: change
- * these two lines to match it.
- */
-export const COOKBOOK_PLAN = {
-  heading: "Co můžeš udělat už 23. prosince?",
-  text:
-    "Třeba u menu s kaprem si den předem uvaříš brambory na salát. Na Štědrý den už víš, kdy salát promíchat a nechat odležet a kdy dát kapra do trouby. Nákup na polévku, rybu i přílohu máš pohromadě v jednom seznamu pro čtyři.",
-  // Ověřeno proti plánu na straně 29 finální kuchařky (menu Štědrý večer
-  // s kaprem) - stránka nese zkrácené znění, ne vymyšlené kroky.
-  days: [
-    {
-      day: "23. prosince",
-      task:
-        "Uvař brambory ve slupce alespoň 12 hodin před přípravou salátu. Uvař vejce natvrdo. Brambory i vejce nech vychladnout a ulož do lednice. Připrav si rybí vývar.",
-    },
-    {
-      day: "24. prosince",
-      task:
-        "Smíchej salát a nech ho alespoň hodinu v lednici. Uvař rybí polévku. Než ji podáš, dej péct kapra s gremolatou a nasucho opeč krutony. Kapr se peče asi 20 minut.",
-    },
-  ],
-} as const;
-
 export const COOKBOOK_FAQ_HEADING = "Časté otázky";
 
+/**
+ * The first question is the objection every one of the four funnels we
+ * looked at answers somewhere: a recipe is free, so why pay. It is answered
+ * only with things she can check herself in the preview above - no "saves
+ * you hours" claims.
+ */
 export const COOKBOOK_FAQ = [
+  {
+    question: "Recepty si přece najdu na internetu zdarma. Proč kupovat kuchařku?",
+    answer:
+      "Podívej se do ukázky výš – vidíš celou stranu tak, jak ji dostaneš. Suroviny máš v gramech na jednom místě, postup je rozepsaný po krocích a časy jsou zvlášť na přípravu, pečení a odležení, takže dopředu poznáš, co je potřeba udělat den předem.",
+  },
   {
     question: "V jaké podobě kuchařku dostanu?",
     answer:
@@ -143,11 +137,11 @@ export const COOKBOOK_FAQ = [
 export const COOKBOOK_CLOSING = {
   heading: "Vyber si letošní cukroví i štědrovečerní menu",
   text:
-    "Vánoční kuchařka Fit bez času od Kláry a Davida. 40 receptů, tři nákupní seznamy a plán příprav na 23. a 24. prosince.",
+    "Vánoční kuchařka Fit bez času od Kláry a Davida. 40 receptů, tři štědrovečerní menu a ke každému nákupní seznam pro čtyři.",
 } as const;
 
 // One brand mention only - the product's own name already carries it, so no
 // "| Fit bez času" suffix on top (the homepage test guards the same rule).
 export const COOKBOOK_PAGE_TITLE = "Vánoční kuchařka Fit bez času: cukroví a štědrovečerní menu";
 export const COOKBOOK_PAGE_DESCRIPTION =
-  "22 druhů vánočního cukroví, 3 štědrovečerní menu pro čtyři s nákupním seznamem a plán příprav na 23. a 24. prosince. Elektronická kuchařka v PDF za 197 Kč.";
+  "22 druhů vánočního cukroví, domácí vánočka, 3 štědrovečerní menu pro čtyři s nákupním seznamem a 8 svátečních nápojů. Kuchařka v PDF za 197 Kč.";

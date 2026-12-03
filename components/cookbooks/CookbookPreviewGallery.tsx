@@ -10,7 +10,7 @@ import type { ResolvedCookbookAsset } from "@/lib/cookbooks/assets";
 export type CookbookPreview = ResolvedCookbookAsset & {
   name: string;
   caption: string;
-  /** The Štědrý večer page - the one that sells the cookbook, so the wide slot. */
+  /** The page that carries the offer - it gets the wide slot. */
   emphasis: boolean;
   /** Set when the exported page ends in blank paper - see lib/cookbooks/assets.ts. */
   tileCrop?: string;

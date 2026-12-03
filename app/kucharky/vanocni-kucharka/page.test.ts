@@ -18,12 +18,10 @@ import {
   COOKBOOK_HERO,
   COOKBOOK_PAGE_DESCRIPTION,
   COOKBOOK_PAGE_TITLE,
-  COOKBOOK_PENDING_SALE_NOTE,
-  COOKBOOK_PLAN,
   COOKBOOK_PREVIEW_SECTION,
   COOKBOOK_PRICE_AMOUNT,
-  COOKBOOK_PRICE_WITH_NOTE,
 } from "../../../lib/cookbooks/vanocni-kucharka";
+import { resolveCookbookCheckout } from "../../../lib/cookbooks/checkout";
 import { COOKBOOK_CONTENT_PHOTOS, COOKBOOK_COVER, COOKBOOK_PREVIEWS } from "../../../lib/cookbooks/assets";
 import { CHRISTMAS_COOKBOOK_CHECKOUT_URL, EXTERNAL_LINKS } from "../../../lib/links";
 import { CHRISTMAS_COOKBOOK_PATH, NAV_LINKS } from "../../../lib/navigation";
@@ -78,21 +76,20 @@ test("KUCHARKA 2: Kuchařky is in the navigation, right next to Jídelníček, a
   assert.match(MOBILE_NAV, /location:\s*"mobile_nav"/);
 });
 
-test("KUCHARKA 3: the approved first screen is what the page renders, price and format note included", () => {
+test("KUCHARKA 3: the first screen names the product, makes you hungry, and carries the price only in the button", () => {
   assert.equal(COOKBOOK_HERO.title, "Vánoční kuchařka Fit bez času");
-  assert.equal(
-    COOKBOOK_HERO.promise,
-    "22 druhů cukroví, 3 štědrovečerní menu a plán, co připravit den předem.",
-  );
-  assert.equal(
-    COOKBOOK_HERO.intro,
-    "Vyber si, co letos upečeš a co dáš na štědrovečerní stůl. Ke každému menu máš nákupní seznam pro čtyři a plán na 23. a 24. prosince. V kuchařce najdeš i domácí vánočku a osm svátečních nápojů.",
-  );
+  assert.equal(COOKBOOK_HERO.promise, "Co letos přidáš na tác k vanilkovým rohlíčkům?");
+  // Concrete pieces, not a count - the one thing every Czech Christmas
+  // cookbook funnel we looked at does on its first screen.
+  for (const example of ["Fíkové kuličky", "čokoládové kostky", "perníčky"]) {
+    assert.ok(COOKBOOK_HERO.intro.includes(example), `the intro must name ${example}`);
+  }
+  assert.ok(COOKBOOK_HERO.intro.length < 220, "the first screen is not a wall of text");
   assert.equal(COOKBOOK_HERO.previewLinkLabel, "Prolistovat ukázku");
   assert.equal(COOKBOOK_HERO.formatNote, "Elektronická kuchařka v PDF · 49 stran · 40 receptů");
   assert.equal(COOKBOOK_BUY_LABEL, "Koupit kuchařku za 197 Kč");
-  assert.equal(COOKBOOK_PRICE_WITH_NOTE, "197 Kč · jednorázově");
   assert.equal(COOKBOOK_PRICE_AMOUNT, 197);
+  assert.ok(COOKBOOK_BUY_LABEL.includes("197 Kč"), "the price rides in the button");
 
   // Rendered, not merely declared.
   for (const token of [
@@ -101,25 +98,32 @@ test("KUCHARKA 3: the approved first screen is what the page renders, price and 
     "COOKBOOK_HERO.intro",
     "COOKBOOK_HERO.previewLinkLabel",
     "COOKBOOK_HERO.formatNote",
-    "COOKBOOK_PRICE_WITH_NOTE",
   ]) {
     assert.ok(PAGE.includes(token), `the page must render ${token}`);
   }
   assert.ok(BUY_BUTTON.includes("COOKBOOK_BUY_LABEL"), "the buy button must carry the approved label");
+
+  // No price block of its own, anywhere, and no price typed into the page.
+  assert.ok(!/COOKBOOK_PRICE_WITH_NOTE/.test(PAGE), "the standalone price block is gone");
+  assert.ok(!/197\s?Kč/.test(code(PAGE)), "the price is only ever the button's own label");
+
+  // The secondary link is quieter than the buy button and really goes to
+  // the previews, which is where an ad can also land directly.
+  assert.match(PAGE, /href=\{`#\$\{COOKBOOK_PREVIEW_ANCHOR\}`\}/);
+  assert.match(PAGE, /id=\{COOKBOOK_PREVIEW_ANCHOR\}/);
 });
 
-test("KUCHARKA 4: on a phone the name, promise, price and button all come before the cover", () => {
+test("KUCHARKA 4: on a phone the name, the promise and the button all come before the cover", () => {
   // The hero is one grid; the text column is its first child and the cover
   // its second, so stacked on a phone the order falls out of the DOM.
   const hero = PAGE.slice(PAGE.indexOf("<h1"), PAGE.indexOf("</section>"));
   const positions = [
     hero.indexOf("COOKBOOK_HERO.title"),
     hero.indexOf("COOKBOOK_HERO.promise"),
-    hero.indexOf("COOKBOOK_PRICE_WITH_NOTE"),
     hero.indexOf("cookbook_hero_buy"),
     hero.indexOf("ASSETS.cover"),
   ];
-  assert.ok(positions.every((position) => position > -1), "all five must be in the hero");
+  assert.ok(positions.every((position) => position > -1), "all four must be in the hero");
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, "cover must come last in the hero DOM");
 });
 
@@ -139,44 +143,64 @@ test("KUCHARKA 5: all four content blocks are the approved ones, with the two ma
     ["cukrovi", "menu"],
   );
   assert.match(PAGE, /major \? "lg:col-span-3" : "lg:col-span-2"/);
+  // The buy button that used to sit next to the deleted plan section
+  // reports from where she now really clicks.
+  const contents = PAGE.slice(PAGE.indexOf("cookbook-contents-heading"), PAGE.indexOf("cookbook-faq-heading"));
+  assert.ok(contents.includes("cookbook_contents_buy"), "the contents section carries a buy button");
 });
 
-test("KUCHARKA 6: the main argument names both days with a concrete task, and does not repeat the plan photo", () => {
-  assert.equal(COOKBOOK_PLAN.heading, "Co můžeš udělat už 23. prosince?");
-  assert.deepEqual(COOKBOOK_PLAN.days.map((day) => day.day), ["23. prosince", "24. prosince"]);
-  for (const day of COOKBOOK_PLAN.days) {
-    assert.ok(day.task.length > 20, `${day.day} must name a real task`);
+test("KUCHARKA 6: the 23./24. December plan is gone from the sales story, section and all", () => {
+  // The day plan stays in the cookbook; it is only out of the sales page,
+  // where it was the weakest reason to buy. Nothing may quietly survive in
+  // the promise, the intro, the closing offer or the page description.
+  assert.ok(!PAGE.includes("cookbook-plan-heading"), "the plan section is removed");
+  assert.ok(!/COOKBOOK_PLAN/.test(PAGE), "nothing on the page reads the plan");
+  assert.ok(!/COOKBOOK_PLAN/.test(COPY), "the plan copy is removed as well");
+  for (const [where, text] of [
+    ["promise", COOKBOOK_HERO.promise],
+    ["intro", COOKBOOK_HERO.intro],
+    ["closing offer", COOKBOOK_CLOSING.text],
+    ["page description", COOKBOOK_PAGE_DESCRIPTION],
+  ] as const) {
+    assert.ok(!/23\.|24\.|den předem|den dopředu/i.test(text), `the ${where} must not plan the two days`);
   }
-  // The Štědrý večer plan page is already shown full size in the previews,
-  // so this section carries no second copy of it.
-  const plan = PAGE.slice(PAGE.indexOf("cookbook-plan-heading"), PAGE.indexOf("cookbook-faq-heading"));
-  assert.ok(!plan.includes("<Image"), "the plan section must not repeat the preview photograph");
-  assert.ok(plan.includes("cookbook_menu_buy"), "the plan section carries its own buy button");
+  // And no empty section was left behind where it used to be.
+  assert.ok(!/\{\/\* 4\. The main argument/.test(PAGE));
 });
 
-test("KUCHARKA 7: the four approved questions and answers are rendered, and feed the FAQ schema", () => {
+test("KUCHARKA 7: the objection comes first in the FAQ, and the questions feed the schema", () => {
   assert.deepEqual(COOKBOOK_FAQ.map((item) => item.question), [
+    "Recepty si přece najdu na internetu zdarma. Proč kupovat kuchařku?",
     "V jaké podobě kuchařku dostanu?",
     "Zvládnu recepty, i když moc nepeču?",
     "Jsou v kuchařce i nealkoholické nápoje?",
     "Pro kolik lidí jsou připravená menu?",
   ]);
+  // Answered only with what she can check for herself in the preview - no
+  // "saves you hours" claim, which is what the competitors reach for.
+  const answer = COOKBOOK_FAQ[0].answer;
+  for (const proof of ["ukázky", "gramech", "krocích", "odležení"]) {
+    assert.ok(answer.includes(proof), `the answer must point at ${proof}`);
+  }
+  assert.ok(!/ušetř|spoustu času|hodiny/i.test(answer), "no vague time-saving claim");
   assert.match(PAGE, /COOKBOOK_FAQ\.map/);
   // The same items the reader sees - the only form of FAQPage that is allowed.
   assert.match(PAGE, /getFaqPageSchema\(CHRISTMAS_COOKBOOK_PATH, COOKBOOK_FAQ\)/);
 });
 
-test("KUCHARKA 8: the closing offer ends on the exact two dates", () => {
+test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () => {
   assert.equal(COOKBOOK_CLOSING.heading, "Vyber si letošní cukroví i štědrovečerní menu");
   assert.equal(
     COOKBOOK_CLOSING.text,
-    "Vánoční kuchařka Fit bez času od Kláry a Davida. 40 receptů, tři nákupní seznamy a plán příprav na 23. a 24. prosince.",
+    "Vánoční kuchařka Fit bez času od Kláry a Davida. 40 receptů, tři štědrovečerní menu a ke každému nákupní seznam pro čtyři.",
   );
-  assert.ok(COOKBOOK_CLOSING.text.endsWith("na 23. a 24. prosince."));
+  assert.ok(!/prosince/i.test(COOKBOOK_CLOSING.text), "no day plan in the closing offer");
+  const closing = PAGE.slice(PAGE.indexOf("cookbook-closing-heading"));
+  assert.ok(closing.includes("cookbook_final_buy"), "the closing offer carries the last buy button");
 });
 
-test("KUCHARKA 9: every buy button leads to the configured cookbook checkout - never '#', never another product", () => {
-  // One configuration place, used by all three buttons.
+test("KUCHARKA 9: both checkout states work off one switch - live links, or inactive buttons, never a fake link", () => {
+  // One configuration place, used by every buy button.
   assert.match(PAGE, /CHRISTMAS_COOKBOOK_CHECKOUT_URL/);
   assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 3);
   assert.ok(!code(PAGE).includes('href="#"'), 'no "#" buy link');
@@ -187,25 +211,39 @@ test("KUCHARKA 9: every buy button leads to the configured cookbook checkout - n
     assert.ok(!PAGE.includes(url), `the page must not link ${name}`);
     assert.ok(!PAGE.includes(`EXTERNAL_LINKS.${name}`), `the page must not link ${name}`);
   }
-  // While the URL is missing the button is inactive rather than dead, and
-  // the line under it is written for a visitor - the page is public.
-  if (CHRISTMAS_COOKBOOK_CHECKOUT_URL === null) {
-    assert.match(BUY_BUTTON, /disabled/);
-    assert.match(BUY_BUTTON, /aria-describedby=\{noteId\}/);
-    assert.match(BUY_BUTTON, /\{COOKBOOK_PENDING_SALE_NOTE\}/);
-    assert.equal(COOKBOOK_PENDING_SALE_NOTE, "Prodej připravujeme");
-    assert.ok(
-      !/doplníme|před spuštěním|zatím|TODO/i.test(COOKBOOK_PENDING_SALE_NOTE),
-      "the note is public copy, not a note to ourselves",
-    );
-  } else {
+
+  // Not yet launched: inactive for mouse, keyboard and screen reader, with
+  // the final label and no "coming soon" note to rewrite later.
+  const pending = resolveCookbookCheckout(null);
+  assert.equal(pending.active, false);
+  assert.equal(pending.href, null);
+  assert.match(BUY_BUTTON, /disabled/);
+  assert.match(BUY_BUTTON, /aria-disabled="true"/);
+  assert.ok(!/připravujeme|doplníme|zatím|brzy/i.test(code(BUY_BUTTON)), "no status note on a sales page");
+
+  // Launched: the same button becomes a real link, opened in a new tab when
+  // the checkout lives on another site.
+  const live = resolveCookbookCheckout("https://platebni-brana.example/vanocni-kucharka");
+  assert.equal(live.active, true);
+  assert.equal(live.href, "https://platebni-brana.example/vanocni-kucharka");
+  assert.equal(live.external, true);
+  assert.equal(resolveCookbookCheckout("/objednavka").external, false);
+  assert.match(BUY_BUTTON, /checkout\.external \? "_blank"/);
+  assert.match(BUY_BUTTON, /rel=\{checkout\.external \? "noopener noreferrer"/);
+
+  // Whatever is configured right now has to be a real URL, never "#".
+  if (CHRISTMAS_COOKBOOK_CHECKOUT_URL !== null) {
     assert.match(CHRISTMAS_COOKBOOK_CHECKOUT_URL, /^https:\/\//);
   }
 });
 
-test("KUCHARKA 10: the four measured surfaces stay apart, and no click reports a purchase", () => {
+test("KUCHARKA 10: the four measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
+  // A location is named after the place on the page, so a section that
+  // moves or goes away takes its name with it.
+  assert.ok(!/cookbook_menu/.test(PAGE), "no location left over from the deleted section");
+  assert.ok(!/cookbook_menu/.test(readSource("../../../lib/analytics/cta.ts")));
   assert.match(PAGE, /id="cookbook_hero_buy"\s*\n\s*location="cookbook_hero"/);
-  assert.match(PAGE, /id="cookbook_menu_buy"\s*\n\s*location="cookbook_menu"/);
+  assert.match(PAGE, /id="cookbook_contents_buy"\s*\n\s*location="cookbook_contents"/);
   assert.match(PAGE, /id="cookbook_final_buy"\s*\n\s*location="cookbook_final_cta"/);
   assert.match(GALLERY, /id: "cookbook_preview_open", location: "cookbook_preview"/);
   // The existing site-wide listener is what reports these; the page adds no
@@ -259,15 +297,18 @@ test("KUCHARKA 13: no invented cover and no invented sample pages - a missing ex
   }
 });
 
-test("KUCHARKA 14: the three previews are the approved ones and the Štědrý večer page is the emphasised one", () => {
+test("KUCHARKA 14: the three previews are the real pages and the rohlíčky page leads", () => {
   assert.deepEqual(COOKBOOK_PREVIEWS.map((preview) => preview.name), [
     "Vanilkové rohlíčky",
     "Štědrý večer s kaprem",
     "Horký jablečný punč s pomerančem",
   ]);
+  // The hero promises a tác of cukroví, so the rohlíčky page is both first
+  // and the one in the wide slot - and it is the page the FAQ points at.
+  assert.equal(COOKBOOK_PREVIEWS[0].id, "rohlicky");
   assert.deepEqual(
     COOKBOOK_PREVIEWS.filter((preview) => preview.emphasis).map((preview) => preview.id),
-    ["stedry-vecer"],
+    ["rohlicky"],
   );
   // She has to be able to make a preview bigger, on a phone too.
   assert.match(GALLERY, /role="dialog"/);
@@ -275,7 +316,7 @@ test("KUCHARKA 14: the three previews are the approved ones and the Štědrý ve
   assert.match(GALLERY, /Zvětšit ukázku/);
   assert.match(GALLERY, /event\.key === "Escape"/);
   assert.match(GALLERY, /aria-label="Zavřít ukázku"/);
-  assert.equal(COOKBOOK_PREVIEW_SECTION.heading, "Takhle se ti podle ní bude vařit");
+  assert.equal(COOKBOOK_PREVIEW_SECTION.heading, "Prolistuj si tři strany dřív, než ji koupíš");
 });
 
 test("KUCHARKA 15: the paid PDF is never served from /public, and nothing on the page links one", () => {
@@ -301,6 +342,8 @@ test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the
     [/pouze do|jen do \d|poslední šance|akce končí|odpočet|zbývá/i, "time-limited offer"],
     [/za \d+ minut|do deseti minut|za 10 minut/i, "ready-in-X-minutes claim"],
     [/sněž|snih|třpyt|glitter/i, "snow or glitter decoration"],
+    [/jednorázov/i, "the word jednorázově"],
+    [/připravujeme|doplníme|před spuštěním|TODO/i, "an operational note left in public copy"],
   ];
   for (const [pattern, what] of forbidden) {
     assert.ok(!pattern.test(code(COPY)), `the copy must not contain a ${what}`);

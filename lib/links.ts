@@ -20,6 +20,9 @@ export const EXTERNAL_LINKS = {
  * renders its three buy buttons as inactive: no "#", and never another
  * product's cart, which would sell the wrong thing to someone who came for
  * the cookbook. Set it to the real checkout URL and all three buttons (hero,
- * menu, closing offer) become live links at once.
+ * contents, closing offer) become live links at once - the copy, the layout
+ * and the buttons themselves are already final, so launching the sale is
+ * this line plus a deploy. See lib/cookbooks/checkout.ts for the resolver
+ * both states go through.
  */
 export const CHRISTMAS_COOKBOOK_CHECKOUT_URL: string | null = null;

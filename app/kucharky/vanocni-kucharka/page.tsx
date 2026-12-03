@@ -18,12 +18,10 @@ import {
   COOKBOOK_HERO,
   COOKBOOK_PAGE_DESCRIPTION,
   COOKBOOK_PAGE_TITLE,
-  COOKBOOK_PLAN,
   COOKBOOK_PREVIEW_ANCHOR,
   COOKBOOK_PREVIEW_SECTION,
   COOKBOOK_PRICE_AMOUNT,
   COOKBOOK_PRICE_CURRENCY,
-  COOKBOOK_PRICE_WITH_NOTE,
 } from "@/lib/cookbooks/vanocni-kucharka";
 import { CHRISTMAS_COOKBOOK_CHECKOUT_URL } from "@/lib/links";
 import { CHRISTMAS_COOKBOOK_PATH } from "@/lib/navigation";
@@ -143,11 +141,7 @@ export default function ChristmasCookbookPage() {
                   {COOKBOOK_HERO.intro}
                 </p>
 
-                <p className="mt-8 text-2xl font-bold text-[var(--color-text)] sm:text-3xl">
-                  {COOKBOOK_PRICE_WITH_NOTE}
-                </p>
-
-                <div className="mt-6 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center">
+                <div className="mt-9 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6">
                   <CookbookBuyButton
                     href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
                     id="cookbook_hero_buy"
@@ -288,60 +282,21 @@ export default function ChristmasCookbookPage() {
                 );
               })}
             </ul>
-          </Container>
-        </section>
 
-        {/* 4. The main argument: the day before. The plan page itself is
-            already shown full-size in the previews above, so this one names
-            the two days instead of repeating that photograph. */}
-        <section
-          aria-labelledby="cookbook-plan-heading"
-          className="bg-[#fffaf4] py-[var(--space-section)]"
-        >
-          <Container>
-            <div className="grid min-w-0 items-start gap-10 lg:grid-cols-2 lg:gap-16">
-              <div className="min-w-0">
-                <h2
-                  id="cookbook-plan-heading"
-                  className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
-                >
-                  {COOKBOOK_PLAN.heading}
-                </h2>
-                <p className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
-                  {COOKBOOK_PLAN.text}
-                </p>
-                <div className="mt-9">
-                  <CookbookBuyButton
-                    href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
-                    id="cookbook_menu_buy"
-                    location="cookbook_menu"
-                  />
-                </div>
-              </div>
-
-              {/* Two rows, one per day: the real plan is several sentences
-                  long, so each day reads across the card instead of being
-                  squeezed into a narrow column next to the other. */}
-              <ul className="grid min-w-0 gap-4">
-                {COOKBOOK_PLAN.days.map((day) => (
-                  <li
-                    key={day.day}
-                    className="min-w-0 rounded-[var(--radius-card)] border border-[#e4d7f3] bg-white p-6 shadow-[0_18px_45px_-32px_rgba(60,30,80,0.4)] sm:flex sm:gap-6 sm:p-7"
-                  >
-                    <p className="shrink-0 text-sm font-bold uppercase tracking-[0.14em] whitespace-nowrap text-[var(--color-accent-purple)] sm:w-36 sm:pt-1">
-                      {day.day}
-                    </p>
-                    <p className="mt-3 min-w-0 text-base leading-relaxed text-[var(--color-text)] sm:mt-0 sm:text-lg">
-                      {day.task}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+            {/* The buy button the removed plan section used to carry. It
+                reports from where she really clicks - right after reading
+                what is in the book. */}
+            <div className="mt-12 flex justify-center">
+              <CookbookBuyButton
+                href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
+                id="cookbook_contents_buy"
+                location="cookbook_contents"
+              />
             </div>
           </Container>
         </section>
 
-        {/* 5. FAQ - the same dl/dt/dd shape the support pages use. */}
+        {/* 4. FAQ - the same dl/dt/dd shape the support pages use. */}
         <section
           aria-labelledby="cookbook-faq-heading"
           className="bg-[linear-gradient(180deg,#fdf6ec_0%,#faf2ff_100%)] py-[var(--space-section)]"
@@ -366,7 +321,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 6. Closing offer. */}
+        {/* 5. Closing offer. */}
         <section
           aria-labelledby="cookbook-closing-heading"
           className="bg-[#fffaf4] py-[var(--space-section)]"
@@ -387,10 +342,7 @@ export default function ChristmasCookbookPage() {
                 <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
                   {COOKBOOK_CLOSING.text}
                 </p>
-                <p className="mt-8 text-2xl font-bold text-[var(--color-text)] sm:text-3xl">
-                  {COOKBOOK_PRICE_WITH_NOTE}
-                </p>
-                <div className="mt-7 flex justify-center">
+                <div className="mt-9 flex justify-center">
                   <CookbookBuyButton
                     href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
                     id="cookbook_final_buy"
