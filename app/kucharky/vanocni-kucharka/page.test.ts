@@ -29,6 +29,7 @@ import {
 } from "../../../lib/cookbooks/vanocni-kucharka";
 import { resolveCookbookCheckout } from "../../../lib/cookbooks/checkout";
 import { COOKBOOK_CONTENT_PHOTOS, COOKBOOK_COVER, COOKBOOK_PREVIEWS } from "../../../lib/cookbooks/assets";
+import { CHRISTMAS_COOKBOOK_ORDER_PATH } from "../../../lib/cookbooks/order";
 import { CHRISTMAS_COOKBOOK_CHECKOUT_URL, EXTERNAL_LINKS } from "../../../lib/links";
 import { CHRISTMAS_COOKBOOK_PATH, NAV_LINKS } from "../../../lib/navigation";
 
@@ -281,10 +282,22 @@ test("KUCHARKA 9: both checkout states work off one switch - live links, or inac
   assert.match(BUY_BUTTON, /checkout\.external \? "_blank"/);
   assert.match(BUY_BUTTON, /rel=\{checkout\.external \? "noopener noreferrer"/);
 
-  // Whatever is configured right now has to be a real URL, never "#".
-  if (CHRISTMAS_COOKBOOK_CHECKOUT_URL !== null) {
-    assert.match(CHRISTMAS_COOKBOOK_CHECKOUT_URL, /^https:\/\//);
-  }
+  // What is configured right now: our own order page. The form on it is
+  // SimpleShop's, but the document stays on this domain, so the buttons
+  // lead to a path and open in the same tab - no new window, and no
+  // hand-over to form.simpleshop.cz with a half-made decision.
+  assert.equal(CHRISTMAS_COOKBOOK_CHECKOUT_URL, CHRISTMAS_COOKBOOK_ORDER_PATH);
+  assert.equal(CHRISTMAS_COOKBOOK_ORDER_PATH, "/objednavka/vanocni-kucharka");
+  assert.ok(
+    existsSync(fileURLToPath(new URL("../../objednavka/vanocni-kucharka/page.tsx", import.meta.url))),
+    "the order page the buttons point at has to exist",
+  );
+  const configured = resolveCookbookCheckout();
+  assert.equal(configured.active, true);
+  assert.equal(configured.href, CHRISTMAS_COOKBOOK_ORDER_PATH);
+  assert.equal(configured.external, false, "same tab");
+  assert.ok(!PAGE.includes("simpleshop"), "the sales page never links the form directly");
+  assert.ok(!PAGE.includes("SimpleShop"), "the sales page never links the form directly");
 });
 
 test("KUCHARKA 10: the seven measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {

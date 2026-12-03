@@ -113,7 +113,11 @@ const PRODUCT_SCHEMA = ASSETS.cover.available
       image: absoluteUrl(ASSETS.cover.src),
       price: COOKBOOK_PRICE_AMOUNT,
       priceCurrency: COOKBOOK_PRICE_CURRENCY,
-      ...(CHRISTMAS_COOKBOOK_CHECKOUT_URL ? { offerUrl: CHRISTMAS_COOKBOOK_CHECKOUT_URL } : {}),
+      // Absolute: the checkout is a path on this site now, and an Offer url
+      // has to be a full URL for anyone reading the markup off-site.
+      ...(CHRISTMAS_COOKBOOK_CHECKOUT_URL
+        ? { offerUrl: absoluteUrl(CHRISTMAS_COOKBOOK_CHECKOUT_URL) }
+        : {}),
     })
   : null;
 

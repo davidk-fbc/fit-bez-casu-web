@@ -1,0 +1,107 @@
+"use client";
+
+import Script from "next/script";
+import { useCallback, useEffect, useRef } from "react";
+
+/**
+ * SimpleShop's own order form, embedded into our page.
+ *
+ * WHY IT IS EMBEDDED AND NOT LINKED
+ * ---------------------------------
+ * The form has a page of its own at form.simpleshop.cz. Sending her there
+ * means the address bar changes brand at the exact moment she is asked for
+ * her e-mail and her money, which is where orders get abandoned. Embedded,
+ * the document stays on web.fitbezcasu.cz for the whole form; only the
+ * payment gateway after submitting is SimpleShop's own page, which is the
+ * one hand-off that has to happen.
+ *
+ * HOW, AND WHY EXACTLY THIS WAY
+ * -----------------------------
+ * This is SimpleShop's documented embed, not a form of our own: an empty
+ * `[data-SimpleShopForm]` container, their SimpleShopService.js, and one
+ * `sss("createForm", <key>)` call. Read in their script before writing this
+ * (https://form.simpleshop.cz/prj/js/SimpleShopService.js):
+ *
+ * - `sss(...)` dispatches on its first argument, so `createForm` really
+ *   does take the form key as its second argument - one call, one key.
+ * - `createForm` finds the container by key and inserts an `<iframe>` on
+ *   `form.simpleshop.cz/iframe/<key>/buy/...` into it, then keeps its
+ *   height in step with the form's contents over `postMessage`. We do not
+ *   build that iframe ourselves, and it cannot be opted out of; what
+ *   matters is that no navigation happens and the document stays ours.
+ * - It reads the first `<a>` inside the container, hashes its href and
+ *   anchor text, and sends that along as `sshash` - their check that the
+ *   mandatory "created in SimpleShop" credit is still there. So the
+ *   container's markup below is kept verbatim from their snippet rather
+ *   than restyled, and the `utm_campaign` number in it is SimpleShop's
+ *   own: the same one their form page serves, not an account of ours.
+ * - If the container already holds an iframe, the call does nothing, so a
+ *   second call cannot produce a second form.
+ *
+ * It takes no price, no product name and no field list from us. The form
+ * is configured in SimpleShop's administration, and whatever it says there
+ * - including TEST mode while the order is still being set up - is what she
+ * sees here.
+ */
+
+declare global {
+  interface Window {
+    /**
+     * SimpleShop's entry point. It exists only once their script has run,
+     * which is why createForm is called from `onReady` and from an effect,
+     * never during render.
+     */
+    sss?: (...args: unknown[]) => void;
+  }
+}
+
+const SERVICE_SRC = "https://form.simpleshop.cz/prj/js/SimpleShopService.js";
+
+/**
+ * The inside of the container, kept word for word from SimpleShop's embed
+ * code, for two reasons: their `createForm` hashes the link in it, and
+ * until the form arrives this sentence is the only thing standing in its
+ * place. They restyle it themselves (small and grey) once the form is in.
+ *
+ * Set through `dangerouslySetInnerHTML` so React does not manage the
+ * container's children - the iframe SimpleShop puts there is not React's,
+ * and reconciliation must never take it away.
+ */
+const CONTAINER_HTML = {
+  __html:
+    '<div>Prodejní formulář je vytvořen v systému <a href="https://www.simpleshop.cz/?utm_source=simpleshop&utm_medium=form&utm_campaign=102306" target="_blank">SimpleShop.cz</a>.</div>',
+};
+
+export function SimpleShopForm({ formKey }: { formKey: string }) {
+  // One form per mount. Their createForm is already safe to call twice, but
+  // relying on somebody else's implementation for that is not, and this
+  // also covers the double effect run in Strict Mode.
+  const created = useRef(false);
+
+  const createForm = useCallback(() => {
+    if (created.current) return;
+    if (typeof window.sss !== "function") return;
+    created.current = true;
+    window.sss("createForm", formKey);
+  }, [formKey]);
+
+  // Arriving here by client-side navigation: the script is already in the
+  // document, so `onReady` has nothing to wait for, but the container is
+  // brand new and empty. This effect fills it. On a first, full load the
+  // script is not there yet, this does nothing, and `onReady` below takes
+  // over.
+  useEffect(() => {
+    createForm();
+  }, [createForm]);
+
+  return (
+    <>
+      {/* What SimpleShop inserts the form into. */}
+      <div data-SimpleShopForm={formKey} dangerouslySetInnerHTML={CONTAINER_HTML} />
+
+      {/* After the container, so there is something to insert into by the
+          time createForm runs. */}
+      <Script src={SERVICE_SRC} strategy="afterInteractive" onReady={createForm} />
+    </>
+  );
+}
