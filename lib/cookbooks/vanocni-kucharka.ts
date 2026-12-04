@@ -93,11 +93,11 @@ export const COOKBOOK_HERO = {
   promise:
     "34 druhů vánočního cukroví včetně bonusu, domácí vánočka, štědrovečerní menu i sváteční nápoje.",
   intro:
-    "Přehledné recepty, díky kterým strávíš méně času hledáním a více času tím, co máš na Vánocích ráda.",
+    "Přehledné recepty, díky kterým strávíš méně času hledáním a víc ho zbude na to, co máš na Vánocích ráda.",
   benefits: [
     "Vyber si z 34 druhů cukroví, od oblíbené klasiky po nové chutě.",
     "Naplánuj si pečení podle času, který opravdu máš.",
-    "Získej recepty i praktické rady přehledně na jednom místě.",
+    "Měj všechny recepty i praktické rady přehledně na jednom místě.",
   ],
   previewLinkLabel: "Prolistovat ukázku",
   formatNote: "3 PDF dokumenty · 79 stran · Ihned v e-mailu",
@@ -126,7 +126,7 @@ export const COOKBOOK_PREVIEW_SECTION = {
 export const COOKBOOK_BONUSES = {
   heading: "Aby tě letošní vánoční pečení ještě víc bavilo, dostaneš i dva bonusy",
   text:
-    "Nechtěli jsme ti dát jen další recepty. Chtěli jsme ti usnadnit celé vánoční pečení – od výběru cukroví až po poslední ozdobený kousek. Proto jsme ke kuchařce připravili ještě dva praktické bonusy, které získáš v ceně.",
+    "Nechtěli jsme ti dát jen další recepty. Chtěli jsme ti usnadnit celé vánoční pečení od výběru cukroví až po poslední ozdobený kousek. Proto jsme ke kuchařce připravili ještě dva praktické bonusy, které dostaneš v ceně.",
   benefitsTitle: "Co ti bonus přinese",
   items: [
     {
@@ -139,10 +139,10 @@ export const COOKBOOK_BONUSES = {
       paragraphs: [
         "Vanilkové rohlíčky a linecké mají na vánočním stole své místo. Co kdybys ale letos přidala i něco, co rodina ještě nezná?",
         "Vyzkoušej mandlové křupinky s pomerančem, mátové pusinky nebo čokoládové medailonky s pistáciemi a brusinkami.",
-        "Všech 12 receptů připravíš bez mouky. Získáš tak další inspiraci, díky které můžeš svůj sváteční tác obohatit o nové chutě.",
+        "Všech 12 receptů připravíš bez mouky. Na svátečním tácu tak můžeš nabídnout i něco nového.",
       ],
       benefits: [
-        "Překvapíš rodinu a návštěvy něčím novým.",
+        "Potěšíš rodinu i návštěvy novými chutěmi.",
         "Rozšíříš svůj repertoár vánočního cukroví.",
         "Vybereš si recept podle chuti, obtížnosti a času.",
         "Díky podrobným postupům nebudeš muset složitě přemýšlet, jak začít.",
@@ -159,7 +159,7 @@ export const COOKBOOK_BONUSES = {
       subtitle: "Praktický tahák, který můžeš mít přímo na kuchyňské lince",
       paragraphs: [
         "Kolik těsta dát do formičky? Kdy namáčet cukroví do čokolády? Jak si zorganizovat práci, abys nemusela pořád něco hledat nebo napravovat?",
-        "Právě drobnosti často rozhodují o tom, jestli si pečení užiješ, nebo strávíš odpoledne řešením zbytečných komplikací.",
+        "Právě tyhle drobnosti často rozhodují o tom, jestli si pečení užiješ, nebo nad ním ztratíš celé odpoledne.",
         "Proto jsme pro tebe připravili 13 praktických rad, které využiješ od prvního nákupu až po zdobení posledního kousku cukroví.",
       ],
       benefits: [
@@ -170,7 +170,7 @@ export const COOKBOOK_BONUSES = {
         "Při pečení se budeš cítit jistější, i když některé druhy připravuješ poprvé.",
       ],
       closing:
-        "Tahák si jednoduše vytiskni, polož na kuchyňskou linku a využívej přesně ve chvíli, kdy ho potřebuješ.",
+        "Tahák si jednoduše vytiskni, polož na kuchyňskou linku a mrkni do něj pokaždé, když si nebudeš jistá.",
     },
   ],
 } as const;
@@ -205,7 +205,7 @@ export const COOKBOOK_BONUS_SUMMARY = {
     {
       value: "79",
       label: "stran",
-      note: "Všechny tři PDF dokumenty na jednom místě.",
+      note: "Hlavní kuchařka a oba bonusy dohromady.",
     },
   ],
   priceNote: "197 Kč za kompletní nabídku.",
@@ -228,7 +228,7 @@ export const COOKBOOK_ANATOMY = {
       id: "casy",
       title: "Časy znáš předem",
       text:
-        "Dopředu víš, co zvládneš během odpoledne a které těsto je potřeba připravit už večer. U vanilkových rohlíčků hned vidíš, že potřebuje přes noc do lednice - a snadněji si tak rozvrhneš pečení mezi ostatní vánoční povinnosti.",
+        "Dopředu víš, co zvládneš během jednoho odpoledne a co je potřeba připravit už večer. U vanilkových rohlíčků hned vidíš, že těsto musí přes noc do lednice. Pečení si pak rozvrhneš mezi ostatní vánoční povinnosti.",
     },
     {
       id: "suroviny",
@@ -240,7 +240,7 @@ export const COOKBOOK_ANATOMY = {
       id: "postup",
       title: "Postup máš krok za krokem",
       text:
-        "Nemusíš složitě luštit recept. Číslované kroky tě provedou přípravou a snadno se k nim vrátíš, i když musíš od těsta na chvíli odběhnout.",
+        "V receptu se neztratíš. Číslované kroky tě provedou přípravou a snadno se k nim vrátíš, i když musíš od těsta na chvíli odběhnout.",
     },
   ],
 } as const;
@@ -251,13 +251,14 @@ export const COOKBOOK_ANATOMY = {
  * Direct-response reason: she has just read a whole page of the book, which
  * is the highest point of interest on the page, and until now the next buy
  * button was four sections and some 4 000 px away. The line gives a reason
- * to decide today without inventing one - the "čas navíc" row is printed on
- * every recipe page she just looked at, so the earlier she picks, the more
- * of them fit before Christmas. No countdown, no deadline, no scarcity.
+ * to plan rather than an invented deadline: every recipe page she has just
+ * read prints the time the dough needs on top of the baking itself, so
+ * picking early is simply how more of them fit before Christmas. No
+ * countdown, no deadline, no scarcity.
  */
 export const COOKBOOK_AFTER_PREVIEW = {
   text:
-    "Vybrat si můžeš hned teď. U každého receptu je i čas navíc – těsto přes noc nebo odležení –, takže čím dřív si vybereš, tím víc toho do Vánoc stihneš.",
+    "U každého receptu najdeš také čas potřebný na odležení těsta nebo další přípravu. Snadno si tak naplánuješ pečení a do Vánoc všechno lépe stihneš.",
 } as const;
 
 export const COOKBOOK_CONTENTS_HEADING = "Co si letos připravíš z hlavní kuchařky?";
@@ -290,21 +291,21 @@ export const COOKBOOK_CONTENTS = [
     weight: "major",
     title: "22 druhů pečeného i nepečeného cukroví",
     text:
-      "Vyber si cukroví podle chuti i podle času. Ať už chceš strávit odpoledne pečením, nebo připravit něco dobrého bez zapínání trouby: vanilkové rohlíčky, linecké a medové perníčky, vosí hnízda, fíkové kuličky v kokosu nebo čokoládové kostky s perníkovým kořením.",
+      "Vyber si cukroví podle chuti i podle času, ať už chceš strávit odpoledne pečením, nebo připravit něco dobrého bez zapínání trouby. Najdeš tu vanilkové rohlíčky, linecké a medové perníčky, vosí hnízda, fíkové kuličky v kokosu i čokoládové kostky s perníkovým kořením.",
   },
   {
     id: "vanocka",
     weight: "minor",
     title: "Domácí tvarohová vánočka",
     text:
-      "Představ si vánoční ráno, kdy si celá rodina pochutnává na čerstvé domácí vánočce. S obrazovým postupem pletení víš, jak na ni krok za krokem.",
+      "Představ si vánoční ráno, kdy si celá rodina pochutnává na čerstvé domácí vánočce. Upleteš ji podle obrázkového postupu krok za krokem.",
   },
   {
     id: "menu",
     weight: "major",
     title: "3 štědrovečerní menu pro čtyři",
     text:
-      "Nemusíš trávit večery vymýšlením večeře a sestavováním nákupního seznamu. Vyber si jedno ze tří menu a máš pohromadě recepty i seznam surovin pro čtyři osoby: kapra s bramborovým salátem, kuřecí řízky v kukuřičných lupíncích nebo tříchodovou večeři s treskou a krevetami.",
+      "Nemusíš vymýšlet, co na Štědrý den uvaříš, ani skládat nákupní seznam. Vyber si jedno ze tří menu: kapra s bramborovým salátem, kuřecí řízky v kukuřičných lupíncích nebo tříchodovou večeři s treskou a krevetami. U každého najdeš recepty i suroviny pro čtyři osoby.",
   },
   {
     id: "napoje",
@@ -323,7 +324,7 @@ export const COOKBOOK_CONTENTS = [
 export const COOKBOOK_MENU_SECTION = {
   heading: "Jeden nákupní seznam na celou štědrovečerní večeři",
   text:
-    "Vyber si menu a máš pohromadě všechno, co potřebuješ nakoupit pro čtyři. Seznam je rozdělený podle toho, kde suroviny v obchodě najdeš.",
+    "U každého menu hned víš, co všechno nakoupit pro čtyři osoby. Seznam je rozdělený podle toho, kde suroviny v obchodě najdeš.",
   menuTitle: "Štědrý večer s kaprem",
   courses: [
     "Rybí polévka s kaprem a krutony",
@@ -363,8 +364,8 @@ export const COOKBOOK_AUDIENCE = {
   ],
   againstTitle: "Nekupuj ji, když",
   againstItems: [
-    "hledáš plán, jak přes svátky zhubnout – tohle je kuchařka, ne hubnoucí program,",
-    "chceš tištěnou knihu; všechny tři díly jsou v PDF a vytisknout si můžeš jednotlivé strany,",
+    "hledáš plán, jak přes svátky zhubnout; tohle je kuchařka, ne hubnoucí program,",
+    "chceš tištěnou knihu; všechny tři dokumenty jsou v PDF a vytisknout si můžeš jednotlivé strany,",
     "pečeš každý rok stejné dva druhy a jsi s nimi spokojená.",
   ],
 } as const;
@@ -372,8 +373,8 @@ export const COOKBOOK_AUDIENCE = {
 export const COOKBOOK_AUTHORS = {
   heading: "Kdo kuchařku psal",
   paragraphs: [
-    "Jsme Klára a David. Fit bez času děláme pro ženy, které toho mají přes den dost – a Vánoce k tomu patří stejně jako zbytek roku.",
-    "Kuchařku jsme sestavili tak, aby se podle ní dalo vařit i ve svátečním shonu: suroviny z běžného obchodu, postupy bez cukrářského vybavení a u každého receptu dopředu vidíš, kolik času si na něj máš nechat.",
+    "Jsme Klára a David. Fit bez času děláme pro ženy, které toho mají přes den dost. Vánoce k tomu patří stejně jako zbytek roku.",
+    "Kuchařku jsme sestavili tak, aby se podle ní dalo vařit i ve svátečním shonu. Suroviny seženeš v běžném obchodě, postupy zvládneš bez cukrářského vybavení a u každého receptu dopředu vidíš, kolik času si na něj máš nechat.",
   ],
   photoAlt: "Klára a David z Fit bez času",
 } as const;
@@ -402,17 +403,17 @@ export const COOKBOOK_FAQ = [
   {
     question: "Kolik receptů na cukroví celkem dostanu?",
     answer:
-      "V hlavní kuchařce najdeš 22 druhů pečeného i nepečeného cukroví. V bonusu získáš dalších 12 druhů bez mouky. Celkem tedy 34 druhů vánočního cukroví.",
+      "V hlavní kuchařce najdeš 22 druhů pečeného i nepečeného cukroví. V bonusu přibude dalších 12 druhů bez mouky. Celkem tedy 34 druhů vánočního cukroví.",
   },
   {
     question: "Jsou všechny recepty bez mouky?",
     answer:
-      "Ne. Bez mouky je všech 12 receptů v samostatném bonusu. Hlavní kuchařka obsahuje různé druhy vánočních receptů.",
+      "Ne. Bez mouky je všech 12 receptů ze samostatného bonusu. Hlavní kuchařka s moukou počítá, vanilkové rohlíčky jsou v ní například z celozrnné špaldové mouky.",
   },
   {
     question: "Proč kupovat kuchařku, když jsou recepty na internetu zdarma?",
     answer:
-      "Neplatíš jen za samotné recepty. Získáš přehledně připravenou inspiraci na celé Vánoce, rozepsané postupy, časy přípravy, nákupní seznamy ke štědrovečerním menu a dva praktické bonusy. Místo hledání a porovnávání receptů se můžeš rovnou pustit do příprav. Obojí si můžeš prohlédnout v ukázkách výš.",
+      "Neplatíš jen za samotné recepty. Dostaneš celou vánoční inspiraci pohromadě: rozepsané postupy, časy přípravy, nákupní seznamy ke štědrovečerním menu a dva praktické bonusy. Místo hledání a porovnávání receptů se můžeš rovnou pustit do příprav. Jak recepty vypadají, si můžeš prohlédnout v ukázkách výš.",
   },
   {
     question: "Kdy kuchařku a bonusy dostanu?",
@@ -422,7 +423,7 @@ export const COOKBOOK_FAQ = [
   {
     question: "V jaké podobě kuchařku dostanu?",
     answer:
-      "Jsou to tři elektronické dokumenty ve formátu PDF. Otevřeš je na telefonu, tabletu i počítači. Vybrané stránky si můžeš vytisknout – třeba tahák s radami.",
+      "Jsou to tři elektronické dokumenty ve formátu PDF. Otevřeš je na telefonu, tabletu i počítači. Vytisknout si můžeš i jednotlivé stránky, třeba tahák s radami.",
   },
   {
     question: "Můžu recepty využít i příští rok?",
@@ -432,17 +433,17 @@ export const COOKBOOK_FAQ = [
   {
     question: "Zvládnu to, když mám na pečení jen víkend?",
     answer:
-      "U každého receptu vidíš dopředu přípravu, tepelnou úpravu, čas navíc i obtížnost, takže si vybereš podle toho, kolik času zrovna máš. Nepečené druhy zvládneš úplně bez trouby.",
+      "U každého receptu dopředu vidíš čas přípravy, tepelné úpravy i čas navíc a k tomu obtížnost. Vybereš si tak podle toho, kolik času zrovna máš. Nepečené druhy zvládneš úplně bez trouby.",
   },
   {
     question: "Zvládnu recepty, i když moc nepeču?",
     answer:
-      "U každého receptu najdeš suroviny, číslovaný postup, obtížnost a přehled časů. Můžeš začít třeba nepečenými kuličkami a na vánočku si vyhradit víc času. V bonusu navíc najdeš 13 rad, které ti pečení usnadní.",
+      "Věříme, že ano. U receptů najdeš suroviny, číslovaný postup, obtížnost i přehled časů. Začít můžeš třeba nepečenými kuličkami a na vánočku si nechat víc času. V bonusu máš navíc 13 rad, které ti pečení usnadní.",
   },
   {
     question: "Je to kuchařka na hubnutí?",
     answer:
-      "Není, a tak ji ani neprodáváme. Je to vánoční kuchařka. Recepty píšeme po svém – bramborový salát je s řeckým jogurtem a jablky, rohlíčky z celozrnné špaldové mouky –, ale žádný plán ani jídelníček v ní nehledej.",
+      "Není, a tak ji ani neprodáváme. Je to vánoční kuchařka. Recepty píšeme po svém, takže bramborový salát je s řeckým jogurtem a jablky a rohlíčky z celozrnné špaldové mouky. Žádný plán ani jídelníček v ní ale nehledej.",
   },
   {
     question: "Jsou v kuchařce i nealkoholické nápoje?",
@@ -493,7 +494,7 @@ export const COOKBOOK_CLOSING = {
     },
   ],
   summary:
-    "Celkem 52 receptů včetně bonusu, 34 druhů cukroví a 79 stran inspirace a praktických rad.",
+    "Celkem 52 receptů včetně bonusu, 34 druhů cukroví a 79 stran inspirace i praktických rad.",
   price: "197 Kč",
   formatNote: "Jednorázová platba · 3 PDF dokumenty · Ihned po zaplacení",
   // Somewhere to go other than away. The last button is the end of the

@@ -717,7 +717,7 @@ export default function ChristmasCookbookPage() {
                       className="flex gap-3 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
                     >
                       <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-text-muted)]">
-                        –
+                        •
                       </span>
                       <span className="min-w-0">{item}</span>
                     </li>

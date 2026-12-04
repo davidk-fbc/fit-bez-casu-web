@@ -110,7 +110,7 @@ export const COOKBOOK_OG_IMAGE: CookbookAsset = {
   src: `${DIR}/og-vanocni-kucharka.png`,
   requirement:
     "Náhled pro sdílení 1200 × 630 px se skutečnými obálkami všech tří PDF (PNG).",
-  alt: "Vánoční kuchařka Fit bez času a oba bonusy – 40 receptů + 2 bonusy za 197 Kč",
+  alt: "Vánoční kuchařka Fit bez času a oba bonusy: 40 receptů + 2 bonusy za 197 Kč",
   width: 1200,
   height: 630,
 };
@@ -144,7 +144,7 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
     emphasis: true,
     src: `${DIR}/ukazka-vanilkove-rohlicky.webp`,
     requirement:
-      "Náhled strany s receptem na vanilkové rohlíčky – musí být čitelný časový přehled (příprava, tepelná úprava, obtížnost) a začátek postupu.",
+      "Náhled strany s receptem na vanilkové rohlíčky. Musí být čitelný časový přehled (příprava, tepelná úprava, obtížnost) a začátek postupu.",
     alt: "Ukázka z kuchařky: recept na vanilkové rohlíčky s časovým přehledem a začátkem postupu",
     width: 1786,
     height: 1667,
@@ -156,7 +156,7 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
     emphasis: false,
     src: `${DIR}/ukazka-stedry-vecer-s-kaprem.webp`,
     requirement:
-      "Náhled menu Štědrý večer s kaprem – přehled celého menu a nákupní seznam pro čtyři osoby. Nejhustší strana z celé ukázky, musí být čitelná i na telefonu.",
+      "Náhled menu Štědrý večer s kaprem: přehled celého menu a nákupní seznam pro čtyři osoby. Nejhustší strana z celé ukázky, musí být čitelná i na telefonu.",
     alt: "Ukázka z kuchařky: menu Štědrý večer s kaprem a nákupní seznam pro čtyři osoby",
     width: 1786,
     height: 2526,
@@ -171,7 +171,7 @@ export const COOKBOOK_PREVIEWS: readonly CookbookPreviewAsset[] = [
     emphasis: false,
     src: `${DIR}/ukazka-horky-jablecny-punc.webp`,
     requirement:
-      "Náhled strany s horkým jablečným punčem s pomerančem – fotka nápoje a část receptu.",
+      "Náhled strany s horkým jablečným punčem s pomerančem: fotka nápoje a část receptu.",
     alt: "Ukázka z kuchařky: horký jablečný punč s pomerančem a část receptu",
     width: 1786,
     height: 1593,
@@ -205,7 +205,7 @@ export const COOKBOOK_CONTENT_PHOTOS: Readonly<Record<string, CookbookAsset>> = 
     id: "foto-kapr",
     src: `${DIR}/foto-kapr.webp`,
     requirement:
-      "Opravený obrázek kapra z finální kuchařky (ne původní verze) – u menu s kaprem a bramborovým salátem.",
+      "Opravený obrázek kapra z finální kuchařky (ne původní verze) k menu s kaprem a bramborovým salátem.",
     alt: "Pečený kapr s petrželovou gremolatou ze štědrovečerního menu Fit bez času",
     width: 753,
     height: 734,
@@ -214,7 +214,7 @@ export const COOKBOOK_CONTENT_PHOTOS: Readonly<Record<string, CookbookAsset>> = 
     id: "foto-napoje",
     src: `${DIR}/foto-napoje.webp`,
     requirement:
-      "Fotografie vánočního nápoje z finální kuchařky – v záběru má dominovat samotný nápoj.",
+      "Fotografie vánočního nápoje z finální kuchařky. V záběru má dominovat samotný nápoj.",
     alt: "Horký jablečný punč s pomerančem z Vánoční kuchařky Fit bez času",
     width: 508,
     height: 380,

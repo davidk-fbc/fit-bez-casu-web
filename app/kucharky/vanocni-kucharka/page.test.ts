@@ -20,7 +20,9 @@ import {
   COOKBOOK_BUY_LABEL,
   COOKBOOK_CLOSING,
   COOKBOOK_CONTENTS,
+  COOKBOOK_CONTENTS_HEADING,
   COOKBOOK_FAQ,
+  COOKBOOK_FAQ_HEADING,
   COOKBOOK_HERO,
   COOKBOOK_MENU_SECTION,
   COOKBOOK_NUMBERS,
@@ -35,6 +37,7 @@ import {
   COOKBOOK_BONUS_COVERS,
   COOKBOOK_CONTENT_PHOTOS,
   COOKBOOK_COVER,
+  COOKBOOK_OG_IMAGE,
   COOKBOOK_PREVIEWS,
 } from "../../../lib/cookbooks/assets";
 import { CHRISTMAS_COOKBOOK_ORDER_PATH } from "../../../lib/cookbooks/order";
@@ -485,7 +488,7 @@ test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the
   // weakening the pattern, and they have to still be there, so the
   // exception cannot quietly outlive the sentences it was made for.
   const DENIALS = [
-    "hledáš plán, jak přes svátky zhubnout – tohle je kuchařka, ne hubnoucí program,",
+    "hledáš plán, jak přes svátky zhubnout; tohle je kuchařka, ne hubnoucí program,",
     "Je to kuchařka na hubnutí?",
   ];
   for (const denial of DENIALS) {
@@ -644,9 +647,11 @@ test("KUCHARKA 21: the page asks for the sale where she is most interested, and 
   const anatomy = PAGE.indexOf("cookbook-anatomy-heading");
   assert.ok(gallery < askAfterPreview && askAfterPreview < anatomy, "the ask comes between the gallery and the next section");
 
-  // A reason to decide today that is true of the book rather than invented:
-  // the "čas navíc" row is printed on the preview pages above it.
-  assert.match(COOKBOOK_AFTER_PREVIEW.text, /čas navíc/);
+  // A reason to plan that is true of the book rather than invented: every
+  // recipe page above it prints the time the dough needs beyond the baking
+  // itself, so the line points at something she has just seen.
+  assert.match(COOKBOOK_AFTER_PREVIEW.text, /odležení|čas navíc/);
+  assert.match(COOKBOOK_AFTER_PREVIEW.text, /U každého receptu/);
   assert.ok(
     !/pouze|jen dnes|poslední|končí|zdraží|sleva/i.test(COOKBOOK_AFTER_PREVIEW.text),
     "urgency comes from the baking, never from a made-up deadline",
@@ -692,7 +697,7 @@ test("KUCHARKA 23: the bonuses are sold as part of the offer, and no number is e
   const sums = COOKBOOK_BONUS_SUMMARY.items;
   assert.deepEqual(sums.map((item) => item.value), ["34", "52", "13", "79"]);
   assert.ok(sums[0].note.includes("22") && sums[0].note.includes("12"), "34 has to show its own sum");
-  assert.ok(sums[3].note.includes("tři PDF"), "79 is the three files together");
+  assert.match(sums[3].note, /tři PDF|oba bonusy/, "79 is the three files together");
   assert.equal(COOKBOOK_BONUS_SUMMARY.ctaNote, "Zaplatíš jednou. Recepty využiješ i každé další Vánoce.");
   assert.ok(
     !/(52 receptů|34 druh[ůy][^.]*) \+ 2 bonus|bonusy navíc k 52|a k tomu 2 bonusy/i.test(code(COPY)),
@@ -732,4 +737,68 @@ test("KUCHARKA 22: the sticky bar on a phone is a consequence of the checkout be
   }
   assert.match(PAGE, /heroCtaId="cookbook-hero-cta"/);
   assert.match(PAGE, /closingCtaId="cookbook-closing-cta"/);
+});
+
+test("KUCHARKA 24: nothing the customer reads contains a long dash", () => {
+  // Czech copy written at speed collects en and em dashes, and on this page
+  // they read as neither Czech nor ours: one sentence carried a dash and a
+  // comma at the same time, another used a dash where two sentences
+  // belonged. The fix was to rewrite those sentences, so the rule has to be
+  // the whole copy rather than the handful of lines that were wrong once -
+  // otherwise the next edit quietly brings one back.
+  const LONG_DASH = /[\u2013\u2014]/;
+
+  const visible: string[] = [];
+  const collect = (value: unknown): void => {
+    if (typeof value === "string") visible.push(value);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === "object") Object.values(value).forEach(collect);
+  };
+  collect([
+    COOKBOOK_PRODUCT_NAME,
+    COOKBOOK_BUY_LABEL,
+    COOKBOOK_HERO,
+    COOKBOOK_PREVIEW_SECTION,
+    COOKBOOK_BONUSES,
+    COOKBOOK_BONUS_SUMMARY,
+    COOKBOOK_ANATOMY,
+    COOKBOOK_AFTER_PREVIEW,
+    COOKBOOK_CONTENTS_HEADING,
+    COOKBOOK_NUMBERS,
+    COOKBOOK_CONTENTS,
+    COOKBOOK_MENU_SECTION,
+    COOKBOOK_AUDIENCE,
+    COOKBOOK_AUTHORS,
+    COOKBOOK_FAQ_HEADING,
+    COOKBOOK_FAQ,
+    COOKBOOK_CLOSING,
+    COOKBOOK_PAGE_TITLE,
+    COOKBOOK_PAGE_DESCRIPTION,
+  ]);
+  assert.ok(visible.length > 100, "the walk has to actually reach the copy");
+  for (const line of visible) {
+    assert.ok(!LONG_DASH.test(line), `long dash in copy: ${line}`);
+  }
+
+  // The images speak too: alt text is read out loud and shown when a file
+  // fails to load, the captions sit under the previews, and `requirement`
+  // is what PlaceholderImage prints while an export is missing.
+  const assets = [
+    COOKBOOK_COVER,
+    COOKBOOK_OG_IMAGE,
+    ...COOKBOOK_PREVIEWS,
+    ...Object.values(COOKBOOK_CONTENT_PHOTOS),
+    ...Object.values(COOKBOOK_BONUS_COVERS),
+  ];
+  for (const asset of assets) {
+    assert.ok(!LONG_DASH.test(asset.alt), `long dash in alt: ${asset.alt}`);
+    assert.ok(!LONG_DASH.test(asset.requirement), `long dash in placeholder: ${asset.id}`);
+  }
+  for (const preview of COOKBOOK_PREVIEWS) {
+    assert.ok(!LONG_DASH.test(`${preview.name} ${preview.caption}`), preview.id);
+  }
+
+  // And nothing the page prints itself: the "who should not buy it" list
+  // used an en dash as its bullet, which no copy file would have caught.
+  assert.ok(!LONG_DASH.test(code(PAGE)), "the page's own markup must not print one either");
 });
