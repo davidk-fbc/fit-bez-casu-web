@@ -111,11 +111,24 @@ export function collectCheckoutIdentifiers(input: {
     return trimmed ? trimmed.slice(0, max) : null;
   };
 
+  /**
+   * Identifikátory Mety se posílají celé, nebo vůbec. Useknuté `_fbp` nebo
+   * `_fbc` je jiná hodnota, ne kratší verze téže - Meta by ji nespárovala a
+   * server by ji přitom vedl jako platnou. Délkový strop je tu jen proti
+   * nesmyslně velké cookie, ne jako nůžky.
+   */
+  const whole = (value: string | null, max: number) => {
+    if (!value) return null;
+    const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+    if (!cleaned || cleaned.length > max) return null;
+    return cleaned;
+  };
+
   return {
     gaClientId: parseGaClientId(readCookie(input.cookieHeader, "_ga")),
     gaSessionId: parseGaSessionId(readCookie(input.cookieHeader, gaSessionCookieName(input.measurementId))),
-    fbp: limit(readCookie(input.cookieHeader, "_fbp"), 100),
-    fbc: limit(cookieFbc ?? (fbclid ? buildFbcFromFbclid(fbclid, input.now) : null), 512),
+    fbp: whole(readCookie(input.cookieHeader, "_fbp"), 128),
+    fbc: whole(cookieFbc ?? (fbclid ? buildFbcFromFbclid(fbclid, input.now) : null), 512),
     utmSource: limit(params.get("utm_source"), 200),
     utmMedium: limit(params.get("utm_medium"), 200),
     utmCampaign: limit(params.get("utm_campaign"), 200),

@@ -1858,3 +1858,119 @@ test("PURCHASE 57: testovací objednávka se na Graph API nedostane žádnou ces
   assert.equal(metaCalls, 0);
   assert.equal(outcomes.find((entry) => entry.channel === "meta")?.status, "skipped_test");
 });
+
+// ---------------------------------------------------------------------
+// 17. Tvary cookies Mety
+//
+// Meta mezitím připojila k `_fbp` pátou část (appendix) a `fbclid` je dnes
+// dlouhý base64url řetězec. Čtyřdílný vzor takovou cookie zahodil, takže
+// atribuce vedla `fbp: null`, přestože cookie v prohlížeči byla.
+
+async function storedAttribution(body: Record<string, unknown>): Promise<AttributionRow> {
+  const store = createFakeStore();
+  await handleCheckoutAttributionStart(
+    new Request("https://web.fitbezcasu.cz/api/checkout-attribution", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        product_key: "vanocni-kucharka",
+        consent: { analytics: true, marketing: true },
+        ...body,
+      }),
+    }),
+    { store },
+  );
+  return [...store.attributions.values()][0];
+}
+
+test("PURCHASE 58: přijímají se čtyřdílné i dnešní pětidílné _fbp a _fbc, a to beze změny", async () => {
+  // Skutečný tvar z prohlížeče na web.fitbezcasu.cz (2026-12-04):
+  // fb.<subdomainIndex>.<čas>.<náhodné číslo>.<appendix>.
+  const peticlenne = "fb.1.1796381326258.1116263150.AQEAAQMB";
+  assert.equal((await storedAttribution({ fbp: peticlenne })).fbp, peticlenne);
+
+  // Starší čtyřdílný tvar platí dál - tohle je ta regrese, kterou nesmíme udělat.
+  const ctyrclenne = "fb.1.1796338011000.1116263150";
+  assert.equal((await storedAttribution({ fbp: ctyrclenne })).fbp, ctyrclenne);
+
+  // Dokumentace Mety mapuje `com` na 0 a `www.example.com` na 2, takže
+  // subdomainIndex není jen 1 nebo 2.
+  assert.equal((await storedAttribution({ fbp: "fb.0.1796338011000.1116263150" })).fbp, "fb.0.1796338011000.1116263150");
+  assert.equal((await storedAttribution({ fbp: "fb.2.1796338011000.1116263150.AQEAAQMB" })).fbp, "fb.2.1796338011000.1116263150.AQEAAQMB");
+
+  // _fbc s dnešním dlouhým fbclid i s připojeným appendixem.
+  const fbclid = "IwZXh0bgNhZW0CMTEAAR1-aBcDeF_gHiJkLmNoPqRsTuVwXyZ0123456789abcdefghijklmnop";
+  const fbc = `fb.1.1796381326258.${fbclid}`;
+  assert.equal((await storedAttribution({ fbc })).fbc, fbc);
+  assert.equal((await storedAttribution({ fbc: `${fbc}.AQEAAQMB` })).fbc, `${fbc}.AQEAAQMB`);
+
+  // Co není v Metou dokumentovaném tvaru, se neukládá.
+  assert.equal((await storedAttribution({ fbp: "neco-uplne-jineho" })).fbp, null);
+  assert.equal((await storedAttribution({ fbp: "fb.1.123.1116263150" })).fbp, null, "čas musí být v milisekundách");
+  assert.equal((await storedAttribution({ fbp: "fb.1.1796338011000.a.b.c.d" })).fbp, null, "šest částí není tvar Mety");
+
+  // Příliš dlouhá hodnota se NEUSEKNE - uloží se null. Useknuté click ID
+  // není kratší verze téhož, je to jiná hodnota, kterou by Meta nespárovala.
+  const prilisDlouhe = `fb.1.1796338011000.${"a".repeat(600)}`;
+  assert.equal((await storedAttribution({ fbc: prilisDlouhe })).fbc, null);
+  assert.equal((await storedAttribution({ fbp: `fb.1.1796338011000.${"a".repeat(200)}` })).fbp, null);
+
+  // Podmínka marketingového souhlasu platí dál i pro nový tvar.
+  const store = createFakeStore();
+  await handleCheckoutAttributionStart(
+    new Request("https://web.fitbezcasu.cz/api/checkout-attribution", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        product_key: "vanocni-kucharka",
+        fbp: peticlenne,
+        fbc,
+        consent: { analytics: true, marketing: false },
+      }),
+    }),
+    { store },
+  );
+  const bezSouhlasu = [...store.attributions.values()][0];
+  assert.equal(bezSouhlasu.fbp, null, "bez marketingového souhlasu se _fbp neukládá ani v novém tvaru");
+  assert.equal(bezSouhlasu.fbc, null);
+});
+
+test("PURCHASE 59: pětidílné _fbp projde z cookie až do payloadu pro Metu beze změny", async () => {
+  const peticlenne = "fb.1.1796381326258.1116263150.AQEAAQMB";
+
+  // 1. Prohlížeč: cookie se přečte celá, nic se neuřízne.
+  const identifiers = collectCheckoutIdentifiers({
+    cookieHeader: `_ga=GA1.1.111.222; _fbp=${peticlenne}`,
+    search: "",
+    referrer: "",
+    pathname: "/objednavka/vanocni-kucharka",
+    measurementId: GA4_MEASUREMENT_ID,
+    now: 1796381326258,
+  });
+  assert.equal(identifiers.fbp, peticlenne);
+
+  // 2. Server: uloží se přesně to, co přišlo.
+  const row = await storedAttribution({ fbp: identifiers.fbp });
+  assert.equal(row.fbp, peticlenne);
+
+  // 3. Meta: tatáž hodnota, nehashovaná, v user_data.
+  const payload = buildMetaPurchasePayload(
+    {
+      eventId: buildMetaEventId(13523743),
+      eventTime: new Date("2026-12-04T10:51:00.000Z"),
+      eventSourceUrl: "https://web.fitbezcasu.cz/objednavka/vanocni-kucharka",
+      transactionId: "20260042",
+      value: 197,
+      currency: "CZK",
+      items: [findProductRuleByKey("vanocni-kucharka")!.item],
+      email: null,
+      fbp: row.fbp,
+      fbc: null,
+      clientIpAddress: null,
+      clientUserAgent: null,
+    },
+    null,
+  );
+  const userData = (payload.data[0] as Record<string, unknown>).user_data as Record<string, unknown>;
+  assert.equal(userData.fbp, peticlenne);
+});

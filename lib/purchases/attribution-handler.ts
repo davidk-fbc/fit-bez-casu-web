@@ -80,6 +80,44 @@ function matching(value: unknown, pattern: RegExp, max: number): string | null {
   return candidate && pattern.test(candidate) ? candidate : null;
 }
 
+/**
+ * Identifikátor se ukládá celý, nebo vůbec. Na rozdíl od `matching` se
+ * nic neuřízne: zkrácené `_fbc` není "skoro správné click ID", je to jiná
+ * hodnota, kterou by Meta nespárovala a my bychom ji přitom vedli jako
+ * platnou. Delší hodnota, než připouští vzor, proto končí jako null.
+ */
+function identifier(value: unknown, pattern: RegExp, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  if (!cleaned || cleaned.length > max) return null;
+  return pattern.test(cleaned) ? cleaned : null;
+}
+
+/**
+ * Tvary cookies Mety.
+ *
+ * Dokumentace Mety uvádí `fb.<subdomainIndex>.<creationTime>.<randomNumber>`,
+ * ale její vlastní Parameter Builder Library (a dnes i samotný pixel)
+ * připojuje pátou část: `fb.${subdomain_index}.${creation_time}.${random_number}.${appendix}`.
+ * Živá cookie na web.fitbezcasu.cz vypadá 2026-12-04 takto:
+ * `fb.1.<13 číslic>.<10 číslic>.<8 písmen>`. Čtyřdílný vzor takovou hodnotu
+ * zahodil, takže se do atribuce ukládalo `fbp: null` a Meta přicházela o
+ * svůj hlavní párovací parametr. Pátá část je proto volitelná - starší
+ * čtyřdílné hodnoty platí dál.
+ *
+ * `subdomainIndex` není jen 1 nebo 2: dokumentace mapuje `com` na 0,
+ * `example.com` na 1 a `www.example.com` na 2, takže se připouští jedna
+ * číslice.
+ *
+ * U `_fbc` je poslední částí samotný `fbclid`, který je dnes dlouhý
+ * base64url řetězec; tečku v povolených znacích má proto, aby prošel i
+ * s připojeným appendixem.
+ */
+const FBP_PATTERN = /^fb\.\d\.\d{10,16}\.[0-9A-Za-z_-]{1,48}(?:\.[0-9A-Za-z_-]{1,48})?$/;
+const FBP_MAX_LENGTH = 128;
+const FBC_PATTERN = /^fb\.\d\.\d{10,16}\.[0-9A-Za-z_.-]{1,400}$/;
+const FBC_MAX_LENGTH = 512;
+
 export type StartDependencies = {
   store: Pick<PurchaseStore, "createAttribution">;
   /** Jen pro test; v produkci se bere skutečná hlavička. */
@@ -117,10 +155,10 @@ export async function handleCheckoutAttributionStart(
     product_key: productKey,
     // Bez analytického souhlasu GA4 cookie vůbec nezakládá, takže tu
     // většinou nic nebude; kdyby přece, neukládá se to.
-    ga_client_id: analytics ? matching(body.ga_client_id, /^\d{1,20}\.\d{1,20}$/, 48) : null,
-    ga_session_id: analytics ? matching(body.ga_session_id, /^\d{1,20}$/, 24) : null,
-    fbp: marketing ? matching(body.fbp, /^fb\.[12]\.\d{10,16}\.[0-9A-Za-z_-]{1,48}$/, 100) : null,
-    fbc: marketing ? matching(body.fbc, /^fb\.[12]\.\d{10,16}\.[0-9A-Za-z_.-]{1,400}$/, 512) : null,
+    ga_client_id: analytics ? identifier(body.ga_client_id, /^\d{1,20}\.\d{1,20}$/, 48) : null,
+    ga_session_id: analytics ? identifier(body.ga_session_id, /^\d{1,20}$/, 24) : null,
+    fbp: marketing ? identifier(body.fbp, FBP_PATTERN, FBP_MAX_LENGTH) : null,
+    fbc: marketing ? identifier(body.fbc, FBC_PATTERN, FBC_MAX_LENGTH) : null,
     utm_source: text(utm.source, 200),
     utm_medium: text(utm.medium, 200),
     utm_campaign: text(utm.campaign, 200),
