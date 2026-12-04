@@ -17,6 +17,15 @@ import { CheckIcon, MailIcon } from "@/components/icons";
  * prohlížeč (GA4 client_id, _fbp, souhlas - uložené už na objednávkové
  * stránce pod HttpOnly cookie), s tím, co ví SimpleShop (o který doklad jde).
  *
+ * ÚDAJE Z OBJEDNÁVKY JSOU DŮKAZ, NE OZDOBA
+ * ----------------------------------------
+ * Zpráva, kterou SimpleShop pošle do stránky při vytvoření objednávky
+ * (UUID, částka, měna), se posílá serveru spolu s ID dokladu. Bez ní se
+ * doklad nepřihlásí: cookie sama dokazuje jen to, že tenhle prohlížeč má
+ * vlastní nákupní proces, ne že mu patří zrovna tenhle doklad. Když zpráva
+ * chybí (jiná záložka, zavřený prohlížeč), nespojí se nic a o platbě se
+ * nic netvrdí.
+ *
  * CO SE TU NEMĚŘÍ
  * ---------------
  * Žádný purchase. Tahle stránka se dá načíst znovu, dá se poslat známé a
@@ -100,10 +109,13 @@ async function linkOrderAndReadState(documentId: string): Promise<OrderState> {
       }),
     });
 
-    const payload = (await response.json().catch(() => null)) as { state?: unknown } | null;
+    const payload = (await response.json().catch(() => null)) as { ok?: unknown; state?: unknown } | null;
 
-    // Spoj je hotový; údaje o objednávce už v úložišti nemají co dělat.
-    forgetReportedOrder();
+    // Zapomenout se smí teprve tehdy, když server spoj potvrdil. Je to
+    // jediný důkaz, že tahle objednávka vznikla v tomhle prohlížeči - po
+    // neúspěchu (vypadlá síť, doklad ještě není v jejich API) by se bez něj
+    // už nespojilo nic.
+    if (payload?.ok === true) forgetReportedOrder();
 
     if (payload?.state === "paid") return "paid";
     if (payload?.state === "awaiting_payment") return "awaiting_payment";

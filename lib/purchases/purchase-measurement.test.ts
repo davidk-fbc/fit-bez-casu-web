@@ -24,6 +24,7 @@ import { findProductRuleByExternalProductId, findProductRuleByKey, PRODUCT_RULES
 import { buildGa4PurchasePayload } from "./ga4";
 import { buildMetaPurchasePayload } from "./meta";
 import { ATTRIBUTION_GRACE_MS, buildMetaEventId, dispatchConversion } from "./dispatch";
+import { sweepPendingConversions } from "./sweep";
 import { handleSimpleShopPaidWebhook } from "./webhook-handler";
 import {
   handleCheckoutAttributionOrder,
@@ -108,8 +109,10 @@ function createFakeStore() {
     conversions,
     deliveries,
 
-    async createAttribution(row: AttributionRow) {
-      attributions.set(row.checkout_id, { ...row });
+    async createAttribution(row: Omit<AttributionRow, "created_at">) {
+      // created_at dává databáze. Je to kotva, proti které se měří, jestli
+      // doklad nevznikl dřív než nákupní proces.
+      attributions.set(row.checkout_id, { created_at: new Date().toISOString(), ...row });
     },
 
     async linkDocument(
@@ -202,8 +205,24 @@ function createFakeStore() {
       if (row && row.attribution_checkout_id === null) row.attribution_checkout_id = checkoutId;
     },
 
+    async countRecentLinkAttempts(checkoutId: string, since: Date) {
+      return deliveries.filter(
+        (entry) =>
+          entry.event === "link" &&
+          entry.correlation_id === checkoutId &&
+          new Date((entry.received_at as string) ?? new Date().toISOString()) >= since,
+      ).length;
+    },
+
+    async findStuckConversions(limit: number) {
+      const waiting = new Set(["pending", "sending", "deferred", "failed"]);
+      return [...conversions.values()]
+        .filter((row) => waiting.has(row.ga4_status) || waiting.has(row.meta_status))
+        .slice(0, limit) as never;
+    },
+
     async logDelivery(entry: Record<string, unknown>) {
-      deliveries.push(entry);
+      deliveries.push({ received_at: new Date().toISOString(), ...entry });
     },
   };
 
@@ -309,7 +328,7 @@ function createOrderHarness(options: HarnessOptions = {}) {
   const verify: typeof verifyPaidDocument = (input, config, env) =>
     verifyPaidDocument(input, config, env, documentDependencies(options));
 
-  async function link(body: unknown, cookie: string) {
+  async function linkRaw(body: unknown, cookie: string) {
     const request = new Request("https://web.fitbezcasu.cz/api/checkout-attribution/order", {
       method: "POST",
       headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
@@ -329,13 +348,33 @@ function createOrderHarness(options: HarnessOptions = {}) {
     return { response, body: (await response.json()) as Record<string, unknown> };
   }
 
-  return { store, ga4Sent, metaSent, link };
+  /**
+   * Běžný návrat kupující: v sessionStorage má zprávu, kterou jí
+   * SimpleShop poslal při vytvoření objednávky. Testy, které zkoumají,
+   * co se stane bez ní, volají `linkRaw`.
+   */
+  async function link(body: unknown, cookie: string) {
+    const withProof =
+      body && typeof body === "object" ? { ...ORDER_PROOF, ...(body as Record<string, unknown>) } : body;
+    return linkRaw(withProof, cookie);
+  }
+
+  return { store, ga4Sent, metaSent, link, linkRaw };
 }
+
+/** Co o objednávce řekl prohlížeči sám SimpleShop, než odešla na bránu. */
+const ORDER_PROOF = {
+  order_uuid: "4c273cc4-a0c4-486c-a447-0d2107f00b3c",
+  value: 197,
+  currency: "CZK",
+};
 
 /** Nákupní proces s plným souhlasem, už spojený s dokladem 777. */
 function attributionFor(store: ReturnType<typeof createFakeStore>, overrides: Partial<AttributionRow> = {}) {
   const row: AttributionRow = {
     checkout_id: "a".repeat(32),
+    // Nákupní proces začal dřív, než vznikl vzorový doklad (2026-12-03).
+    created_at: "2026-12-03T10:00:00.000Z",
     product_key: "vanocni-kucharka",
     ga_client_id: "1796338011.1796338011",
     ga_session_id: "1796338011",
@@ -822,12 +861,16 @@ test("PURCHASE 22: se zapnutým testovacím odesíláním jde Meta jen s test_ev
     outcomes.map((entry) => [entry.channel, entry.status]),
     [
       ["ga4", "test_validated"],
-      ["meta", "test_validated"],
+      ["meta", "skipped_test"],
     ],
   );
   assert.equal(validations, 1);
   assert.equal(sentToGa4, 0, "do ostrého GA4 se testovací objednávka neposílá");
-  assert.deepEqual(testCodes, ["TEST12345"], "Meta jen do záložky Testovací události");
+  assert.deepEqual(
+    testCodes,
+    [],
+    "na Graph API se u testovacího dokladu nesahá ani s test_event_code: izolaci by pak zaručovala jen Meta",
+  );
 });
 
 test("PURCHASE 22b: bez zapnutého testovacího odesílání se u testovací objednávky nikam nesahá", async () => {
@@ -1204,7 +1247,11 @@ test("PURCHASE 33: doklad se spojí s nákupním procesem jen podle skutečného
     state: "paid",
   });
   // Jiný doklad témuž procesu už nepatří - a o jeho platbě se nic neřekne.
-  assert.deepEqual((await link({ document_id: "778" })).body, { ok: false, outcome: "conflict", state: null });
+  assert.deepEqual((await link({ document_id: "778" })).body, {
+    ok: false,
+    error: "checkout_already_linked",
+    state: null,
+  });
 });
 
 test("PURCHASE 34: jeden doklad nemůže patřit dvěma nákupním procesům", async () => {
@@ -1657,4 +1704,157 @@ test("PURCHASE 52: děkovací stránka tvrdí zaplaceno jedině podle odpovědi 
     assert.ok(!component.includes(needle), needle);
     assert.ok(!page.includes(needle), needle);
   }
+});
+
+// ---------------------------------------------------------------------
+// 14. Vlastnictví dokladu, strop na zkoušení a doprocesování
+
+test("PURCHASE 53: bez důkazu o objednání se nespojí nic a SimpleShopu se ani nevolá", async () => {
+  const order = createOrderHarness();
+  unlinkedCheckout(order.store);
+
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ["úplně bez zprávy od SimpleShopu", {}],
+    ["bez UUID objednávky", { value: 197, currency: "CZK" }],
+    ["s cizí částkou", { ...ORDER_PROOF, value: 1490 }],
+    ["s cizí měnou", { ...ORDER_PROOF, currency: "EUR" }],
+    ["s nesmyslným UUID", { ...ORDER_PROOF, order_uuid: "x" }],
+  ];
+
+  for (const [label, extra] of cases) {
+    const result = await order.linkRaw({ document_id: "777", ...extra }, CHECKOUT_COOKIE);
+    assert.deepEqual(result.body, { ok: false, error: "no_order_proof", state: null }, label);
+    assert.equal(order.store.attributions.get(CHECKOUT_IN_PROGRESS)?.document_id, null, label);
+  }
+
+  // A hlavně: ani jeden takový požadavek se SimpleShopu na nic nezeptal,
+  // takže se přes něj nedá jejich API ani vytěžovat.
+  assert.equal(order.store.deliveries.filter((entry) => entry.event === "link").length, 0);
+});
+
+test("PURCHASE 54: doklad starší než nákupní proces si prohlížeč nepřihlásí", async () => {
+  // Útočník otevře formulář až potom, co kupující objednala. Má platnou
+  // cookie, má vlastní objednávku - a přesto se k cizímu dokladu nedostane.
+  const order = createOrderHarness({ document: paidDocument({ date_created: "2026-12-02 09:15:00" }) });
+  unlinkedCheckout(order.store, { created_at: "2026-12-03T10:00:00.000Z" });
+
+  const result = await order.link({ document_id: "777" }, CHECKOUT_COOKIE);
+
+  assert.deepEqual(result.body, { ok: false, error: "document_predates_checkout", state: null });
+  assert.equal(order.store.attributions.get(CHECKOUT_IN_PROGRESS)?.document_id, null);
+  assert.deepEqual(order.ga4Sent, []);
+
+  // Doklad bez data vzniku se nepřihlásí taky: neznámý původ není důvod.
+  const unknown = createOrderHarness({ document: paidDocument({ date_created: "0000-00-00" }) });
+  unlinkedCheckout(unknown.store);
+  const blind = await unknown.link({ document_id: "777" }, CHECKOUT_COOKIE);
+  assert.deepEqual(blind.body, { ok: false, error: "document_predates_checkout", state: null });
+});
+
+test("PURCHASE 55: zkoušení čísel dokladů dojde po třech pokusech", async () => {
+  const order = createOrderHarness({ document: null });
+  unlinkedCheckout(order.store);
+
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const result = await order.link({ document_id: String(700 + attempt) }, CHECKOUT_COOKIE);
+    assert.deepEqual(result.body, { ok: false, error: "unknown_document", state: null }, `pokus ${attempt}`);
+  }
+
+  // Čtvrtý pokus se na SimpleShop už neptá a neřekne ani "neexistuje".
+  const stopped = await order.link({ document_id: "704" }, CHECKOUT_COOKIE);
+  assert.deepEqual(stopped.body, { ok: false, error: "too_many_attempts", state: null });
+  assert.equal(order.store.deliveries.filter((entry) => entry.event === "link").length, 3);
+
+  // Jiný nákupní proces má svůj vlastní strop - strop je na proces, ne na web.
+  const second = "b".repeat(32);
+  attributionFor(order.store, { checkout_id: second, document_id: null });
+  const fresh = await order.link({ document_id: "705" }, `${CHECKOUT_COOKIE_NAME}=${second}`);
+  assert.deepEqual(fresh.body, { ok: false, error: "unknown_document", state: null });
+});
+
+test("PURCHASE 56: denní doprocesování doručí odloženou konverzi a po lhůtě ji uzavře", async () => {
+  const store = createFakeStore();
+  const webhook = createWebhookHarness({ store });
+
+  // Zaplaceno, ale kupující se zatím nevrátila.
+  await webhook.call();
+  assert.equal(store.conversions.get(777)?.ga4_status, "deferred");
+
+  const ga4Sent: unknown[] = [];
+  const metaSent: unknown[] = [];
+  const sweepDependencies = {
+    store,
+    config: CONFIG,
+    verify: ((input: never, config: never, env: never) =>
+      verifyPaidDocument(input, config, env, documentDependencies({}))) as never,
+    dispatchDependencies: {
+      sendGa4: (async () => {
+        ga4Sent.push(1);
+        return { ok: true, status: 204 } as never;
+      }) as never,
+      sendMeta: (async () => {
+        metaSent.push(1);
+        return { ok: true, status: 200, eventsReceived: 1 } as never;
+      }) as never,
+    },
+    env: ENV,
+  };
+
+  // 1. Atribuce mezitím dorazila (spoj vznikl z návratové stránky).
+  attributionFor(store, { document_id: 777 });
+  const first = await sweepPendingConversions(sweepDependencies);
+  assert.equal(first.examined, 1);
+  assert.equal(first.dispatched, 1);
+  assert.equal(ga4Sent.length, 1);
+  assert.equal(store.conversions.get(777)?.ga4_status, "sent");
+
+  // 2. Hotovou konverzi už další běh nevezme - není co doručovat.
+  assert.equal((await sweepPendingConversions(sweepDependencies)).examined, 0);
+  assert.equal(ga4Sent.length, 1);
+
+  // 3. Konverze, ke které atribuce nikdy nedorazila, se po lhůtě uzavře.
+  const orphan = createFakeStore();
+  const orphanWebhook = createWebhookHarness({ store: orphan });
+  await orphanWebhook.call();
+  orphan.conversions.get(777)!.created_at = new Date(Date.now() - ATTRIBUTION_GRACE_MS - 60_000).toISOString();
+
+  await sweepPendingConversions({ ...sweepDependencies, store: orphan });
+
+  assert.equal(orphan.conversions.get(777)?.ga4_status, "skipped_no_attribution");
+  assert.equal(orphan.conversions.get(777)?.meta_status, "skipped_no_attribution");
+  assert.equal(ga4Sent.length, 1, "nic se nevymyslelo a nic neodeslalo");
+});
+
+test("PURCHASE 57: testovací objednávka se na Graph API nedostane žádnou cestou", async () => {
+  const dispatchSource = code(readSource("./dispatch.ts"));
+
+  // V kódu Mety není žádná větev, která by u testovacího dokladu volala
+  // odesílání - ani s test_event_code.
+  assert.ok(dispatchSource.includes('if (payment.isTest) return { status: "skipped_test" };'));
+
+  const store = createFakeStore();
+  attributionFor(store);
+  const payment = { ...verifiedPayment(), isTest: true };
+  await pendingConversion(store, payment);
+
+  let metaCalls = 0;
+  const outcomes = await dispatchConversion(
+    payment,
+    { ...CONFIG, meta: { ...CONFIG.meta, testEventCode: "TEST12345" } },
+    {
+      store,
+      validateGa4: (async () => ({ status: 200, validationMessages: [] })) as never,
+      sendGa4: (async () => {
+        throw new Error("ostré GA4 se u testovací objednávky volat nesmí");
+      }) as never,
+      sendMeta: (async () => {
+        metaCalls += 1;
+        return { ok: true, status: 200, eventsReceived: 1 } as never;
+      }) as never,
+    },
+    { ...ENV, PURCHASE_ALLOW_TEST_DISPATCH: "1" },
+  );
+
+  assert.equal(metaCalls, 0);
+  assert.equal(outcomes.find((entry) => entry.channel === "meta")?.status, "skipped_test");
 });

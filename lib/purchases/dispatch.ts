@@ -41,11 +41,18 @@ import type { VerifiedPayment } from "@/lib/purchases/verify-payment";
  * TESTOVACÍ OBJEDNÁVKY
  * --------------------
  * Doklad, který je ve SimpleShopu v testovacím režimu (`test_mode` v API),
- * se do ostrých statistik nedostane nikdy. Když je zapnuté
- * `PURCHASE_ALLOW_TEST_DISPATCH`, pošle se Metě s `test_event_code` (tedy
- * do záložky Testovací události) a GA4 payload se jen zvaliduje na
- * `/debug/mp/collect`, který nic nezaznamenává. Test se tak dá doopravdy
- * prokázat, a přitom nevznikne ani koruna falešných tržeb.
+ * se do ostrých statistik nedostane nikdy - a u Mety to znamená, že se
+ * neodešle vůbec nic.
+ *
+ * GA4 izolaci prokázat umí: payload jde na `/debug/mp/collect`, což je
+ * validační endpoint, který událost nezaznamenává. Je to jiná adresa, ne
+ * jiný parametr, takže se do property nemá jak dostat.
+ *
+ * Meta takovou adresu nemá. `test_event_code` je jen parametr v požadavku
+ * na ostrý dataset a o tom, co s ním Meta udělá, rozhoduje Meta - doložit
+ * se to nedá. Testovací doklad proto končí jako `skipped_test` a na Graph
+ * API se nevolá. Payload hlídají testy; cestu na Graph API prověří první
+ * ostrá objednávka.
  */
 
 /** Adresa, ze které nákup vzešel. Posílá se Metě jako `event_source_url`. */
@@ -143,7 +150,6 @@ async function runMeta(
   graceExpired: boolean,
   config: PurchaseConfig,
   dependencies: DispatchDependencies,
-  env: NodeJS.ProcessEnv,
 ): Promise<{ status: ChannelStatus; detail?: string }> {
   if (!attribution) return missingAttribution(graceExpired, "no_checkout_linked");
   if (!attribution.consent_marketing) return { status: "skipped_no_consent" };
@@ -165,11 +171,11 @@ async function runMeta(
 
   const send = dependencies.sendMeta ?? sendMetaPurchase;
 
-  if (payment.isTest) {
-    if (!allowTestDispatch(env) || !config.meta.testEventCode) return { status: "skipped_test" };
-    const result = await send(input, config.meta);
-    return result.ok ? { status: "test_validated" } : { status: "failed", detail: result.error };
-  }
+  // Testovací doklad se Metě neposílá vůbec. Jediný prokazatelný způsob,
+  // jak neovlivnit ostrý dataset a optimalizaci reklam, je neodeslat nic:
+  // `test_event_code` míří na tentýž dataset a jeho izolace stojí a padá s
+  // tím, co s ním udělá Meta.
+  if (payment.isTest) return { status: "skipped_test" };
 
   // Testovací kód do ostré konverze nikdy nepatří: událost s ním Meta
   // odkládá do záložky Testovací události a nepočítá ji.
@@ -225,7 +231,7 @@ export async function dispatchConversion(
       const result =
         channel === "ga4"
           ? await runGa4(payment, attribution, graceExpired, config, dependencies, env)
-          : await runMeta(payment, attribution, graceExpired, config, dependencies, env);
+          : await runMeta(payment, attribution, graceExpired, config, dependencies);
 
       await dependencies.store.completeChannel(payment.documentId, channel, result.status, result.detail ?? null);
       outcomes.push({ channel, status: result.status, detail: result.detail });

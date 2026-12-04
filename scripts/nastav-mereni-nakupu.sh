@@ -82,6 +82,10 @@ echo
 #    udělat ještě před dotazem do jejich API.
 TOKEN="$(openssl rand -hex 32)"
 
+#    Totéž pro denní doprocesování konverzí: cron Vercelu se jím
+#    prokazuje, takže routu nemůže spouštět kdokoli.
+CRON_TOKEN="$(openssl rand -hex 32)"
+
 # ---------------------------------------------------------------------
 # 2. Co musí přijít od tebe.
 API_LOGIN="$(zeptej_se "SIMPLESHOP_API_LOGIN" "E-mail účtu SimpleShopu (slouží jako uživatelské jméno API).")"
@@ -89,8 +93,7 @@ API_KEY="$(zeptej_se_skryte "SIMPLESHOP_API_KEY" "API klíč ze SimpleShopu: Nas
 PRODUKT_ID="$(zeptej_se "SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID" "Interní ID produktu ve SimpleShopu (číslo, NE klíč formuláře LrpNl).")"
 SERVICE_ROLE="$(zeptej_se_skryte "PURCHASE_SUPABASE_SERVICE_ROLE_KEY" "Supabase -> Project Settings -> API Keys -> service_role (projekt usuhuricohbyqpnwtmkq).")"
 GA4_SECRET="$(zeptej_se_skryte "GA4_MEASUREMENT_PROTOCOL_API_SECRET" "GA4 -> Správce -> Datové streamy -> web stream -> Protokol měření -> Vytvořit.")"
-META_TOKEN="$(zeptej_se_skryte "META_CAPI_ACCESS_TOKEN" "Events Manager -> dataset 709837008538034 -> Nastavení -> Conversions API -> vygenerovat token.")"
-META_TEST_CODE="$(zeptej_se "META_TEST_EVENT_CODE" "Nepovinné: kód z Events Manager -> Testovací události (TEST#####). Enter = přeskočit.")"
+META_TOKEN="$(zeptej_se_skryte "META_CAPI_ACCESS_TOKEN" "Events Manager -> dataset 709837008538034 -> Nastavení -> Conversions API -> Nastavení přímé integrace -> Nastavit bez Dataset Quality API -> Vygenerovat přístupový token.")"
 
 # ---------------------------------------------------------------------
 # 3. Nejdřív ověřit, pak zapisovat. Špatné ID produktu by znamenalo, že se
@@ -154,11 +157,11 @@ nastav_promennou "SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID" "$PRODUKT_ID"
 nastav_promennou "PURCHASE_SUPABASE_SERVICE_ROLE_KEY" "$SERVICE_ROLE"
 nastav_promennou "GA4_MEASUREMENT_PROTOCOL_API_SECRET" "$GA4_SECRET"
 nastav_promennou "META_CAPI_ACCESS_TOKEN" "$META_TOKEN"
-nastav_promennou "META_TEST_EVENT_CODE" "$META_TEST_CODE"
+nastav_promennou "CRON_SECRET" "$CRON_TOKEN"
 
 # Dokud produkt běží v testovacím režimu, chceme vidět, že test prošel -
-# ale do ostrých statistik se stejně nic nedostane (GA4 jen validace na
-# /debug/mp/collect, Meta jen s test_event_code).
+# ale do ostrých statistik se stejně nic nedostane: GA4 jde jen na
+# validační /debug/mp/collect a Metě se testovací doklad neposílá vůbec.
 nastav_promennou "PURCHASE_ALLOW_TEST_DISPATCH" "1"
 
 echo

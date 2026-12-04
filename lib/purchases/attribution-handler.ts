@@ -3,7 +3,7 @@ import { jsonResponse, readJsonBody } from "@/lib/http/subscribe-request";
 import type { PurchaseConfig } from "@/lib/purchases/config";
 import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
 import { findProductRuleByKey } from "@/lib/purchases/products";
-import { fetchSimpleShopDocument } from "@/lib/purchases/simpleshop-client";
+import { fetchSimpleShopDocument, type SimpleShopDocument } from "@/lib/purchases/simpleshop-client";
 import type { AttributionRow, ChannelStatus, PurchaseStore } from "@/lib/purchases/store";
 import { verifyPaidDocument } from "@/lib/purchases/verify-payment";
 
@@ -155,6 +155,21 @@ export async function handleCheckoutAttributionStart(
  */
 const DOCUMENT_LINK_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
+/**
+ * Kolik pokusů o přihlášení dokladu smí jeden nákupní proces udělat.
+ *
+ * Skutečná kupující má právě jeden: v adrese má své číslo dokladu a to
+ * sedí napoprvé. Tři jsou tu jako rezerva na to, že se API SimpleShopu
+ * zrovna nedovoláme. Kdo chce najít cizí doklad zkoušením čísel, musí si
+ * na každé tři zkusmá čísla vyrobit nový nákupní proces - a ten smí
+ * přihlásit jen doklad, který vznikl až po něm.
+ */
+const MAX_LINK_ATTEMPTS = 3;
+const LINK_ATTEMPT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** O kolik smí být doklad starší než nákupní proces (rozjeté hodiny). */
+const CLOCK_SKEW_TOLERANCE_MS = 10 * 60 * 1000;
+
 const FLAG_PAID = 2;
 const FLAG_STORNO = 8;
 /** Opravný doklad a opravný daňový doklad: nikdy to není objednávka kupující. */
@@ -187,6 +202,36 @@ function parseApiTimestamp(value: string | null): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
+/** Co se o platbě smí říct prohlížeči, který doklad vlastní. */
+function paymentState(document: SimpleShopDocument): OrderPaymentState {
+  return (document.flags & FLAG_PAID) === FLAG_PAID && document.datePaid !== null
+    ? "paid"
+    : "awaiting_payment";
+}
+
+/**
+ * Vznikl doklad dřív, než se kupující na formulář vůbec podívala?
+ *
+ * API SimpleShopu posílá `date_created` buď s časem, nebo jen jako datum.
+ * S časem se porovnává přesně (s rezervou na rozjeté hodiny), bez času jen
+ * den - jinak by každá dopolední objednávka vypadala starší než nákupní
+ * proces založený odpoledne. Chybějící datum je "ano, vznikl dřív":
+ * neznámý původ dokladu není důvod ho přihlásit.
+ */
+function documentPredatesCheckout(dateCreated: string | null, checkoutCreatedAt: string): boolean {
+  const created = parseApiTimestamp(dateCreated);
+  const started = Date.parse(checkoutCreatedAt);
+  if (created === null || !Number.isFinite(started)) return true;
+
+  const dateOnly = (dateCreated ?? "").trim().length <= 10;
+  if (dateOnly) {
+    const checkoutDay = Date.parse(`${checkoutCreatedAt.slice(0, 10)}T00:00:00Z`);
+    return Number.isFinite(checkoutDay) ? created < checkoutDay : true;
+  }
+
+  return created < started - CLOCK_SKEW_TOLERANCE_MS;
+}
+
 /**
  * Spojí nákupní proces s dokladem - a rovnou doručí konverzi, kterou
  * webhook musel odložit.
@@ -197,18 +242,34 @@ function parseApiTimestamp(value: string | null): number | null {
  * nedohaduje podle času ani podle částky: špatně přiřazená atribuce je
  * horší než žádná.
  *
- * PROČ SE DOKLAD OVĚŘUJE, NEŽ SE SPOJÍ
- * ------------------------------------
- * ID dokladu je v adrese, takže si ho kdokoli může změnit. Samo spojení
- * sice přepsat nejde (PATCH platí jen na proces bez dokladu a nad
- * `document_id` je unikátní index, takže jeden doklad patří nejvýš jednomu
- * procesu), ale nepřihlášený doklad by si cizí prohlížeč zabrat mohl - a
- * připsat tak zaplacenou objednávku své vlastní kampani a svému souhlasu.
- * Proto se doklad nejdřív ověří v API SimpleShopu: musí existovat, nesmí
- * být stornovaný ani opravný, musí mít cenu a měnu daného produktu a nesmí
- * být starší než DOCUMENT_LINK_MAX_AGE_MS. Dohromady to znamená, že se
- * přihlásit lze jen k čerstvé, dosud nepřihlášené objednávce toho produktu
- * - tedy k té své.
+ * PROČ SAMOTNÁ COOKIE NESTAČÍ
+ * ---------------------------
+ * Cookie dokazuje, že tenhle prohlížeč má vlastní nákupní proces. To ale
+ * není totéž co vlastnictví konkrétního dokladu: ID dokladu je v adrese a
+ * kdokoli si ho může změnit na cizí. Proto musí sedět čtyři věci najednou
+ * a každá odpadá jinou cestu:
+ *
+ *   1. PROHLÍŽEČ MUSÍ MÍT DŮKAZ O OBJEDNÁNÍ. SimpleShop při vytvoření
+ *      objednávky pošle do stránky zprávu se svým UUID, částkou a měnou a
+ *      naše pojistka ji uloží do sessionStorage. Kdo objednávku
+ *      nevytvořil, tu zprávu nikdy neviděl. (Spárovat UUID s dokladem na
+ *      serveru nejde - SimpleShop ho v API nevydává. Je to důkaz o
+ *      objednání v tomhle procesu, ne o konkrétním dokladu; proto ty další
+ *      tři podmínky.)
+ *   2. DOKLAD MUSÍ VZNIKNOUT AŽ PO ZALOŽENÍ PROCESU. Objednávka, která
+ *      existovala dřív, než se kupující na formulář podívala, nemůže být
+ *      její.
+ *   3. DOKLAD MUSÍ BÝT TOHO PRODUKTU, ČERSTVÝ, NESTORNOVANÝ A DOSUD
+ *      NEPŘIHLÁŠENÝ. Ověřuje se v API SimpleShopu, ne z adresy.
+ *   4. POKUSŮ JE NEJVÝŠ MAX_LINK_ATTEMPTS. Bez toho by se dala čísla
+ *      dokladů zkoušet jedno po druhém; s ním si útočník na každé tři
+ *      zkusmá čísla musí vyrobit nový proces, a ten zase nedosáhne na nic
+ *      staršího, než je sám.
+ *
+ * Co to NEzaručuje: kdo vytvoří vlastní objednávku ve stejné minutě jako
+ * kupující a uhodne napoprvé její číslo dokladu, spoj získá. Zůstává mu
+ * ale jen cizí atribuce jedné konverze - žádná data o objednávce, žádné
+ * PDF a žádný přístup k účtu.
  *
  * CO SE VRACÍ PROHLÍŽEČI
  * ----------------------
@@ -255,6 +316,60 @@ export async function handleCheckoutAttributionOrder(
   }
 
   const fetchDocument = dependencies.fetchDocument ?? fetchSimpleShopDocument;
+
+  // Znovunačtená děkovací stránka. Je to běžné (F5, tlačítko zpět, odkaz z
+  // e-mailu) a není na tom nic podezřelého: proces už svůj doklad má, tak
+  // se jen znovu odpoví stav platby. Nepočítá se to jako pokus.
+  if (checkout.document_id !== null) {
+    if (checkout.document_id !== documentId) {
+      return jsonResponse({ ok: false, error: "checkout_already_linked", state: null }, 200);
+    }
+    const linked = await fetchDocument(rawDocumentId, dependencies.config.simpleShop);
+    return jsonResponse(
+      { ok: true, outcome: "already_linked", state: linked ? paymentState(linked) : null },
+      200,
+    );
+  }
+
+  // Důkaz, že tenhle prohlížeč objednávku opravdu vytvořil: zpráva, kterou
+  // SimpleShop posílá do stránky při vytvoření objednávky. Musí dorazit
+  // celá a sedět na produkt - jinak se nespojuje nic a o platbě se neřekne
+  // nic.
+  const reportedUuid = matching(body.order_uuid, /^[0-9A-Za-z-]{8,64}$/, 64);
+  const reportedCurrencyRaw = matching(body.currency, /^[A-Za-z]{3}$/, 3);
+  const reportedCurrency = reportedCurrencyRaw ? reportedCurrencyRaw.toUpperCase() : null;
+  const reportedValue = typeof body.value === "number" && Number.isFinite(body.value) ? body.value : null;
+
+  if (
+    !reportedUuid ||
+    reportedCurrency !== rule.expectedCurrency ||
+    reportedValue === null ||
+    Math.abs(reportedValue - rule.expectedValue) > VALUE_TOLERANCE
+  ) {
+    return jsonResponse({ ok: false, error: "no_order_proof", state: null }, 200);
+  }
+
+  // Strop na zkoušení. Počítá se i zapisuje dřív, než se sáhne na API
+  // SimpleShopu - ať se cizím zkoušením nedá ani vytěžovat jejich API.
+  // Když se počítadlo nepodaří přečíst nebo zapsat, požadavek skončí
+  // chybou a nespojí se nic: nevymahatelný strop je horší než žádný spoj.
+  const attempts = await dependencies.store.countRecentLinkAttempts(
+    checkoutId,
+    new Date(now.getTime() - LINK_ATTEMPT_WINDOW_MS),
+  );
+  if (attempts >= MAX_LINK_ATTEMPTS) {
+    return jsonResponse({ ok: false, error: "too_many_attempts", state: null }, 200);
+  }
+
+  await dependencies.store.logDelivery({
+    event: "link",
+    document_id: documentId,
+    outcome: "attempt",
+    detail: null,
+    correlation_id: checkoutId,
+    query_digest: null,
+  });
+
   const document = await fetchDocument(rawDocumentId, dependencies.config.simpleShop);
 
   if (!document) {
@@ -272,33 +387,26 @@ export async function handleCheckoutAttributionOrder(
     return jsonResponse({ ok: false, error: "document_mismatch", state: null }, 200);
   }
 
-  // Když API datum vytvoření nepošle, kontrola věku se nedělá. Zbývající
-  // podmínky (doklad existuje, má cenu produktu a ještě ho nikdo
-  // nepřihlásil) drží dál - zastavit kvůli chybějícímu datu měření celé
-  // objednávky by bylo horší.
   const createdAtMs = parseApiTimestamp(document.dateCreated);
   if (createdAtMs !== null && now.getTime() - createdAtMs > DOCUMENT_LINK_MAX_AGE_MS) {
     return jsonResponse({ ok: false, error: "document_too_old", state: null }, 200);
   }
 
-  // Co o objednávce řekl prohlížeči samotný SimpleShop ještě před odchodem
-  // na platební bránu. Není to důkaz o ničem - jen kontrolní údaj, aby se
-  // dalo dohledat, že spojovaný doklad je z téhle objednávky.
-  const reportedCurrency = matching(body.currency, /^[A-Za-z]{3}$/, 3);
-  const reportedValue = typeof body.value === "number" && Number.isFinite(body.value) ? body.value : null;
+  if (documentPredatesCheckout(document.dateCreated, checkout.created_at)) {
+    return jsonResponse({ ok: false, error: "document_predates_checkout", state: null }, 200);
+  }
 
   const outcome = await dependencies.store.linkDocument(checkoutId, documentId, {
-    orderUuid: matching(body.order_uuid, /^[0-9A-Za-z-]{8,64}$/, 64),
+    orderUuid: reportedUuid,
     value: reportedValue,
-    currency: reportedCurrency ? reportedCurrency.toUpperCase() : null,
+    currency: reportedCurrency,
   });
 
   if (outcome === "conflict") {
     return jsonResponse({ ok: false, outcome, state: null }, 200);
   }
 
-  const state: OrderPaymentState =
-    (document.flags & FLAG_PAID) === FLAG_PAID && document.datePaid !== null ? "paid" : "awaiting_payment";
+  const state = paymentState(document);
 
   await resolveDeferredConversion(documentId, checkout, dependencies, env, now);
 

@@ -38,6 +38,12 @@ export type ChannelStatus =
 
 export type AttributionRow = {
   checkout_id: string;
+  /**
+   * Kdy nákupní proces vznikl. Není to jen metadatum: doklad, který
+   * existoval dřív, tenhle prohlížeč vytvořit nemohl - viz
+   * lib/purchases/attribution-handler.ts.
+   */
+  created_at: string;
   product_key: string;
   ga_client_id: string | null;
   ga_session_id: string | null;
@@ -134,7 +140,7 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
 
   return {
     /** Nový nákupní proces. `checkout_id` vyrábí server, ne prohlížeč. */
-    async createAttribution(row: AttributionRow): Promise<void> {
+    async createAttribution(row: Omit<AttributionRow, "created_at">): Promise<void> {
       await request("createAttribution", "/checkout_attribution", {
         method: "POST",
         body: row,
@@ -330,6 +336,38 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
         `/conversion_events?document_id=eq.${documentId}`,
         { method: "PATCH", body: { [`${channel}_attempts`]: attempts }, prefer: "return=minimal" },
       );
+    },
+
+    /**
+     * Kolikrát se tenhle nákupní proces od `since` pokusil přihlásit
+     * doklad. Bere se z logu doručení, aby to nepotřebovalo další sloupec -
+     * a hlavně aby to přežilo restart i druhou instanci. Víc než hrst
+     * pokusů znamená zkoušení cizích čísel, ne návrat kupující.
+     */
+    async countRecentLinkAttempts(checkoutId: string, since: Date): Promise<number> {
+      const rows = await request<{ id: string }[]>(
+        "countRecentLinkAttempts",
+        `/webhook_deliveries?event=eq.link&correlation_id=eq.${encodeURIComponent(checkoutId)}` +
+          `&received_at=gte.${encodeURIComponent(since.toISOString())}&select=id`,
+        { method: "GET" },
+      );
+      return rows ? rows.length : 0;
+    },
+
+    /**
+     * Konverze, u kterých aspoň jeden kanál pořád čeká. Čte to denní
+     * doprocesování (lib/purchases/sweep.ts); řadí se od nejstarší, aby se
+     * nejdřív dostalo na tu, které nejdřív vyprší lhůta na atribuci.
+     */
+    async findStuckConversions(limit: number): Promise<ConversionEventRow[]> {
+      const waiting = "(pending,sending,deferred,failed)";
+      const rows = await request<ConversionEventRow[]>(
+        "findStuckConversions",
+        `/conversion_events?or=(ga4_status.in.${waiting},meta_status.in.${waiting})` +
+          `&select=*&order=created_at.asc&limit=${limit}`,
+        { method: "GET" },
+      );
+      return rows ?? [];
     },
 
     async logDelivery(entry: {
