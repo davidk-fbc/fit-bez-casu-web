@@ -2242,3 +2242,21 @@ test("PURCHASE 65: doplněná atribuce doručí konverzi právě jednou", async 
   assert.deepEqual(webhook.ga4Sent, []);
   assert.equal(webhook.store.conversions.size, 1);
 });
+
+test("PURCHASE 66: poslední snímek odchází tak, aby přežil odchod na platební bránu", async () => {
+  const guard = code(readSource("../../components/analytics/simpleshop-purchase-guard.tsx"));
+  const component = code(readSource("../../components/analytics/checkout-attribution.tsx"));
+
+  // Pojistka musí zprávu přeposlat DŘÍV, než umlčí ostatní posluchače -
+  // po `stopImmediatePropagation()` už se k ní nikdo jiný nedostane.
+  const dispatchAt = guard.indexOf("dispatchEvent");
+  const stopAt = guard.indexOf("stopImmediatePropagation");
+  assert.ok(dispatchAt > 0, "pojistka musí zprávu přeposlat vlastní událostí");
+  assert.ok(stopAt > 0, "blokace předčasného Purchase musí zůstat");
+  assert.ok(dispatchAt < stopAt, "přeposlat se musí dřív, než se ostatní umlčí");
+
+  // Běžný fetch se při odchodu na bránu zruší; beacon ne.
+  assert.match(component, /navigator\.sendBeacon/);
+  assert.match(component, /application\/json/, "endpoint jiný content type odmítne (415)");
+  assert.match(component, /keepalive: true/, "záloha, když beacon selže");
+});
