@@ -15,6 +15,9 @@ import {
   COOKBOOK_ANATOMY,
   COOKBOOK_AUDIENCE,
   COOKBOOK_AUTHORS,
+  COOKBOOK_BONUSES,
+  COOKBOOK_BONUSES_ANCHOR,
+  COOKBOOK_BONUS_SUMMARY,
   COOKBOOK_CLOSING,
   COOKBOOK_CONTENTS,
   COOKBOOK_CONTENTS_HEADING,
@@ -29,6 +32,7 @@ import {
   COOKBOOK_PREVIEW_SECTION,
   COOKBOOK_PRICE_AMOUNT,
   COOKBOOK_PRICE_CURRENCY,
+  COOKBOOK_PRODUCT_NAME,
 } from "@/lib/cookbooks/vanocni-kucharka";
 import { CHRISTMAS_COOKBOOK_CHECKOUT_URL } from "@/lib/links";
 import { CHRISTMAS_COOKBOOK_PATH } from "@/lib/navigation";
@@ -47,6 +51,16 @@ const PAGE_URL = absoluteUrl(CHRISTMAS_COOKBOOK_PATH);
 // from /public, so each slot below either has the real export from the final
 // cookbook PDF or says which one is missing. See lib/cookbooks/assets.ts.
 const ASSETS = resolveCookbookAssets();
+
+/**
+ * The bonus covers that really are in /public, in the order the bonuses are
+ * sold. Nothing is drawn in their place: a card without its cover is a
+ * one-column card, and the hero simply shows the main cover alone. The
+ * moment the exports land, both appear - here and on the bonus cards.
+ */
+const HERO_BONUS_COVERS = COOKBOOK_BONUSES.items
+  .map((bonus) => ASSETS.bonusCovers[bonus.cover])
+  .filter((cover) => cover?.available);
 
 // The share preview is meant to carry the real cover. Until that crop
 // exists, the site's default image is used rather than a URL that 404s in
@@ -108,7 +122,7 @@ const FAQ_SCHEMA = getFaqPageSchema(CHRISTMAS_COOKBOOK_PATH, COOKBOOK_FAQ);
 const PRODUCT_SCHEMA = ASSETS.cover.available
   ? getProductSchema({
       path: CHRISTMAS_COOKBOOK_PATH,
-      name: COOKBOOK_HERO.title,
+      name: COOKBOOK_PRODUCT_NAME,
       description: COOKBOOK_PAGE_DESCRIPTION,
       image: absoluteUrl(ASSETS.cover.src),
       price: COOKBOOK_PRICE_AMOUNT,
@@ -142,7 +156,15 @@ export default function ChristmasCookbookPage() {
           <Container className="relative">
             <div className="grid min-w-0 items-center gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-16">
               <div className="min-w-0">
-                <h1 className="text-balance text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[var(--color-text)] sm:text-5xl lg:text-[3.4rem]">
+                {/* The product's name and the whole point of the offer, in
+                    the one line that is read before the headline. The
+                    headline itself sells the result, so this is also where
+                    somebody who arrived from an ad confirms she is on the
+                    page the ad promised. */}
+                <p className="inline-flex items-center rounded-full border border-[#e4d7f3] bg-white/80 px-4 py-2 text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)] sm:text-[0.9rem]">
+                  {COOKBOOK_HERO.eyebrow}
+                </p>
+                <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[var(--color-text)] sm:text-5xl lg:text-[3.4rem]">
                   {COOKBOOK_HERO.title}
                 </h1>
                 <p className="mt-6 text-balance text-xl font-semibold leading-snug text-[var(--color-text)] sm:text-2xl">
@@ -151,6 +173,23 @@ export default function ChristmasCookbookPage() {
                 <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
                   {COOKBOOK_HERO.intro}
                 </p>
+
+                {/* Three lines, each one a thing she can do - not a thing
+                    the PDF contains. The countable facts wait until the
+                    contents section, where counting is useful. */}
+                <ul className="mt-7 max-w-xl space-y-3">
+                  {COOKBOOK_HERO.benefits.map((benefit) => (
+                    <li
+                      key={benefit}
+                      className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg"
+                    >
+                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                        ✓
+                      </span>
+                      <span className="min-w-0">{benefit}</span>
+                    </li>
+                  ))}
+                </ul>
 
                 <div
                   id="cookbook-hero-cta"
@@ -203,6 +242,26 @@ export default function ChristmasCookbookPage() {
                       className="aspect-[1240/1754] w-full rounded-[0.9rem] shadow-[0_40px_90px_-30px_rgba(60,20,90,0.45)]"
                     />
                   )}
+
+                  {/* The two bonuses, shown small so the cookbook stays the
+                      product. Rendered only when the real exports are in
+                      /public - never as drawn stand-ins. */}
+                  {HERO_BONUS_COVERS.length > 0 && (
+                    <div className="relative mt-5 flex items-start justify-center gap-4">
+                      {HERO_BONUS_COVERS.map((cover) => (
+                        <Image
+                          key={cover.id}
+                          src={cover.src}
+                          alt={cover.alt}
+                          width={cover.width}
+                          height={cover.height}
+                          loading="eager"
+                          sizes="(max-width: 640px) 22vw, 7rem"
+                          className="h-auto w-[22%] max-w-[7rem] rounded-[0.5rem] shadow-[0_18px_40px_-20px_rgba(60,20,90,0.55)]"
+                        />
+                      ))}
+                    </div>
+                  )}
                 </figure>
               </div>
             </div>
@@ -251,7 +310,167 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 3. Why this beats a free recipe - and every point of it is
+        {/* 3. The two bonuses, right after the previews - the moment the
+            offer is worth the most, because she has just read a whole real
+            page of the book and decided it is good. Each bonus is sold the
+            way the cookbook is: what it lets her do, then the proof. */}
+        <section
+          id={COOKBOOK_BONUSES_ANCHOR}
+          aria-labelledby="cookbook-bonuses-heading"
+          className="scroll-mt-8 bg-[#faf2ff] py-[var(--space-section)]"
+        >
+          <Container>
+            <div className="max-w-3xl">
+              <h2
+                id="cookbook-bonuses-heading"
+                className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
+              >
+                {COOKBOOK_BONUSES.heading}
+              </h2>
+              <p className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                {COOKBOOK_BONUSES.text}
+              </p>
+            </div>
+
+            <div className="mt-12 space-y-8">
+              {COOKBOOK_BONUSES.items.map((bonus) => {
+                const cover = ASSETS.bonusCovers[bonus.cover];
+                const hasCover = Boolean(cover?.available);
+
+                return (
+                  <article
+                    key={bonus.id}
+                    className="min-w-0 rounded-[var(--radius-card)] border border-[#e4d7f3] bg-white p-7 shadow-[0_22px_55px_-32px_rgba(60,30,80,0.4)] sm:p-9 lg:p-10"
+                  >
+                    <div
+                      className={`grid min-w-0 items-start gap-8 ${
+                        hasCover ? "lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-12" : ""
+                      }`}
+                    >
+                      {hasCover && cover && (
+                        <Image
+                          src={cover.src}
+                          alt={cover.alt}
+                          width={cover.width}
+                          height={cover.height}
+                          loading="lazy"
+                          sizes="(max-width: 1023px) 60vw, 15rem"
+                          className="mx-auto h-auto w-full max-w-[14rem] rounded-[0.7rem] shadow-[0_26px_55px_-26px_rgba(60,20,90,0.5)] lg:max-w-none"
+                        />
+                      )}
+
+                      <div className="min-w-0">
+                        <p className="inline-flex items-center rounded-full bg-[var(--color-accent-purple)]/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)] sm:text-sm">
+                          {bonus.badge}
+                        </p>
+                        <h3 className="mt-5 text-balance text-2xl font-bold leading-snug tracking-[-0.02em] text-[var(--color-text)] sm:text-[1.75rem]">
+                          {bonus.heading}
+                        </h3>
+                        <p className="mt-5 text-lg font-bold text-[var(--color-text)] sm:text-xl">
+                          {bonus.productName}
+                        </p>
+                        <p className="mt-1 text-base font-medium text-[var(--color-accent-purple)]">
+                          {bonus.subtitle}
+                        </p>
+
+                        {bonus.paragraphs.map((paragraph) => (
+                          <p
+                            key={paragraph}
+                            className="mt-4 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
+                          >
+                            {paragraph}
+                          </p>
+                        ))}
+
+                        <p className="mt-7 text-base font-bold text-[var(--color-text)] sm:text-lg">
+                          {COOKBOOK_BONUSES.benefitsTitle}
+                        </p>
+                        <ul className="mt-4 space-y-3">
+                          {bonus.benefits.map((benefit) => (
+                            <li
+                              key={benefit}
+                              className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg"
+                            >
+                              <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                                ✓
+                              </span>
+                              <span className="min-w-0">{benefit}</span>
+                            </li>
+                          ))}
+                        </ul>
+
+                        <p className="mt-7 border-t border-[var(--color-border-light)] pt-6 text-base font-semibold leading-relaxed text-[var(--color-text)] sm:text-lg">
+                          {bonus.closing}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </Container>
+        </section>
+
+        {/* 4. The whole offer added up - the one place where the three PDFs
+            are counted together. Every figure carries the line that breaks
+            it down, so 34 says out loud that it is 22 + 12 and nothing on
+            the page can be read as counting a bonus recipe twice. */}
+        <section
+          aria-labelledby="cookbook-bonus-summary-heading"
+          className="bg-[linear-gradient(180deg,#faf2ff_0%,#fdf6ec_100%)] py-[var(--space-section)]"
+        >
+          <Container>
+            <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-[#e4d7f3] bg-white p-8 shadow-[0_26px_60px_-34px_rgba(60,30,80,0.45)] sm:p-12">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[var(--color-accent-purple)] opacity-[0.12] blur-3xl"
+              />
+              <div className="relative">
+                <h2
+                  id="cookbook-bonus-summary-heading"
+                  className="max-w-3xl text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
+                >
+                  {COOKBOOK_BONUS_SUMMARY.heading}
+                </h2>
+
+                <dl className="mt-10 grid min-w-0 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                  {COOKBOOK_BONUS_SUMMARY.items.map((item) => (
+                    <div key={item.label} className="min-w-0">
+                      <dt className="text-4xl font-bold tracking-[-0.03em] text-[var(--color-accent-purple)] sm:text-5xl">
+                        {item.value}
+                      </dt>
+                      <dd className="mt-2 min-w-0">
+                        <span className="block text-base font-bold text-[var(--color-text)] sm:text-lg">
+                          {item.label}
+                        </span>
+                        <span className="mt-1 block text-sm leading-relaxed text-[var(--color-text-muted)] sm:text-base">
+                          {item.note}
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <p className="mt-10 border-t border-[var(--color-border-light)] pt-8 text-xl font-bold text-[var(--color-text)] sm:text-2xl">
+                  {COOKBOOK_BONUS_SUMMARY.priceNote}
+                </p>
+
+                <div className="mt-8 flex flex-col items-start gap-4">
+                  <CookbookBuyButton
+                    href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
+                    id="cookbook_bonuses_buy"
+                    location="cookbook_bonuses"
+                  />
+                  <p className="text-sm font-medium text-[var(--color-text-muted)] sm:text-base">
+                    {COOKBOOK_BONUS_SUMMARY.ctaNote}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </Container>
+        </section>
+
+        {/* 5. Why this beats a free recipe - and every point of it is
             visible in the three previews directly above, so the section can
             be checked rather than believed. */}
         <section
@@ -292,7 +511,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 4. What is in it. Cukroví and the štědrovečerní menu are the two
+        {/* 6. What is in it. Cukroví and the štědrovečerní menu are the two
             halves people buy this for, so they get the wide cards. */}
         <section
           aria-labelledby="cookbook-contents-heading"
@@ -378,7 +597,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 5. The menu half, opened up. Everything named here is on the
+        {/* 7. The menu half, opened up. Everything named here is on the
             "Štědrý večer s kaprem" preview three sections above - the three
             courses and the four groups the shopping list is sorted into. */}
         <section
@@ -454,7 +673,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 6. Who it is for - and who should not buy it. The second column
+        {/* 8. Who it is for - and who should not buy it. The second column
             is deliberate: the one competitor aiming at the same visitor
             sells through the fear of putting on weight over Christmas, and
             we are not doing that, so it is said out loud. */}
@@ -517,7 +736,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 7. Who wrote it. Compact on purpose: at this point she is
+        {/* 9. Who wrote it. Compact on purpose: at this point she is
             deciding, not reading a profile. The round brand portrait is the
             one the homepage already uses; the holiday snapshot from /o-nas
             is a summer photo and fights a Christmas page. */}
@@ -554,7 +773,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 8. FAQ - the same dl/dt/dd shape the support pages use. */}
+        {/* 10. FAQ - the same dl/dt/dd shape the support pages use. */}
         <section
           aria-labelledby="cookbook-faq-heading"
           className="bg-[linear-gradient(180deg,#fdf6ec_0%,#faf2ff_100%)] py-[var(--space-section)]"
@@ -579,7 +798,7 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 9. Closing offer: what exactly is bought, then the last button. */}
+        {/* 11. Closing offer: what exactly is bought, then the last button. */}
         <section
           aria-labelledby="cookbook-closing-heading"
           className="bg-[#fffaf4] py-[var(--space-section)]"
@@ -596,40 +815,77 @@ export default function ChristmasCookbookPage() {
                     here: if the export is ever missing, the hero already
                     says so, and a second stand-in on the closing offer
                     would be noise rather than a hand-off note. */}
-                {ASSETS.cover.available && (
-                  <Image
-                    src={ASSETS.cover.src}
-                    alt={ASSETS.cover.alt}
-                    width={ASSETS.cover.width}
-                    height={ASSETS.cover.height}
-                    loading="lazy"
-                    sizes="12rem"
-                    className="mx-auto mb-9 h-auto w-36 rounded-[0.6rem] shadow-[0_24px_55px_-24px_rgba(60,20,90,0.5)] sm:w-44"
-                  />
-                )}
+                <div className="mb-9 flex items-end justify-center gap-4 sm:gap-5">
+                  {ASSETS.cover.available && (
+                    <Image
+                      src={ASSETS.cover.src}
+                      alt={ASSETS.cover.alt}
+                      width={ASSETS.cover.width}
+                      height={ASSETS.cover.height}
+                      loading="lazy"
+                      sizes="12rem"
+                      className="h-auto w-36 rounded-[0.6rem] shadow-[0_24px_55px_-24px_rgba(60,20,90,0.5)] sm:w-44"
+                    />
+                  )}
+                  {HERO_BONUS_COVERS.map((cover) => (
+                    <Image
+                      key={cover.id}
+                      src={cover.src}
+                      alt={cover.alt}
+                      width={cover.width}
+                      height={cover.height}
+                      loading="lazy"
+                      sizes="7rem"
+                      className="h-auto w-20 rounded-[0.5rem] shadow-[0_20px_45px_-22px_rgba(60,20,90,0.5)] sm:w-24"
+                    />
+                  ))}
+                </div>
                 <h2
                   id="cookbook-closing-heading"
                   className="text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
                 >
                   {COOKBOOK_CLOSING.heading}
                 </h2>
-                <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                <p className="mx-auto mt-6 max-w-2xl text-balance text-lg font-semibold leading-snug text-[var(--color-text)] sm:text-xl">
                   {COOKBOOK_CLOSING.text}
                 </p>
-                <ul className="mx-auto mt-8 max-w-xl space-y-3 text-left">
-                  {COOKBOOK_CLOSING.items.map((item) => (
-                    <li
-                      key={item}
-                      className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg"
+
+                {/* The three PDFs, each in its own column, so what is being
+                    bought is read as one offer rather than as a cookbook
+                    with two afterthoughts stapled to it. */}
+                <div className="mt-10 grid min-w-0 gap-6 text-left lg:grid-cols-3">
+                  {COOKBOOK_CLOSING.groups.map((group) => (
+                    <div
+                      key={group.id}
+                      className="min-w-0 rounded-[var(--radius-card)] border border-[#e7d9c8] bg-white/70 p-6 sm:p-7"
                     >
-                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
-                        ✓
-                      </span>
-                      <span className="min-w-0">{item}</span>
-                    </li>
+                      <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)]">
+                        {group.title}
+                      </h3>
+                      <ul className="mt-4 space-y-3">
+                        {group.items.map((item) => (
+                          <li
+                            key={item}
+                            className="flex gap-3 text-base leading-relaxed text-[var(--color-text)]"
+                          >
+                            <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                              ✓
+                            </span>
+                            <span className="min-w-0">{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
-                <div id="cookbook-closing-cta" className="mt-10 flex justify-center">
+                </div>
+
+                <p className="mx-auto mt-8 max-w-2xl text-base font-semibold leading-relaxed text-[var(--color-text)] sm:text-lg">
+                  {COOKBOOK_CLOSING.summary}
+                </p>
+                <p className="mt-6 text-3xl font-bold tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl">
+                  {COOKBOOK_CLOSING.price}
+                </p>
+                <div id="cookbook-closing-cta" className="mt-8 flex justify-center">
                   <CookbookBuyButton
                     href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
                     id="cookbook_final_buy"
@@ -638,7 +894,7 @@ export default function ChristmasCookbookPage() {
                   />
                 </div>
                 <p className="mt-5 text-sm font-medium text-[var(--color-text-muted)] sm:text-base">
-                  {COOKBOOK_HERO.formatNote}
+                  {COOKBOOK_CLOSING.formatNote}
                 </p>
                 {/* Somewhere to go other than away: this is the end of the
                     page, and a visitor still deciding has nothing else to

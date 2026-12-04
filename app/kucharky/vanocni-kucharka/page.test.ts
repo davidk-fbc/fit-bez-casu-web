@@ -15,6 +15,8 @@ import {
   COOKBOOK_ANATOMY,
   COOKBOOK_AUDIENCE,
   COOKBOOK_AUTHORS,
+  COOKBOOK_BONUSES,
+  COOKBOOK_BONUS_SUMMARY,
   COOKBOOK_BUY_LABEL,
   COOKBOOK_CLOSING,
   COOKBOOK_CONTENTS,
@@ -26,9 +28,15 @@ import {
   COOKBOOK_PAGE_TITLE,
   COOKBOOK_PREVIEW_SECTION,
   COOKBOOK_PRICE_AMOUNT,
+  COOKBOOK_PRODUCT_NAME,
 } from "../../../lib/cookbooks/vanocni-kucharka";
 import { resolveCookbookCheckout } from "../../../lib/cookbooks/checkout";
-import { COOKBOOK_CONTENT_PHOTOS, COOKBOOK_COVER, COOKBOOK_PREVIEWS } from "../../../lib/cookbooks/assets";
+import {
+  COOKBOOK_BONUS_COVERS,
+  COOKBOOK_CONTENT_PHOTOS,
+  COOKBOOK_COVER,
+  COOKBOOK_PREVIEWS,
+} from "../../../lib/cookbooks/assets";
 import { CHRISTMAS_COOKBOOK_ORDER_PATH } from "../../../lib/cookbooks/order";
 import { CHRISTMAS_COOKBOOK_CHECKOUT_URL, EXTERNAL_LINKS } from "../../../lib/links";
 import { CHRISTMAS_COOKBOOK_PATH, NAV_LINKS } from "../../../lib/navigation";
@@ -84,27 +92,38 @@ test("KUCHARKA 2: Kuchařky is in the navigation, right next to Jídelníček, a
   assert.match(MOBILE_NAV, /location:\s*"mobile_nav"/);
 });
 
-test("KUCHARKA 3: the first screen names the product, makes you hungry, and carries the price only in the button", () => {
-  assert.equal(COOKBOOK_HERO.title, "Vánoční kuchařka Fit bez času");
-  assert.equal(COOKBOOK_HERO.promise, "Co letos přidáš na tác k vanilkovým rohlíčkům?");
-  // The first screen names all four parts of the book, not just the
+test("KUCHARKA 3: the first screen sells the result, names the bonuses, and carries the price only in the button", () => {
+  // Cold traffic from a paid ad lands here, so the headline is what she
+  // gets out of it and the badge above it carries the product name and the
+  // one thing that makes this offer different - the bonuses are included.
+  assert.equal(COOKBOOK_HERO.eyebrow, "Vánoční kuchařka + 2 bonusy v ceně");
+  assert.equal(COOKBOOK_HERO.title, "Upeč si Vánoce, na které se bude těšit celá rodina.");
+  assert.equal(COOKBOOK_PRODUCT_NAME, "Vánoční kuchařka Fit bez času");
+  assert.ok(COOKBOOK_HERO.eyebrow.includes("Vánoční kuchařka"), "the product is named above the headline");
+  // The first screen names all four parts of the offer, not just the
   // cukroví - somebody arriving cold has to see that the štědrovečerní
   // menu and the drinks are in there too, not only a tray of biscuits.
-  for (const part of ["22 druhů", "vánočku", "štědrovečerních menu", "vaječňák"]) {
-    assert.ok(COOKBOOK_HERO.intro.includes(part), `the intro must name ${part}`);
+  for (const part of ["34 druhů", "vánočka", "štědrovečerní menu", "nápoje"]) {
+    assert.ok(COOKBOOK_HERO.promise.includes(part), `the subheadline must name ${part}`);
   }
+  assert.ok(COOKBOOK_HERO.promise.length < 220, "the first screen is not a wall of text");
   assert.ok(COOKBOOK_HERO.intro.length < 220, "the first screen is not a wall of text");
+  // Three benefit lines, each one something she does - not something the
+  // PDF contains.
+  assert.equal(COOKBOOK_HERO.benefits.length, 3);
   assert.equal(COOKBOOK_HERO.previewLinkLabel, "Prolistovat ukázku");
-  assert.equal(COOKBOOK_HERO.formatNote, "Elektronická kuchařka v PDF · 49 stran · 40 receptů");
-  assert.equal(COOKBOOK_BUY_LABEL, "Koupit kuchařku za 197 Kč");
+  assert.equal(COOKBOOK_HERO.formatNote, "3 PDF dokumenty · 79 stran · Ihned v e-mailu");
+  assert.equal(COOKBOOK_BUY_LABEL, "Chci kuchařku i oba bonusy za 197 Kč");
   assert.equal(COOKBOOK_PRICE_AMOUNT, 197);
   assert.ok(COOKBOOK_BUY_LABEL.includes("197 Kč"), "the price rides in the button");
 
   // Rendered, not merely declared.
   for (const token of [
+    "COOKBOOK_HERO.eyebrow",
     "COOKBOOK_HERO.title",
     "COOKBOOK_HERO.promise",
     "COOKBOOK_HERO.intro",
+    "COOKBOOK_HERO.benefits.map",
     "COOKBOOK_HERO.previewLinkLabel",
     "COOKBOOK_HERO.formatNote",
   ]) {
@@ -195,22 +214,40 @@ test("KUCHARKA 6: the 23./24. December plan is gone from the sales story, sectio
 
 test("KUCHARKA 7: the objection comes first in the FAQ, and the questions feed the schema", () => {
   assert.deepEqual(COOKBOOK_FAQ.map((item) => item.question), [
-    "Recepty si přece najdu na internetu zdarma. Proč kupovat kuchařku?",
+    "Dostanu oba bonusy v ceně?",
+    "Kolik receptů na cukroví celkem dostanu?",
+    "Jsou všechny recepty bez mouky?",
+    "Proč kupovat kuchařku, když jsou recepty na internetu zdarma?",
+    "Kdy kuchařku a bonusy dostanu?",
     "V jaké podobě kuchařku dostanu?",
+    "Můžu recepty využít i příští rok?",
     "Zvládnu to, když mám na pečení jen víkend?",
     "Zvládnu recepty, i když moc nepeču?",
     "Je to kuchařka na hubnutí?",
     "Jsou v kuchařce i nealkoholické nápoje?",
     "Pro kolik lidí jsou připravená menu?",
   ]);
+  // The bonuses are what the ad promised, so "do I really get both?" is
+  // answered before anything else - and the sum is spelled out right after
+  // it, which is the page's defence against counting a recipe twice.
+  assert.equal(COOKBOOK_FAQ[0].question, "Dostanu oba bonusy v ceně?");
+  assert.ok(COOKBOOK_FAQ[0].answer.startsWith("Ano."));
+  assert.ok(COOKBOOK_FAQ[1].answer.includes("22 druhů"));
+  assert.ok(COOKBOOK_FAQ[1].answer.includes("dalších 12"));
+  assert.ok(COOKBOOK_FAQ[1].answer.includes("34 druhů"));
+  // Nothing on the page may claim the whole cookbook is flour-free.
+  const flour = COOKBOOK_FAQ.find((item) => item.question === "Jsou všechny recepty bez mouky?");
+  assert.ok(flour?.answer.startsWith("Ne."), "the answer says no before it says anything else");
   // The one question the brand itself invites: we sell fitness elsewhere,
   // so somebody who came here for that has to find out before she pays.
   const weightLoss = COOKBOOK_FAQ.find((item) => item.question === "Je to kuchařka na hubnutí?");
   assert.ok(weightLoss?.answer.startsWith("Není"), "the answer says no before it says anything else");
   // Answered only with what she can check for herself in the preview - no
   // "saves you hours" claim, which is what the competitors reach for.
-  const answer = COOKBOOK_FAQ[0].answer;
-  for (const proof of ["nákupní seznam", "příprava, pečení a odležení", "ukázkách výš"]) {
+  const answer = COOKBOOK_FAQ.find((item) =>
+    item.question === "Proč kupovat kuchařku, když jsou recepty na internetu zdarma?",
+  )!.answer;
+  for (const proof of ["nákupní seznam", "časy přípravy", "ukázkách výš"]) {
     assert.ok(answer.includes(proof), `the answer must point at ${proof}`);
   }
   assert.ok(!/ušetř|spoustu času|hodiny/i.test(answer), "no vague time-saving claim");
@@ -219,32 +256,44 @@ test("KUCHARKA 7: the objection comes first in the FAQ, and the questions feed t
   assert.match(PAGE, /getFaqPageSchema\(CHRISTMAS_COOKBOOK_PATH, COOKBOOK_FAQ\)/);
 });
 
-test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () => {
-  assert.equal(COOKBOOK_CLOSING.heading, "Vyber si letošní cukroví i štědrovečerní menu");
-  assert.equal(
-    COOKBOOK_CLOSING.text,
-    "Vánoční kuchařka Fit bez času od Kláry a Davida. Tohle dostaneš, hned jak si ji koupíš:",
-  );
+test("KUCHARKA 8: the closing offer repeats the whole offer, not the calendar", () => {
+  assert.equal(COOKBOOK_CLOSING.heading, "Letos si Vánoce opravdu vychutnej");
   assert.ok(!/prosince/i.test(COOKBOOK_CLOSING.text), "no day plan in the closing offer");
-  // The last block before the last button says exactly what is bought.
-  assert.equal(COOKBOOK_CLOSING.items.length, 5);
-  for (const must of ["40 receptů", "22 druhů", "vánočku", "nákupní seznam", "nápojů"]) {
+  // The last block before the last button says exactly what is bought, in
+  // three groups - the cookbook and the two bonuses, each named.
+  assert.deepEqual(
+    COOKBOOK_CLOSING.groups.map((group) => group.id),
+    ["kucharka", "bonus-1", "bonus-2"],
+  );
+  const cookbook = COOKBOOK_CLOSING.groups[0];
+  for (const must of ["40 vánočních receptů", "22 druhů", "vánočka", "nákupní seznamy", "nápojů"]) {
     assert.ok(
-      COOKBOOK_CLOSING.items.some((item) => item.includes(must)),
-      `the summary must name ${must}`,
+      cookbook.items.some((item) => item.includes(must)),
+      `the cookbook group must name ${must}`,
     );
   }
-  assert.match(PAGE, /COOKBOOK_CLOSING\.items\.map/);
+  assert.ok(COOKBOOK_CLOSING.groups[1].items[0].includes("12 dalších druhů"));
+  assert.ok(COOKBOOK_CLOSING.groups[2].items[0].includes("13 praktických rad"));
+  // The sum underneath is the figure she takes away, and it is the sum of
+  // all three - not the cookbook plus two unnamed extras.
+  for (const must of ["52 receptů", "34 druhů cukroví", "79 stran"]) {
+    assert.ok(COOKBOOK_CLOSING.summary.includes(must), `the sum must name ${must}`);
+  }
+  assert.equal(COOKBOOK_CLOSING.price, "197 Kč");
+  assert.equal(COOKBOOK_CLOSING.formatNote, "Jednorázová platba · 3 PDF dokumenty · Ihned po zaplacení");
+  assert.match(PAGE, /COOKBOOK_CLOSING\.groups\.map/);
   const closing = PAGE.slice(PAGE.indexOf("cookbook-closing-heading"));
   assert.ok(closing.includes("cookbook_final_buy"), "the closing offer carries the last buy button");
   // The product is shown again where she decides - the real cover, never a
   // stand-in: on a page this long the hero is thousands of pixels behind.
-  const closingBlock = PAGE.slice(PAGE.indexOf("9. Closing offer"));
+  const closingBlock = PAGE.slice(PAGE.indexOf("11. Closing offer"));
   assert.ok(
     closingBlock.indexOf("ASSETS.cover.src") < closingBlock.indexOf('id="cookbook-closing-heading"'),
     "the cover comes before the closing heading",
   );
   assert.match(closingBlock, /ASSETS\.cover\.available && \(/);
+  // All three PDFs are shown here, the cookbook first and biggest.
+  assert.ok(closingBlock.includes("HERO_BONUS_COVERS.map"), "the bonus covers are shown here too");
   assert.match(closingBlock, /src=\{ASSETS\.cover\.src\}/);
   assert.ok(!closingBlock.includes("PlaceholderImage"), "no second stand-in cover");
 });
@@ -252,8 +301,8 @@ test("KUCHARKA 8: the closing offer repeats the choice, not the calendar", () =>
 test("KUCHARKA 9: both checkout states work off one switch - live links, or inactive buttons, never a fake link", () => {
   // One configuration place, used by every buy button.
   assert.match(PAGE, /CHRISTMAS_COOKBOOK_CHECKOUT_URL/);
-  // Five buy buttons and the sticky bar, all reading the same one line.
-  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 6);
+  // Six buy buttons and the sticky bar, all reading the same one line.
+  assert.equal(PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 7);
   assert.ok(!code(PAGE).includes('href="#"'), 'no "#" buy link');
   assert.ok(!code(BUY_BUTTON).includes('"#"'), 'no "#" buy link');
   // Another product's cart would sell the wrong thing to somebody who came
@@ -300,19 +349,22 @@ test("KUCHARKA 9: both checkout states work off one switch - live links, or inac
   assert.ok(!PAGE.includes("SimpleShop"), "the sales page never links the form directly");
 });
 
-test("KUCHARKA 10: the seven measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
+test("KUCHARKA 10: the eight measured surfaces stay apart, name where she clicked, and no click reports a purchase", () => {
   // A location is named after the place on the page, so a section that
   // moves or goes away takes its name with it.
   assert.ok(!/cookbook_menu/.test(PAGE), "no location left over from the deleted section");
   assert.ok(!/cookbook_menu/.test(readSource("../../../lib/analytics/cta.ts")));
   assert.match(PAGE, /id="cookbook_hero_buy"\s*\n\s*location="cookbook_hero"/);
   assert.match(PAGE, /id="cookbook_after_preview_buy"\s*\n\s*location="cookbook_after_preview"/);
+  // The bonuses are what the ads promise, so this one says whether the
+  // ad's own promise is what closed the sale.
+  assert.match(PAGE, /id="cookbook_bonuses_buy"\s*\n\s*location="cookbook_bonuses"/);
   assert.match(PAGE, /id="cookbook_contents_buy"\s*\n\s*location="cookbook_contents"/);
   // Added with the longer page: a visitor who only buys down here read four
   // more sections first, and the report has to be able to say so.
   assert.match(PAGE, /id="cookbook_audience_buy"\s*\n\s*location="cookbook_audience"/);
   assert.match(PAGE, /id="cookbook_final_buy"\s*\n\s*location="cookbook_final_cta"/);
-  assert.equal(PAGE.match(/location="cookbook_/g)?.length, 5, "five buy surfaces, no more");
+  assert.equal(PAGE.match(/location="cookbook_/g)?.length, 6, "six buy surfaces, no more");
   // All three links down to the gallery are reads, not purchase intent.
   assert.equal(PAGE.match(/location: "cookbook_preview"/g)?.length, 3);
   assert.match(GALLERY, /id: "cookbook_preview_open", location: "cookbook_preview"/);
@@ -333,7 +385,11 @@ test("KUCHARKA 10: the seven measured surfaces stay apart, name where she clicke
 });
 
 test("KUCHARKA 11: the Czech title and description are specific, one-brand and the right length", () => {
-  assert.equal(COOKBOOK_PAGE_TITLE, "Vánoční kuchařka Fit bez času: cukroví a štědrovečerní menu");
+  assert.equal(COOKBOOK_PAGE_TITLE, "Vánoční kuchařka Fit bez času + 2 bonusy v ceně");
+  // The share preview and the search result say the same thing the ad does.
+  assert.ok(COOKBOOK_PAGE_TITLE.includes("bonusy"), "the title carries the bonuses");
+  assert.ok(COOKBOOK_PAGE_DESCRIPTION.includes("34 druhů"), "and so does the description");
+  assert.ok(COOKBOOK_PAGE_DESCRIPTION.includes("3 PDF"), "which says it is three files");
   assert.equal(COOKBOOK_PAGE_TITLE.match(/Fit bez času/g)?.length, 1);
   assert.ok(COOKBOOK_PAGE_TITLE.length <= 60, `title is ${COOKBOOK_PAGE_TITLE.length} chars`);
   assert.ok(
@@ -367,7 +423,16 @@ test("KUCHARKA 13: no invented cover and no invented sample pages - a missing ex
   // Availability is read from disk, so there is no flag to forget to flip
   // and no way to claim an image the page does not have.
   assert.match(readSource("../../../lib/cookbooks/assets.ts"), /existsSync\(join\(process\.cwd\(\), "public"/);
-  for (const asset of [COOKBOOK_COVER, ...COOKBOOK_PREVIEWS, ...Object.values(COOKBOOK_CONTENT_PHOTOS)]) {
+  // A bonus without its cover renders as a one-column card - never as
+  // drawn stand-in cover art for a product we have not exported yet.
+  assert.match(PAGE, /const hasCover = Boolean\(cover\?\.available\);/);
+  assert.match(PAGE, /\{hasCover && cover && \(/);
+  for (const asset of [
+    COOKBOOK_COVER,
+    ...COOKBOOK_PREVIEWS,
+    ...Object.values(COOKBOOK_CONTENT_PHOTOS),
+    ...Object.values(COOKBOOK_BONUS_COVERS),
+  ]) {
     assert.match(asset.src, /^\/images\/kucharky\/vanocni-kucharka\//);
     assert.ok(asset.requirement.length > 30, `${asset.id} must say exactly which export belongs there`);
   }
@@ -436,18 +501,21 @@ test("KUCHARKA 16: none of the claims that were ruled out appear anywhere in the
     [/pouze do|jen do \d|poslední šance|akce končí|odpočet|zbývá/i, "time-limited offer"],
     [/za \d+ minut|do deseti minut|za 10 minut/i, "ready-in-X-minutes claim"],
     [/sněž|snih|třpyt|glitter/i, "snow or glitter decoration"],
-    [/jednorázov/i, "the word jednorázově"],
     [/připravujeme|doplníme|před spuštěním|TODO/i, "an operational note left in public copy"],
   ];
   for (const [pattern, what] of forbidden) {
     assert.ok(!pattern.test(scanned), `the copy must not contain a ${what}`);
   }
-  // Delivery is described only where a real purchase flow confirms it; with
-  // no checkout configured yet, the page promises no delivery time at all.
+  // Delivery may now be promised, because it is a measured fact rather
+  // than a hope: the checkout is live and two real orders confirmed that
+  // SimpleShop sends the files as soon as the payment goes through. What
+  // stays forbidden is a time we do not control - a number of minutes or
+  // hours nobody is standing behind.
   assert.ok(
-    !/obratem|ihned po zaplacení|do \d+ (minut|hodin)|na e-mail do/i.test(code(COPY)),
-    "no delivery promise",
+    !/do \d+ (minut|hodin)|na e-mail do \d/i.test(code(COPY)),
+    "no invented delivery deadline",
   );
+  assert.ok(COOKBOOK_HERO.formatNote.includes("Ihned v e-mailu"));
 });
 
 test("KUCHARKA 17: the free-recipe objection is answered as a section, and every point of it is in the previews", () => {
@@ -516,10 +584,22 @@ test("KUCHARKA 19: the page says who should not buy it, and the numbers stay off
     COOKBOOK_AUDIENCE.againstItems.some((item) => /tištěnou/.test(item)),
     "and that it is a PDF, not a printed book",
   );
+  // The positive column is what an ad-driven visitor reads first, so it
+  // lists reasons to say yes rather than one.
+  assert.ok(COOKBOOK_AUDIENCE.forItems.length >= 6);
+  assert.ok(
+    COOKBOOK_AUDIENCE.forItems.some((item) => /bez mouky/.test(item)),
+    "the bonus is a reason to buy, so it belongs in the list",
+  );
   // Counting things is useful halfway down and noise on the first screen,
-  // so the strip lives in the contents section, below the fold.
+  // so the strip lives in the contents section, below the fold. These are
+  // the main cookbook's own numbers and the labels say so - the figures
+  // for all three PDFs together live in the bonus summary, and the two
+  // must never be read as one.
   assert.equal(COOKBOOK_NUMBERS.length, 5);
   assert.deepEqual(COOKBOOK_NUMBERS.map((item) => item.value), ["49", "40", "22", "3", "8"]);
+  assert.ok(COOKBOOK_NUMBERS[0].label.includes("hlavní kuchařky"));
+  assert.ok(COOKBOOK_NUMBERS[1].label.includes("v kuchařce"));
   const hero = PAGE.slice(PAGE.indexOf("1. First screen"), PAGE.indexOf("cookbook-preview-heading"));
   assert.ok(!hero.includes("COOKBOOK_NUMBERS"), "no statistics on the first screen");
   assert.match(PAGE, /COOKBOOK_NUMBERS\.map/);
@@ -537,6 +617,8 @@ test("KUCHARKA 20: the page reads in the order the funnel needs, from appetite t
   const order = [
     "cookbook_hero_buy",
     "cookbook-preview-heading",
+    "cookbook-bonuses-heading",
+    "cookbook-bonus-summary-heading",
     "cookbook-anatomy-heading",
     "cookbook-contents-heading",
     "cookbook-menu-heading",
@@ -571,12 +653,57 @@ test("KUCHARKA 21: the page asks for the sale where she is most interested, and 
   );
 
   // And the last thing on the page is not a dead end.
-  const closing = PAGE.slice(PAGE.indexOf("9. Closing offer"));
+  const closing = PAGE.slice(PAGE.indexOf("11. Closing offer"));
   assert.ok(closing.includes("COOKBOOK_CLOSING.undecided"));
   assert.ok(closing.includes('id: "cookbook_closing_preview_link"'));
   assert.ok(
     closing.indexOf('id="cookbook_final_buy"') < closing.indexOf("COOKBOOK_CLOSING.undecided"),
     "the buy button comes first, the way back second",
+  );
+});
+
+test("KUCHARKA 23: the bonuses are sold as part of the offer, and no number is ever counted twice", () => {
+  // Placed where the offer is worth the most: she has just read a real
+  // page of the book, and the next thing she learns is that the same money
+  // buys two more PDFs.
+  const gallery = PAGE.indexOf("<CookbookPreviewGallery");
+  const bonuses = PAGE.indexOf("cookbook-bonuses-heading");
+  const contents = PAGE.indexOf("cookbook-contents-heading");
+  assert.ok(gallery < bonuses && bonuses < contents, "the bonuses come between the previews and the contents");
+
+  // Both of them, in the order they are sold, each with its own cover slot.
+  assert.deepEqual(COOKBOOK_BONUSES.items.map((bonus) => bonus.id), ["bez-mouky", "13-rad"]);
+  assert.deepEqual(
+    COOKBOOK_BONUSES.items.map((bonus) => bonus.productName),
+    ["Vánoční cukroví bez mouky", "13 rad, než začneš péct vánoční cukroví"],
+  );
+  for (const bonus of COOKBOOK_BONUSES.items) {
+    assert.ok(bonus.badge.toLowerCase().includes("v ceně kuchařky"), "a bonus is never sold separately");
+    assert.ok(bonus.benefits.length >= 4, `${bonus.id} must say what it does for her, not what it contains`);
+    assert.ok(bonus.closing.length > 40, `${bonus.id} must end on the picture she keeps`);
+    assert.ok(COOKBOOK_BONUS_COVERS[bonus.cover], `${bonus.id} must point at a declared cover`);
+  }
+  assert.match(PAGE, /COOKBOOK_BONUSES\.items\.map/);
+  assert.match(PAGE, /COOKBOOK_BONUS_SUMMARY\.items\.map/);
+
+  // THE COUNTING RULE. The bonus recipes are already inside 52 and 34, so
+  // the page may never add the bonuses to those figures on top. This is the
+  // one mistake that would make the whole offer read as overstated.
+  const sums = COOKBOOK_BONUS_SUMMARY.items;
+  assert.deepEqual(sums.map((item) => item.value), ["34", "52", "13", "79"]);
+  assert.ok(sums[0].note.includes("22") && sums[0].note.includes("12"), "34 has to show its own sum");
+  assert.ok(sums[3].note.includes("tři PDF"), "79 is the three files together");
+  assert.equal(COOKBOOK_BONUS_SUMMARY.ctaNote, "Zaplatíš jednou. Recepty využiješ i každé další Vánoce.");
+  assert.ok(
+    !/(52 receptů|34 druh[ůy][^.]*) \+ 2 bonus|bonusy navíc k 52|a k tomu 2 bonusy/i.test(code(COPY)),
+    "the bonus recipes are inside those totals, never added to them again",
+  );
+
+  // And the main cookbook's own figures stay labelled as the cookbook's.
+  assert.ok(COOKBOOK_CONTENTS[0].title.startsWith("22 druhů"), "22 is the cookbook, not the offer");
+  assert.ok(
+    COOKBOOK_FAQ.some((item) => item.answer.includes("Celkem tedy 34 druhů")),
+    "and the FAQ does the addition out loud",
   );
 });
 

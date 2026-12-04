@@ -162,9 +162,9 @@ test("OBJEDNAVKA 6: a checkout stays out of search results", () => {
 });
 
 test("OBJEDNAVKA 7: the sales page sends her here and nowhere else", () => {
-  // Five buy buttons and the sticky bar, all reading the same one line, and
+  // Six buy buttons and the sticky bar, all reading the same one line, and
   // not one of them linking the form's own domain.
-  assert.equal(SALES_PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 6);
+  assert.equal(SALES_PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 7);
   assert.ok(!/simpleshop/i.test(SALES_PAGE), "the sales page never links the form directly");
   // The structured data's Offer has to be a full URL even though the
   // checkout is a path now.

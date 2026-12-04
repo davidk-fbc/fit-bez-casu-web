@@ -25,6 +25,20 @@
  * come straight after the first screen and the two sections after them are
  * built on what she can check in those previews herself.
  *
+ * THE OFFER IS THREE PDFs, AND THE NUMBERS ARE ADDED UP ONCE
+ * ---------------------------------------------------------
+ * Since the paid campaigns started the price buys the cookbook and two
+ * bonuses. The counting rule is absolute and the test enforces it: the
+ * bonus recipes are already inside 52 receptů and 34 druhů cukroví, so
+ * nothing on this page may ever say "52 receptů + 2 bonusy". Where a number
+ * describes only the main cookbook (22 druhů, 40 receptů, 49 stran), the
+ * block it sits in says so.
+ *
+ *   hlavní kuchařka   49 stran, 40 receptů, 22 druhů cukroví
+ *   bonus 1           27 stran, 12 druhů cukroví bez mouky
+ *   bonus 2            3 strany, 13 rad
+ *   dohromady         79 stran, 52 receptů, 34 druhů cukroví, 13 rad
+ *
  * EVERY CLAIM BELOW IS CHECKABLE. The anatomy of a recipe, the times, the
  * gram amounts, the three courses of the carp menu and the four groups of
  * the shopping list are all read off the three preview pages in
@@ -38,31 +52,55 @@
  * is true of us. The page's test asserts their absence.
  */
 
-/** 197 Kč for the PDF. Used in the buttons and in schema.org. */
+/** 197 Kč for all three PDFs. Used in the buttons and in schema.org. */
 export const COOKBOOK_PRICE_AMOUNT = 197;
 export const COOKBOOK_PRICE_CURRENCY = "CZK";
+
+/**
+ * The product's own name. The first screen now leads with a benefit
+ * headline rather than the title, so the name lives here and is used where
+ * a name is what is needed: schema.org, the share preview, the badge above
+ * the headline.
+ */
+export const COOKBOOK_PRODUCT_NAME = "Vánoční kuchařka Fit bez času";
 
 /**
  * The one purchase label, reused by every buy button. They differ in where
  * they sit (and therefore in what they report to GTM), never in what they
  * promise. The price lives here, in the button - the page carries no price
- * block of its own.
+ * block of its own except the summary over the bonuses, where the whole
+ * offer is being added up.
  */
-export const COOKBOOK_BUY_LABEL = "Koupit kuchařku za 197 Kč";
+export const COOKBOOK_BUY_LABEL = "Chci kuchařku i oba bonusy za 197 Kč";
 
-/** Anchor the hero's secondary link scrolls to, and a usable deep link. */
+/** Anchors the page links to, and usable deep links for the ads. */
 export const COOKBOOK_PREVIEW_ANCHOR = "ukazka";
+export const COOKBOOK_BONUSES_ANCHOR = "bonusy";
 
+/**
+ * The first screen, written for cold traffic from Facebook and Instagram:
+ * what she gets, what it does for her, and why now - above the fold.
+ *
+ * The headline is the result, not the product; the badge above it carries
+ * the product name and the fact that the bonuses are included, which is the
+ * single strongest thing the offer has to say. The three benefit lines are
+ * deliberately the only list on this screen - the countable facts live
+ * halfway down the page, where counting is useful rather than noise.
+ */
 export const COOKBOOK_HERO = {
-  title: "Vánoční kuchařka Fit bez času",
-  // Works for somebody who has never heard of us: everybody knows what a
-  // tác of vanilkové rohlíčky is, and the question is about choosing, which
-  // is exactly what the book is for.
-  promise: "Co letos přidáš na tác k vanilkovým rohlíčkům?",
+  eyebrow: "Vánoční kuchařka + 2 bonusy v ceně",
+  title: "Upeč si Vánoce, na které se bude těšit celá rodina.",
+  promise:
+    "34 druhů vánočního cukroví včetně bonusu, domácí vánočka, štědrovečerní menu i sváteční nápoje.",
   intro:
-    "Vyber si z 22 druhů pečeného i nepečeného cukroví. K tomu si můžeš upéct domácí vánočku, vybrat si ze tří štědrovečerních menu pro čtyři a připravit třeba domácí vaječňák.",
+    "Přehledné recepty, díky kterým strávíš méně času hledáním a více času tím, co máš na Vánocích ráda.",
+  benefits: [
+    "Vyber si z 34 druhů cukroví, od oblíbené klasiky po nové chutě.",
+    "Naplánuj si pečení podle času, který opravdu máš.",
+    "Získej recepty i praktické rady přehledně na jednom místě.",
+  ],
   previewLinkLabel: "Prolistovat ukázku",
-  formatNote: "Elektronická kuchařka v PDF · 49 stran · 40 receptů",
+  formatNote: "3 PDF dokumenty · 79 stran · Ihned v e-mailu",
 } as const;
 
 export const COOKBOOK_PREVIEW_SECTION = {
@@ -73,14 +111,115 @@ export const COOKBOOK_PREVIEW_SECTION = {
 } as const;
 
 /**
+ * The two bonuses, directly after the previews of the main cookbook.
+ *
+ * They sit there because that is the moment the offer is worth the most:
+ * she has just read a real page of the book and decided it is good, and the
+ * next thing she learns is that she gets two more PDFs for the same money.
+ * Each one is sold the way the cookbook is - what it lets her do, not what
+ * it contains - and each ends on the picture she is meant to keep.
+ *
+ * `cover` is the id in lib/cookbooks/assets.ts. Until that file is really in
+ * /public the card renders as text only: no stand-in cover art is ever
+ * drawn for a product, which is the same rule the main cover follows.
+ */
+export const COOKBOOK_BONUSES = {
+  heading: "Aby tě letošní vánoční pečení ještě víc bavilo, dostaneš i dva bonusy",
+  text:
+    "Nechtěli jsme ti dát jen další recepty. Chtěli jsme ti usnadnit celé vánoční pečení – od výběru cukroví až po poslední ozdobený kousek. Proto jsme ke kuchařce připravili ještě dva praktické bonusy, které získáš v ceně.",
+  benefitsTitle: "Co ti bonus přinese",
+  items: [
+    {
+      id: "bez-mouky",
+      cover: "bonusBezMouky",
+      badge: "Bonus 1 · v ceně kuchařky",
+      heading: "Překvap rodinu cukrovím, které letos ještě neochutnala",
+      productName: "Vánoční cukroví bez mouky",
+      subtitle: "12 dalších druhů cukroví na 27 stranách",
+      paragraphs: [
+        "Vanilkové rohlíčky a linecké mají na vánočním stole své místo. Co kdybys ale letos přidala i něco, co rodina ještě nezná?",
+        "Vyzkoušej mandlové křupinky s pomerančem, mátové pusinky nebo čokoládové medailonky s pistáciemi a brusinkami.",
+        "Všech 12 receptů připravíš bez mouky. Získáš tak další inspiraci, díky které můžeš svůj sváteční tác obohatit o nové chutě.",
+      ],
+      benefits: [
+        "Překvapíš rodinu a návštěvy něčím novým.",
+        "Rozšíříš svůj repertoár vánočního cukroví.",
+        "Vybereš si recept podle chuti, obtížnosti a času.",
+        "Díky podrobným postupům nebudeš muset složitě přemýšlet, jak začít.",
+        "Některé druhy připravíš, i když máš troubu právě plnou.",
+      ],
+      closing: "Představ si plný tác domácího cukroví, ze kterého si každý najde svého favorita.",
+    },
+    {
+      id: "13-rad",
+      cover: "bonusRady",
+      badge: "Bonus 2 · v ceně kuchařky",
+      heading: "Méně zbytečných chyb. Více radosti z pečení",
+      productName: "13 rad, než začneš péct vánoční cukroví",
+      subtitle: "Praktický tahák, který můžeš mít přímo na kuchyňské lince",
+      paragraphs: [
+        "Kolik těsta dát do formičky? Kdy namáčet cukroví do čokolády? Jak si zorganizovat práci, abys nemusela pořád něco hledat nebo napravovat?",
+        "Právě drobnosti často rozhodují o tom, jestli si pečení užiješ, nebo strávíš odpoledne řešením zbytečných komplikací.",
+        "Proto jsme pro tebe připravili 13 praktických rad, které využiješ od prvního nákupu až po zdobení posledního kousku cukroví.",
+      ],
+      benefits: [
+        "Lépe si zorganizuješ nákup a přípravu surovin.",
+        "Můžeš předejít některým běžným chybám při pečení.",
+        "Usnadníš si práci s formičkami, plněním a zdobením.",
+        "Praktické rady budeš mít kdykoliv po ruce.",
+        "Při pečení se budeš cítit jistější, i když některé druhy připravuješ poprvé.",
+      ],
+      closing:
+        "Tahák si jednoduše vytiskni, polož na kuchyňskou linku a využívej přesně ve chvíli, kdy ho potřebuješ.",
+    },
+  ],
+} as const;
+
+/**
+ * The whole offer added up, immediately after the two bonus cards - the one
+ * place on the page where the three PDFs are counted together.
+ *
+ * Each figure carries the line that breaks it down, because that is what
+ * stops the oldest mistake in bonus copy: counting the same recipe twice.
+ * 34 says out loud that it is 22 + 12, so the reader can check the sum
+ * instead of trusting it.
+ */
+export const COOKBOOK_BONUS_SUMMARY = {
+  heading: "Letos máš inspiraci na celé Vánoce",
+  items: [
+    {
+      value: "34",
+      label: "druhů cukroví",
+      note: "22 v hlavní kuchařce a dalších 12 bez mouky v bonusu.",
+    },
+    {
+      value: "52",
+      label: "receptů celkem",
+      note: "Cukroví, vánočka, štědrovečerní menu i sváteční nápoje.",
+    },
+    {
+      value: "13",
+      label: "praktických rad",
+      note: "Pro lepší organizaci a jednodušší vánoční pečení.",
+    },
+    {
+      value: "79",
+      label: "stran",
+      note: "Všechny tři PDF dokumenty na jednom místě.",
+    },
+  ],
+  priceNote: "197 Kč za kompletní nabídku.",
+  ctaNote: "Zaplatíš jednou. Recepty využiješ i každé další Vánoce.",
+} as const;
+
+/**
  * The real answer to "a recipe is free on the internet", written as a
  * section rather than a slogan. Three points, each one read straight off
- * the vanilkové rohlíčky page in the gallery right above it - the dough
- * resting overnight, the three gram amounts, the numbered steps - so she
- * can check the whole section in ten seconds without taking our word for
- * anything. It explains rather than lectures: the lead paragraph and the
- * point about finding your way around the book were cut because by this
- * scroll position she has already seen the pages.
+ * the vanilkové rohlíčky page in the gallery above it - the dough resting
+ * overnight, the three gram amounts, the numbered steps - so she can check
+ * the whole section in ten seconds without taking our word for anything.
+ * Each point now says what it saves her, because a fact on a sales page
+ * that is not tied to her afternoon is just a feature.
  */
 export const COOKBOOK_ANATOMY = {
   heading: "Jak je napsaný každý recept",
@@ -89,19 +228,19 @@ export const COOKBOOK_ANATOMY = {
       id: "casy",
       title: "Časy znáš předem",
       text:
-        "U vanilkových rohlíčků hned vidíš, že těsto potřebuje přes noc do lednice. Můžeš si ho tak připravit už večer před pečením.",
+        "Dopředu víš, co zvládneš během odpoledne a které těsto je potřeba připravit už večer. U vanilkových rohlíčků hned vidíš, že potřebuje přes noc do lednice - a snadněji si tak rozvrhneš pečení mezi ostatní vánoční povinnosti.",
     },
     {
       id: "suroviny",
       title: "Víš, kolik čeho potřebuješ",
       text:
-        "Na vanilkové rohlíčky si připravíš 300 g celozrnné špaldové mouky, 100 g mletých vlašských ořechů a 200 g másla.",
+        "Na vanilkové rohlíčky si připravíš 300 g celozrnné špaldové mouky, 100 g mletých vlašských ořechů a 200 g másla. Nemusíš odhadovat ani uprostřed pečení dobíhat do obchodu.",
     },
     {
       id: "postup",
       title: "Postup máš krok za krokem",
       text:
-        "Když musíš od těsta na chvíli odběhnout, podle číslovaných kroků snadno najdeš místo, kde jsi skončila.",
+        "Nemusíš složitě luštit recept. Číslované kroky tě provedou přípravou a snadno se k nim vrátíš, i když musíš od těsta na chvíli odběhnout.",
     },
   ],
 } as const;
@@ -121,22 +260,29 @@ export const COOKBOOK_AFTER_PREVIEW = {
     "Vybrat si můžeš hned teď. U každého receptu je i čas navíc – těsto přes noc nebo odležení –, takže čím dřív si vybereš, tím víc toho do Vánoc stihneš.",
 } as const;
 
-export const COOKBOOK_CONTENTS_HEADING = "Co si letos připravíš?";
+export const COOKBOOK_CONTENTS_HEADING = "Co si letos připravíš z hlavní kuchařky?";
 
-/** Factual, countable, and deliberately not on the first screen. */
+/**
+ * Factual, countable, and deliberately not on the first screen. These are
+ * the main cookbook's own numbers - the labels say so, because the page
+ * also carries the figure for all three PDFs together and the two must
+ * never be read as one.
+ */
 export const COOKBOOK_NUMBERS = [
-  { value: "49", label: "stran v PDF" },
-  { value: "40", label: "receptů" },
+  { value: "49", label: "stran hlavní kuchařky" },
+  { value: "40", label: "receptů v kuchařce" },
   { value: "22", label: "druhů cukroví" },
   { value: "3", label: "štědrovečerní menu" },
   { value: "8", label: "vánočních nápojů" },
 ] as const;
 
 /**
- * The four parts of the offer. `weight` drives the layout, not decoration:
- * cukroví and the štědrovečerní menu are the two halves people buy this
- * for, so they get the wide cards, and vánočka and the drinks sit beside
- * them as what comes with it.
+ * The four parts of the main cookbook. `weight` drives the layout, not
+ * decoration: cukroví and the štědrovečerní menu are the two halves people
+ * buy this for, so they get the wide cards, and vánočka and the drinks sit
+ * beside them as what comes with it. Each text now opens with what she gets
+ * out of it and only then names the dishes - the names are the proof, not
+ * the pitch.
  */
 export const COOKBOOK_CONTENTS = [
   {
@@ -144,35 +290,35 @@ export const COOKBOOK_CONTENTS = [
     weight: "major",
     title: "22 druhů pečeného i nepečeného cukroví",
     text:
-      "Vanilkové rohlíčky, linecké a medové perníčky, vosí hnízda, fíkové kuličky v kokosu nebo čokoládové kostky s perníkovým kořením. Vybereš si podle chuti i podle toho, jestli chceš zapínat troubu.",
+      "Vyber si cukroví podle chuti i podle času. Ať už chceš strávit odpoledne pečením, nebo připravit něco dobrého bez zapínání trouby: vanilkové rohlíčky, linecké a medové perníčky, vosí hnízda, fíkové kuličky v kokosu nebo čokoládové kostky s perníkovým kořením.",
   },
   {
     id: "vanocka",
     weight: "minor",
     title: "Domácí tvarohová vánočka",
     text:
-      "Od zadělání těsta až po upečení. Pletení má vlastní obrazový postup, ke kterému se můžeš při práci vrátit.",
+      "Představ si vánoční ráno, kdy si celá rodina pochutnává na čerstvé domácí vánočce. S obrazovým postupem pletení víš, jak na ni krok za krokem.",
   },
   {
     id: "menu",
     weight: "major",
     title: "3 štědrovečerní menu pro čtyři",
     text:
-      "Vyber si kapra s bramborovým salátem, kuřecí řízky v kukuřičných lupíncích nebo netradiční tříchodovou večeři s treskou a krevetami. Ke každé variantě patří společný nákupní seznam pro čtyři osoby.",
+      "Nemusíš trávit večery vymýšlením večeře a sestavováním nákupního seznamu. Vyber si jedno ze tří menu a máš pohromadě recepty i seznam surovin pro čtyři osoby: kapra s bramborovým salátem, kuřecí řízky v kukuřičných lupíncích nebo tříchodovou večeři s treskou a krevetami.",
   },
   {
     id: "napoje",
     weight: "minor",
     title: "8 vánočních nápojů",
     text:
-      "Od svařeného vína a domácího vaječňáku po horký jablečný punč nebo nealkoholický glögg s mandlemi a rozinkami.",
+      "Vychutnej si chvíli klidu s domácím vaječňákem, svařeným vínem, horkým jablečným punčem nebo nealkoholickým glöggem s mandlemi a rozinkami.",
   },
 ] as const;
 
 /**
  * The menu half of the book, opened up. Everything here is on the preview
- * page of "Štědrý večer s kaprem" that is two sections above, including the
- * four groups the shopping list is sorted into.
+ * page of "Štědrý večer s kaprem", including the four groups the shopping
+ * list is sorted into.
  */
 export const COOKBOOK_MENU_SECTION = {
   heading: "Jeden nákupní seznam na celou štědrovečerní večeři",
@@ -205,17 +351,20 @@ export const COOKBOOK_MENU_SECTION = {
  */
 export const COOKBOOK_AUDIENCE = {
   heading: "Pro koho kuchařka je",
-  forTitle: "Sedne ti, když",
+  forTitle: "Kuchařku si oblíbíš, pokud",
   forItems: [
-    "máš Vánoce spojené s jídlem a těšíš se na ně,",
-    "chceš letos upéct i něco jiného než rohlíčky a linecké,",
-    "nechceš strávit celý advent u trouby a potřebuješ vědět, co tě u kterého receptu čeká,",
-    "vaříš Štědrý večer pro čtyři a nechceš nad nákupem dlouho přemýšlet.",
+    "chceš letos potěšit rodinu domácím cukrovím,",
+    "ráda zkoušíš nové recepty, ale nechceš je hodiny hledat,",
+    "chceš vedle oblíbené klasiky připravit i něco netradičního,",
+    "potřebuješ si pečení rozvrhnout podle svého času,",
+    "chceš vyzkoušet také cukroví bez mouky,",
+    "oceníš praktické rady a přehledné postupy,",
+    "chceš si užít vánoční přípravy bez zbytečného chaosu.",
   ],
   againstTitle: "Nekupuj ji, když",
   againstItems: [
     "hledáš plán, jak přes svátky zhubnout – tohle je kuchařka, ne hubnoucí program,",
-    "chceš tištěnou knihu; kuchařka je v PDF a vytisknout si můžeš jednotlivé strany,",
+    "chceš tištěnou knihu; všechny tři díly jsou v PDF a vytisknout si můžeš jednotlivé strany,",
     "pečeš každý rok stejné dva druhy a jsi s nimi spokojená.",
   ],
 } as const;
@@ -232,23 +381,53 @@ export const COOKBOOK_AUTHORS = {
 export const COOKBOOK_FAQ_HEADING = "Časté otázky";
 
 /**
- * The first question is the objection every one of the four funnels we
- * looked at answers somewhere: a recipe is free, so why pay. It is answered
- * only with things she can check herself in the preview above - no "saves
- * you hours" claims. The question about losing weight is here for the same
- * reason the second column of COOKBOOK_AUDIENCE is: we sell this as a
- * cookbook, and anybody who came for something else should find out now.
+ * The bonuses come first: they are the newest part of the offer and the
+ * thing an ad promised her, so "do I really get both?" and "how many
+ * recipes is that in total?" are answered before anything else - and the
+ * second answer is where the 22 + 12 = 34 sum is spelled out again.
+ *
+ * Then the objection every one of the four funnels we looked at answers
+ * somewhere: a recipe is free, so why pay. It is answered only with things
+ * she can check herself in the preview above - no "saves you hours" claims.
+ * The question about losing weight is here for the same reason the second
+ * column of COOKBOOK_AUDIENCE is: we sell this as a cookbook, and anybody
+ * who came for something else should find out now.
  */
 export const COOKBOOK_FAQ = [
   {
-    question: "Recepty si přece najdu na internetu zdarma. Proč kupovat kuchařku?",
+    question: "Dostanu oba bonusy v ceně?",
     answer:
-      "Když si vybereš jedno ze tří štědrovečerních menu, máš rovnou pohromadě recepty i společný nákupní seznam pro čtyři. U cukroví zase předem vidíš, kolik času zabere příprava, pečení a odležení těsta. Obojí si můžeš prohlédnout v ukázkách výš.",
+      "Ano. Za 197 Kč získáš hlavní Vánoční kuchařku, 12 dalších receptů na cukroví bez mouky a praktický tahák s 13 radami pro vánoční pečení.",
+  },
+  {
+    question: "Kolik receptů na cukroví celkem dostanu?",
+    answer:
+      "V hlavní kuchařce najdeš 22 druhů pečeného i nepečeného cukroví. V bonusu získáš dalších 12 druhů bez mouky. Celkem tedy 34 druhů vánočního cukroví.",
+  },
+  {
+    question: "Jsou všechny recepty bez mouky?",
+    answer:
+      "Ne. Bez mouky je všech 12 receptů v samostatném bonusu. Hlavní kuchařka obsahuje různé druhy vánočních receptů.",
+  },
+  {
+    question: "Proč kupovat kuchařku, když jsou recepty na internetu zdarma?",
+    answer:
+      "Neplatíš jen za samotné recepty. Získáš přehledně připravenou inspiraci na celé Vánoce, rozepsané postupy, časy přípravy, nákupní seznamy ke štědrovečerním menu a dva praktické bonusy. Místo hledání a porovnávání receptů se můžeš rovnou pustit do příprav. Obojí si můžeš prohlédnout v ukázkách výš.",
+  },
+  {
+    question: "Kdy kuchařku a bonusy dostanu?",
+    answer:
+      "Všechny tři PDF dokumenty ti dorazí e-mailem ihned po zaplacení.",
   },
   {
     question: "V jaké podobě kuchařku dostanu?",
     answer:
-      "Je to elektronická kuchařka ve formátu PDF. Otevřeš ji na telefonu, tabletu i počítači. Vybrané stránky si můžeš vytisknout.",
+      "Jsou to tři elektronické dokumenty ve formátu PDF. Otevřeš je na telefonu, tabletu i počítači. Vybrané stránky si můžeš vytisknout – třeba tahák s radami.",
+  },
+  {
+    question: "Můžu recepty využít i příští rok?",
+    answer:
+      "Ano. Kuchařku i bonusy si můžeš uložit do telefonu, tabletu nebo počítače a vracet se k nim každé další Vánoce.",
   },
   {
     question: "Zvládnu to, když mám na pečení jen víkend?",
@@ -258,7 +437,7 @@ export const COOKBOOK_FAQ = [
   {
     question: "Zvládnu recepty, i když moc nepeču?",
     answer:
-      "U každého receptu najdeš suroviny, číslovaný postup, obtížnost a přehled časů. Můžeš začít třeba nepečenými kuličkami a na vánočku si vyhradit víc času.",
+      "U každého receptu najdeš suroviny, číslovaný postup, obtížnost a přehled časů. Můžeš začít třeba nepečenými kuličkami a na vánočku si vyhradit víc času. V bonusu navíc najdeš 13 rad, které ti pečení usnadní.",
   },
   {
     question: "Je to kuchařka na hubnutí?",
@@ -279,21 +458,44 @@ export const COOKBOOK_FAQ = [
 
 /**
  * The last thing before the last button: what exactly is being bought, in
- * one list. Both long funnels we read put this block immediately above the
- * order form, and it is the one place on the page where repeating the
- * contents is useful rather than padding.
+ * three groups - the cookbook and the two bonuses, each named - and then
+ * the sum underneath, so the figure she takes away is the whole offer. Both
+ * long funnels we read put this block immediately above the order form, and
+ * it is the one place on the page where repeating the contents is useful
+ * rather than padding.
  */
 export const COOKBOOK_CLOSING = {
-  heading: "Vyber si letošní cukroví i štědrovečerní menu",
+  heading: "Letos si Vánoce opravdu vychutnej",
   text:
-    "Vánoční kuchařka Fit bez času od Kláry a Davida. Tohle dostaneš, hned jak si ji koupíš:",
-  items: [
-    "40 receptů na 49 stranách v PDF",
-    "22 druhů pečeného i nepečeného cukroví",
-    "tvarohovou vánočku s obrazovým postupem pletení",
-    "3 štědrovečerní menu pro čtyři, ke každému nákupní seznam",
-    "8 vánočních nápojů, s alkoholem i bez",
+    "Méně hledání receptů. Více vůně čerstvého cukroví, domácí pohody a společných chvil.",
+  groups: [
+    {
+      id: "kucharka",
+      title: "Vánoční kuchařka",
+      items: [
+        "40 vánočních receptů",
+        "22 druhů cukroví",
+        "domácí tvarohová vánočka",
+        "3 štědrovečerní menu pro čtyři",
+        "8 vánočních nápojů",
+        "podrobné postupy a nákupní seznamy k menu",
+      ],
+    },
+    {
+      id: "bonus-1",
+      title: "Bonus 1",
+      items: ["12 dalších druhů vánočního cukroví bez mouky"],
+    },
+    {
+      id: "bonus-2",
+      title: "Bonus 2",
+      items: ["13 praktických rad pro vánoční pečení"],
+    },
   ],
+  summary:
+    "Celkem 52 receptů včetně bonusu, 34 druhů cukroví a 79 stran inspirace a praktických rad.",
+  price: "197 Kč",
+  formatNote: "Jednorázová platba · 3 PDF dokumenty · Ihned po zaplacení",
   // Somewhere to go other than away. The last button is the end of the
   // page, and a visitor who is still deciding has nothing to click but the
   // back button - so she is sent back to the one thing that decides it.
@@ -302,6 +504,6 @@ export const COOKBOOK_CLOSING = {
 
 // One brand mention only - the product's own name already carries it, so no
 // "| Fit bez času" suffix on top (the homepage test guards the same rule).
-export const COOKBOOK_PAGE_TITLE = "Vánoční kuchařka Fit bez času: cukroví a štědrovečerní menu";
+export const COOKBOOK_PAGE_TITLE = "Vánoční kuchařka Fit bez času + 2 bonusy v ceně";
 export const COOKBOOK_PAGE_DESCRIPTION =
-  "22 druhů vánočního cukroví, domácí vánočka, 3 štědrovečerní menu pro čtyři s nákupním seznamem a 8 svátečních nápojů. Kuchařka v PDF za 197 Kč.";
+  "34 druhů vánočního cukroví včetně bonusu, domácí vánočka, 3 štědrovečerní menu pro čtyři a 8 svátečních nápojů. 3 PDF, 79 stran a 52 receptů za 197 Kč.";

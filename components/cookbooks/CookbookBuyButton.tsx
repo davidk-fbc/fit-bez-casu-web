@@ -14,6 +14,7 @@ type CookbookBuyButtonProps = {
     CtaLocation,
     | "cookbook_hero"
     | "cookbook_after_preview"
+    | "cookbook_bonuses"
     | "cookbook_contents"
     | "cookbook_audience"
     | "cookbook_final_cta"
@@ -44,7 +45,11 @@ type CookbookBuyButtonProps = {
  */
 export function CookbookBuyButton({ href, id, location, className = "" }: CookbookBuyButtonProps) {
   const checkout = resolveCookbookCheckout(href);
-  const sharedClasses = `min-h-14 justify-center px-8 py-4 text-base font-bold sm:text-lg ${className}`;
+  // The label is a sentence, not a word, so it has to be allowed to wrap:
+  // on a 390 px phone it breaks into two lines, and centred, balanced text
+  // with tight leading is what makes that read as a button rather than as
+  // a label that outgrew its box.
+  const sharedClasses = `min-h-14 justify-center text-balance px-6 py-4 text-center text-base font-bold leading-snug sm:px-8 sm:text-lg ${className}`;
 
   if (!checkout.active) {
     return (

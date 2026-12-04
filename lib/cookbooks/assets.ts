@@ -68,6 +68,35 @@ export const COOKBOOK_COVER: CookbookAsset = {
 };
 
 /**
+ * The covers of the two bonus PDFs, which are part of the offer since the
+ * paid campaigns started.
+ *
+ * They follow the same rule as the main cover: no stand-in art is ever
+ * drawn for a product. Until the real export is in /public, the bonus card
+ * renders as text only - which reads as a deliberate layout, not as a
+ * broken image - and the moment the file lands the cover appears on its
+ * own. The ids are the ones COOKBOOK_BONUSES.items[].cover points at.
+ */
+export const COOKBOOK_BONUS_COVERS: Readonly<Record<string, CookbookAsset>> = {
+  bonusBezMouky: {
+    id: "bonus-bez-mouky",
+    src: `${DIR}/bonus-cukrovi-bez-mouky.webp`,
+    requirement:
+      "Obálka bonusu Vánoční cukroví bez mouky (1. strana PDF), A4 na výšku, 1240 × 1754 px.",
+    alt: "Obálka bonusu Vánoční cukroví bez mouky",
+    ...A4,
+  },
+  bonusRady: {
+    id: "bonus-13-rad",
+    src: `${DIR}/bonus-13-rad.webp`,
+    requirement:
+      "Obálka bonusu 13 rad, než začneš péct vánoční cukroví (1. strana PDF), A4 na výšku, 1240 × 1754 px.",
+    alt: "Obálka bonusu 13 rad, než začneš péct vánoční cukroví",
+    ...A4,
+  },
+};
+
+/**
  * The share preview. A 1200 × 630 crop built from the real cover - until it
  * exists the page falls back to the site's default OG image rather than
  * share a broken URL.
@@ -205,11 +234,20 @@ export function resolveCookbookAssets() {
     contentPhotos: Object.fromEntries(
       Object.entries(COOKBOOK_CONTENT_PHOTOS).map(([key, asset]) => [key, resolveAsset(asset)]),
     ) as Record<string, ResolvedCookbookAsset>,
+    bonusCovers: Object.fromEntries(
+      Object.entries(COOKBOOK_BONUS_COVERS).map(([key, asset]) => [key, resolveAsset(asset)]),
+    ) as Record<string, ResolvedCookbookAsset>,
   };
 }
 
 /** The files still missing, for the launch checklist. */
 export function missingCookbookAssets(): ResolvedCookbookAsset[] {
-  const { cover, ogImage, previews, contentPhotos } = resolveCookbookAssets();
-  return [cover, ogImage, ...previews, ...Object.values(contentPhotos)].filter((asset) => !asset.available);
+  const { cover, ogImage, previews, contentPhotos, bonusCovers } = resolveCookbookAssets();
+  return [
+    cover,
+    ogImage,
+    ...previews,
+    ...Object.values(contentPhotos),
+    ...Object.values(bonusCovers),
+  ].filter((asset) => !asset.available);
 }
