@@ -27,6 +27,8 @@ export type Channel = "ga4" | "meta";
 export type ChannelStatus =
   | "pending"
   | "sending"
+  /** Platba je ověřená, ale atribuce k dokladu ještě nedorazila. */
+  | "deferred"
   | "sent"
   | "skipped_no_consent"
   | "skipped_no_attribution"
@@ -62,6 +64,8 @@ export type AttributionRow = {
 
 export type ConversionEventRow = {
   document_id: number;
+  /** Kdy jsme o téhle platbě poprvé věděli. Od toho se počítá lhůta na atribuci. */
+  created_at: string;
   transaction_id: string;
   product_key: string;
   external_product_id: string;
@@ -186,6 +190,16 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
       return "conflict";
     },
 
+    /** Nákupní proces podle cookie. Jen server ví, který to je. */
+    async findAttributionByCheckout(checkoutId: string): Promise<AttributionRow | null> {
+      const rows = await request<AttributionRow[]>(
+        "findAttributionByCheckout",
+        `/checkout_attribution?checkout_id=eq.${encodeURIComponent(checkoutId)}&select=*&limit=1`,
+        { method: "GET" },
+      );
+      return rows && rows.length > 0 ? rows[0] : null;
+    },
+
     async findAttributionByDocument(documentId: number): Promise<AttributionRow | null> {
       const rows = await request<AttributionRow[]>(
         "findAttributionByDocument",
@@ -205,7 +219,10 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
      * rozhoduje primární klíč v databázi, ne pořadí requestů.
      */
     async claimConversionEvent(
-      row: Omit<ConversionEventRow, "ga4_status" | "meta_status" | "ga4_attempts" | "meta_attempts"> & {
+      row: Omit<
+        ConversionEventRow,
+        "created_at" | "ga4_status" | "meta_status" | "ga4_attempts" | "meta_attempts"
+      > & {
         ga4_status: ChannelStatus;
         meta_status: ChannelStatus;
       },
@@ -265,15 +282,17 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
 
     /**
      * Zabere kanál k odeslání. Vrací true jen tomu, kdo řádku skutečně
-     * převedl z `pending`/`failed` na `sending` - takže paralelní doručení
-     * téhož webhooku odešle konverzi právě jednou a kanál, který už má
-     * `sent`, se nikdy neodešle znovu.
+     * převedl z `pending`/`failed`/`deferred` na `sending` - takže
+     * paralelní doručení téhož webhooku odešle konverzi právě jednou a
+     * kanál, který už má `sent` nebo některé `skipped_*`, se nezabere
+     * nikdy. `deferred` je v tom výčtu schválně: je to konverze, která na
+     * atribuci jen čeká, a ta může dorazit až po webhooku.
      */
     async claimChannel(documentId: number, channel: Channel): Promise<boolean> {
       const statusColumn = `${channel}_status`;
       const rows = await request<unknown[]>(
         "claimChannel",
-        `/conversion_events?document_id=eq.${documentId}&${statusColumn}=in.(pending,failed)`,
+        `/conversion_events?document_id=eq.${documentId}&${statusColumn}=in.(pending,failed,deferred)`,
         {
           method: "PATCH",
           body: {

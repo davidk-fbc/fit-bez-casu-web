@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { OrderReturn } from "@/components/cookbooks/OrderReturn";
 import { COOKBOOK_ORDER_PAGE } from "@/lib/cookbooks/order";
 import { SITE_NAME } from "@/lib/seo";
@@ -9,15 +10,17 @@ import { SITE_NAME } from "@/lib/seo";
  *
  * K ČEMU TO JE
  * ------------
- * Dvě věci, a obě potřebují, aby ta stránka byla naše:
+ * Tři věci, a všechny potřebují, aby ta stránka byla naše:
  *
  * 1. Kupující se po platební bráně nedostane na cizí stránku, ale zpátky
  *    na web, kde objednávala.
- * 2. Je to jediný okamžik, kdy se dá propojit prohlížeč (ten ví, odkud
+ * 2. Dozví se, jak to s její objednávkou stojí - a to podle stavu dokladu
+ *    v API SimpleShopu, ne podle toho, že se vrátila z brány.
+ * 3. Je to jediný okamžik, kdy se dá propojit prohlížeč (ten ví, odkud
  *    přišla a jaký dala souhlas) s konkrétním dokladem ve SimpleShopu (ten
  *    ví, co a za kolik si koupila). Bez toho by zaplacená objednávka
- *    nemohla v GA4 ukázat svou kampaň a do Mety by se nesměla poslat vůbec.
- *    Jak přesně, stojí v components/cookbooks/OrderReturn.tsx.
+ *    nemohla v GA4 ukázat svou kampaň a do Mety by se nesměla poslat
+ *    vůbec. Jak přesně, stojí v components/cookbooks/OrderReturn.tsx.
  *
  * CO TU NENÍ
  * ----------
@@ -26,8 +29,12 @@ import { SITE_NAME } from "@/lib/seo";
  * načíst se dá i podruhé. Purchase vykazuje jen webhook "po uhrazení",
  * který si stav dokladu ověří v API SimpleShopu.
  *
- * Taky tu není nic na prodej. Je po objednávce; nabízet jí teď další
- * produkt znamená zpochybnit ten, který právě koupila.
+ * Taky tu není odkaz na samotné PDF ani nic z objednávky, co by se dalo
+ * zjistit zkoušením čísel v adrese. Kuchařku doručuje SimpleShop e-mailem
+ * a tak to zůstane; tahle stránka o doručení jen informuje.
+ *
+ * A nic na prodej. Je po objednávce; nabízet jí teď další produkt znamená
+ * zpochybnit ten, který právě koupila.
  */
 
 export const metadata: Metadata = {
@@ -54,21 +61,51 @@ export default function ChristmasCookbookThankYouPage() {
           </span>
         </div>
 
+        {/* Nadpis mluví o OBJEDNÁVCE, ne o platbě: platí i tehdy, když
+            kupující platí převodem a zaplaceno ještě není. O platbě se
+            vyjadřuje jedině karta níž, a to až podle odpovědi serveru. */}
         <h1 className="mt-6 text-balance text-center text-3xl font-bold leading-[1.1] tracking-[-0.03em] text-[var(--color-text)] sm:mt-8 sm:text-4xl">
           Děkujeme, objednávka je přijatá
         </h1>
-        <p className="mt-3 text-center text-lg leading-relaxed text-[var(--color-text-muted)]">
-          {COOKBOOK_ORDER_PAGE.product} ti přijde e-mailem, který jsi zadala v objednávce. U platby kartou to je
-          otázka chvilky, u převodu až po připsání platby.
+        <p className="mt-2 text-center text-lg font-semibold text-[var(--color-text-muted)] sm:text-xl">
+          {COOKBOOK_ORDER_PAGE.product}
         </p>
+
+        {/* Stav platby a spoj s dokladem. Nic z toho nemůže vykreslit
+            server: v okamžiku renderu ještě není jasné, jestli prohlížeč
+            ten doklad vlastní. */}
+        <OrderReturn />
+
         <p className="mt-5 text-center text-sm leading-relaxed text-[var(--color-text-muted)]">
           Kdyby e-mail nikde nebyl, mrkni do hromadné pošty a do spamu. A kdyby ani tam ne, napiš nám -
           dohledáme to.
         </p>
 
-        {/* Nic nevykresluje: spojí tuhle návštěvu s dokladem, aby se
-            zaplacená objednávka dala změřit. */}
-        <OrderReturn />
+        {/* Stejný patní odkazový pruh jako na objednávce, plus cesta zpátky
+            na web: objednávka je za ní, takže už odsud někam vede. */}
+        <div className="mt-12 border-t border-[var(--color-border-light)] pt-5 text-center text-xs leading-relaxed text-[var(--color-text-muted)]">
+          <Link href="/" className="underline underline-offset-4 transition hover:text-[var(--color-text)]">
+            Zpět na web
+          </Link>
+          <span aria-hidden="true" className="px-2">
+            ·
+          </span>
+          <a
+            href="https://fittalir.fitbezcasu.cz/obchodni-podminky"
+            className="underline underline-offset-4 transition hover:text-[var(--color-text)]"
+          >
+            Obchodní podmínky
+          </a>
+          <span aria-hidden="true" className="px-2">
+            ·
+          </span>
+          <a
+            href="https://fittalir.fitbezcasu.cz/ochrana-osobnich-udaju"
+            className="underline underline-offset-4 transition hover:text-[var(--color-text)]"
+          >
+            Ochrana osobních údajů
+          </a>
+        </div>
       </div>
     </main>
   );

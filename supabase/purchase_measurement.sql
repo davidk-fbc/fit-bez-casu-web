@@ -137,6 +137,19 @@ create index if not exists checkout_attribution_created_at_idx
 -- pokud je zapnuté testovací odesílání, 'test_validated' (GA4 jen validace
 -- payloadu na /debug/mp/collect, Meta jen s test_event_code, tedy do záložky
 -- Testovací události, nikoliv do reportů).
+-- STAV 'deferred' - ZAPLACENO, ALE JEŠTĚ NEVÍME ODKUD
+-- ----------------------------------------------------
+-- Webhook o úhradě dorazí ze serveru SimpleShopu a návratová stránka z
+-- prohlížeče kupující. Při platbě kartou jdou obě zprávy na cestu v tutéž
+-- sekundu a jejich pořadí nikdo neřídí - webhook tedy běžně přijde PRVNÍ,
+-- kdy ještě žádná atribuce k dokladu neexistuje. Kdyby se v tu chvíli
+-- zapsalo 'skipped_no_attribution', byla by to lež: atribuce nechybí, jen
+-- ještě nedorazila. Proto 'deferred' - čeká se na ni, a jakmile návratová
+-- stránka doklad přihlásí, kanál se znovu zabere a odešle se právě jednou
+-- (viz lib/purchases/dispatch.ts). Teprve po uplynutí lhůty se z
+-- 'deferred' stane 'skipped_no_attribution', a to už je pravda: kupující
+-- se nevrátila a identifikátory měření se vymýšlet nebudou.
+
 create table if not exists conversion_events (
   document_id bigint primary key,
   created_at timestamptz not null default now(),
@@ -179,19 +192,19 @@ create table if not exists conversion_events (
   constraint conversion_events_event_name_check check (event_name = 'purchase'),
   constraint conversion_events_value_check check (value >= 0),
   constraint conversion_events_currency_shape check (currency ~ '^[A-Z]{3}$'),
-  constraint conversion_events_ga4_status_check check (ga4_status in ('pending', 'sending', 'sent', 'skipped_no_consent', 'skipped_no_attribution', 'skipped_test', 'test_validated', 'failed')),
-  constraint conversion_events_meta_status_check check (meta_status in ('pending', 'sending', 'sent', 'skipped_no_consent', 'skipped_no_attribution', 'skipped_test', 'test_validated', 'failed')),
+  constraint conversion_events_ga4_status_check check (ga4_status in ('pending', 'sending', 'deferred', 'sent', 'skipped_no_consent', 'skipped_no_attribution', 'skipped_test', 'test_validated', 'failed')),
+  constraint conversion_events_meta_status_check check (meta_status in ('pending', 'sending', 'deferred', 'sent', 'skipped_no_consent', 'skipped_no_attribution', 'skipped_test', 'test_validated', 'failed')),
   constraint conversion_events_ga4_attempts_check check (ga4_attempts >= 0),
   constraint conversion_events_meta_attempts_check check (meta_attempts >= 0)
 );
 
 create index if not exists conversion_events_ga4_pending_idx
   on conversion_events(created_at)
-  where ga4_status in ('pending', 'sending', 'failed');
+  where ga4_status in ('pending', 'sending', 'deferred', 'failed');
 
 create index if not exists conversion_events_meta_pending_idx
   on conversion_events(created_at)
-  where meta_status in ('pending', 'sending', 'failed');
+  where meta_status in ('pending', 'sending', 'deferred', 'failed');
 
 -- ---------------------------------------------------------------------
 -- 3. Log doručení webhooku
@@ -225,6 +238,10 @@ create index if not exists webhook_deliveries_received_at_idx on webhook_deliver
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
+-- Prázdný search_path: funkce běží u každého UPDATE, takže nesmí záležet
+-- na tom, co má v cestě ten, kdo UPDATE poslal. `now()` se najde i tak,
+-- pg_catalog Postgres prohledává vždycky.
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -251,6 +268,17 @@ alter table webhook_deliveries enable row level security;
 revoke all on checkout_attribution from anon, authenticated;
 revoke all on conversion_events from anon, authenticated;
 revoke all on webhook_deliveries from anon, authenticated;
+
+-- Pomocná funkce triggeru: volat ji zvenčí nemá smysl, ať to tedy nejde.
+revoke all on function public.touch_updated_at() from anon, authenticated;
+
+-- A naopak explicitně to, co server potřebovat BUDE. Supabase to novým
+-- tabulkám ve schématu public dává i přes "default privileges", ale
+-- spoléhat u tabulky, na které stojí měření tržeb, na nastavení projektu
+-- je zbytečné riziko.
+grant all on checkout_attribution to service_role;
+grant all on conversion_events to service_role;
+grant all on webhook_deliveries to service_role;
 
 -- ---------------------------------------------------------------------
 -- Úklid

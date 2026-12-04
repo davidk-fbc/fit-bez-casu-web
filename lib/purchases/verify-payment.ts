@@ -132,16 +132,19 @@ const defaultDependencies: VerifyDependencies = {
   fetchWhoBoughtCsv: fetchSimpleShopWhoBoughtCsv,
 };
 
-export type VerifyInput = {
-  /** Z cesty routy, ne z query stringu: který produkt tento webhook obsluhuje. */
+export type VerifyDocumentInput = {
+  /** Z cesty routy, ne z query stringu: který produkt se ověřuje. */
   productKey: string;
-  /** `token` z query stringu. */
-  token: string | null;
-  /** `{id}` z query stringu. */
+  /** `{id}` z query stringu, nebo ID dokladu z návratové stránky. */
   documentId: string | null;
   /** `{id_product}` z query stringu, pokud dorazilo. */
   externalProductId: string | null;
   receivedAt: Date;
+};
+
+export type VerifyInput = VerifyDocumentInput & {
+  /** `token` z query stringu. */
+  token: string | null;
 };
 
 /**
@@ -159,6 +162,21 @@ export async function verifySimpleShopPaidEvent(
     return { ok: false, reason: "invalid_token" };
   }
 
+  return verifyPaidDocument(input, config, env, dependencies);
+}
+
+/**
+ * Totéž bez tokenu - pro cestu, která se neověřuje query stringem, ale
+ * tím, že ji vyvolala naše vlastní návratová stránka s platnou cookie
+ * nákupního procesu. Důkaz o platbě je v obou případech jeden a tentýž:
+ * stav dokladu v API SimpleShopu.
+ */
+export async function verifyPaidDocument(
+  input: VerifyDocumentInput,
+  config: PurchaseConfig,
+  env: NodeJS.ProcessEnv = process.env,
+  dependencies: VerifyDependencies = defaultDependencies,
+): Promise<VerificationResult> {
   const documentId = input.documentId?.trim() ?? "";
   if (!DOCUMENT_ID_PATTERN.test(documentId)) {
     return { ok: false, reason: "invalid_document_id" };

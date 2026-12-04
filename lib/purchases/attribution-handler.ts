@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { jsonResponse, readJsonBody } from "@/lib/http/subscribe-request";
+import type { PurchaseConfig } from "@/lib/purchases/config";
+import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
 import { findProductRuleByKey } from "@/lib/purchases/products";
-import type { PurchaseStore } from "@/lib/purchases/store";
+import { fetchSimpleShopDocument } from "@/lib/purchases/simpleshop-client";
+import type { AttributionRow, ChannelStatus, PurchaseStore } from "@/lib/purchases/store";
+import { verifyPaidDocument } from "@/lib/purchases/verify-payment";
 
 /**
  * Dvě chvíle, kdy náš vlastní web ví o nákupu něco, co server jinak nemá
@@ -13,7 +17,9 @@ import type { PurchaseStore } from "@/lib/purchases/store";
  *    ID.
  * 2. `order` - kupující se po objednání/zaplacení vrátila na naši stránku,
  *    kterou má SimpleShop nastavenou jako "URL po objednání". Tady se
- *    nákupní proces spojí s konkrétním dokladem.
+ *    nákupní proces spojí s konkrétním dokladem, zjistí se stav platby pro
+ *    děkovací stránku a doručí se konverze, kterou webhook o úhradě
+ *    zastihl ještě bez atribuce.
  *
  * PROČ HttpOnly COOKIE A NE ID V URL
  * ----------------------------------
@@ -141,26 +147,87 @@ export async function handleCheckoutAttributionStart(
   return jsonResponse({ ok: true }, 200, { "set-cookie": cookieHeaderValue(checkoutId) });
 }
 
+/**
+ * Jak staré smí být objednání, aby se k dokladu ještě dala přihlásit
+ * atribuce. Skutečná kupující se vrací v řádu sekund; tohle je tu kvůli
+ * tomu, aby se cizí prohlížeč nemohl přihlásit ke starým dokladům jejich
+ * postupným zkoušením.
+ */
+const DOCUMENT_LINK_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+const FLAG_PAID = 2;
+const FLAG_STORNO = 8;
+/** Opravný doklad a opravný daňový doklad: nikdy to není objednávka kupující. */
+const CORRECTIVE_DOCUMENT_TYPES = new Set([32, 128]);
+const VALUE_TOLERANCE = 0.01;
+
+/** Kanál v tomhle stavu se ještě dá zabrat, takže má smysl zkusit doslat. */
+const CLAIMABLE_CHANNEL_STATUSES = new Set<ChannelStatus>(["pending", "sending", "deferred", "failed"]);
+
+/** Co se o platbě smí říct prohlížeči, který doklad prokazatelně vlastní. */
+export type OrderPaymentState = "paid" | "awaiting_payment";
+
 export type OrderDependencies = {
-  store: Pick<PurchaseStore, "linkDocument">;
+  store: PurchaseStore;
+  config: PurchaseConfig;
+  fetchDocument?: typeof fetchSimpleShopDocument;
+  verify?: typeof verifyPaidDocument;
+  dispatch?: typeof dispatchConversion;
+  dispatchDependencies?: Partial<DispatchDependencies>;
+  env?: NodeJS.ProcessEnv;
+  now?: () => Date;
 };
 
+/** API dává čas buď jako "YYYY-MM-DD", nebo jako "YYYY-MM-DD HH:MM:SS". */
+function parseApiTimestamp(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const iso = trimmed.length <= 10 ? `${trimmed}T00:00:00Z` : trimmed.replace(" ", "T");
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
 /**
- * Spojí nákupní proces s dokladem.
+ * Spojí nákupní proces s dokladem - a rovnou doručí konverzi, kterou
+ * webhook musel odložit.
  *
  * `document_id` přichází z adresy návratové stránky, kam ho dosazuje
  * SimpleShop. Když tam dosazení neproběhne, dorazí doslovně `{id}` - a to
  * tahle funkce odmítne, protože se z toho nedá udělat spoj. Nic se
  * nedohaduje podle času ani podle částky: špatně přiřazená atribuce je
  * horší než žádná.
+ *
+ * PROČ SE DOKLAD OVĚŘUJE, NEŽ SE SPOJÍ
+ * ------------------------------------
+ * ID dokladu je v adrese, takže si ho kdokoli může změnit. Samo spojení
+ * sice přepsat nejde (PATCH platí jen na proces bez dokladu a nad
+ * `document_id` je unikátní index, takže jeden doklad patří nejvýš jednomu
+ * procesu), ale nepřihlášený doklad by si cizí prohlížeč zabrat mohl - a
+ * připsat tak zaplacenou objednávku své vlastní kampani a svému souhlasu.
+ * Proto se doklad nejdřív ověří v API SimpleShopu: musí existovat, nesmí
+ * být stornovaný ani opravný, musí mít cenu a měnu daného produktu a nesmí
+ * být starší než DOCUMENT_LINK_MAX_AGE_MS. Dohromady to znamená, že se
+ * přihlásit lze jen k čerstvé, dosud nepřihlášené objednávce toho produktu
+ * - tedy k té své.
+ *
+ * CO SE VRACÍ PROHLÍŽEČI
+ * ----------------------
+ * `state` jen tomu, kdo doklad skutečně vlastní (má cookie procesu, ke
+ * kterému doklad patří). Bez toho by se stav platby cizích objednávek dal
+ * zjistit zkoušením čísel v adrese. Kdo doklad nevlastní, dostane
+ * `state: null` a návratová stránka mu o platbě neřekne nic - ani že
+ * proběhla, ani že ne.
  */
 export async function handleCheckoutAttributionOrder(
   request: Request,
   dependencies: OrderDependencies,
 ): Promise<Response> {
+  const env = dependencies.env ?? process.env;
+  const now = (dependencies.now ?? (() => new Date()))();
+
   const checkoutId = readCheckoutIdFromCookies(request.headers.get("cookie"));
   if (!checkoutId) {
-    return jsonResponse({ ok: false, error: "no_checkout" }, 200);
+    return jsonResponse({ ok: false, error: "no_checkout", state: null }, 200);
   }
 
   const parsed = await readJsonBody(request);
@@ -170,7 +237,48 @@ export async function handleCheckoutAttributionOrder(
   const rawDocumentId = typeof body.document_id === "number" ? String(body.document_id) : text(body.document_id, 32);
 
   if (!rawDocumentId || !DOCUMENT_ID_PATTERN.test(rawDocumentId)) {
-    return jsonResponse({ ok: false, error: "no_document_id" }, 200);
+    return jsonResponse({ ok: false, error: "no_document_id", state: null }, 200);
+  }
+
+  const documentId = Number(rawDocumentId);
+
+  // Který produkt se objednával, říká uložený nákupní proces - ne tělo
+  // požadavku. Prohlížeč o tom nerozhoduje.
+  const checkout = await dependencies.store.findAttributionByCheckout(checkoutId);
+  if (!checkout) {
+    return jsonResponse({ ok: false, error: "unknown_checkout", state: null }, 200);
+  }
+
+  const rule = findProductRuleByKey(checkout.product_key);
+  if (!rule) {
+    return jsonResponse({ ok: false, error: "unknown_product", state: null }, 200);
+  }
+
+  const fetchDocument = dependencies.fetchDocument ?? fetchSimpleShopDocument;
+  const document = await fetchDocument(rawDocumentId, dependencies.config.simpleShop);
+
+  if (!document) {
+    return jsonResponse({ ok: false, error: "unknown_document", state: null }, 200);
+  }
+
+  if (document.storno || (document.flags & FLAG_STORNO) === FLAG_STORNO || CORRECTIVE_DOCUMENT_TYPES.has(document.type)) {
+    return jsonResponse({ ok: false, error: "document_not_an_order", state: null }, 200);
+  }
+
+  if (
+    document.currency !== rule.expectedCurrency ||
+    Math.abs(document.total - rule.expectedValue) > VALUE_TOLERANCE
+  ) {
+    return jsonResponse({ ok: false, error: "document_mismatch", state: null }, 200);
+  }
+
+  // Když API datum vytvoření nepošle, kontrola věku se nedělá. Zbývající
+  // podmínky (doklad existuje, má cenu produktu a ještě ho nikdo
+  // nepřihlásil) drží dál - zastavit kvůli chybějícímu datu měření celé
+  // objednávky by bylo horší.
+  const createdAtMs = parseApiTimestamp(document.dateCreated);
+  if (createdAtMs !== null && now.getTime() - createdAtMs > DOCUMENT_LINK_MAX_AGE_MS) {
+    return jsonResponse({ ok: false, error: "document_too_old", state: null }, 200);
   }
 
   // Co o objednávce řekl prohlížeči samotný SimpleShop ještě před odchodem
@@ -179,11 +287,81 @@ export async function handleCheckoutAttributionOrder(
   const reportedCurrency = matching(body.currency, /^[A-Za-z]{3}$/, 3);
   const reportedValue = typeof body.value === "number" && Number.isFinite(body.value) ? body.value : null;
 
-  const outcome = await dependencies.store.linkDocument(checkoutId, Number(rawDocumentId), {
+  const outcome = await dependencies.store.linkDocument(checkoutId, documentId, {
     orderUuid: matching(body.order_uuid, /^[0-9A-Za-z-]{8,64}$/, 64),
     value: reportedValue,
     currency: reportedCurrency ? reportedCurrency.toUpperCase() : null,
   });
 
-  return jsonResponse({ ok: outcome !== "conflict", outcome }, 200);
+  if (outcome === "conflict") {
+    return jsonResponse({ ok: false, outcome, state: null }, 200);
+  }
+
+  const state: OrderPaymentState =
+    (document.flags & FLAG_PAID) === FLAG_PAID && document.datePaid !== null ? "paid" : "awaiting_payment";
+
+  await resolveDeferredConversion(documentId, checkout, dependencies, env, now);
+
+  return jsonResponse({ ok: true, outcome, state }, 200);
+}
+
+/**
+ * Doručení konverze, kterou webhook zastihl bez atribuce.
+ *
+ * Běží až po uloženém spoji, takže i když tohle celé selže, atribuce v
+ * databázi zůstane a doslat se dá při dalším doručení webhooku. Nic tu
+ * nerozhoduje o tom, JESTLI se smí odeslat - to řeší dispatch podle
+ * uloženého souhlasu - a odeslat právě jednou hlídá podmíněné zabrání
+ * kanálu, takže je bezpečné, že na tutéž konverzi může sáhnout tahle cesta
+ * i webhook zároveň.
+ */
+async function resolveDeferredConversion(
+  documentId: number,
+  checkout: AttributionRow,
+  dependencies: OrderDependencies,
+  env: NodeJS.ProcessEnv,
+  now: Date,
+): Promise<void> {
+  try {
+    const conversion = await dependencies.store.findConversionEvent(documentId);
+
+    // Webhook ještě nepřišel. Až přijde, atribuci si najde sám - tady není
+    // co doslat a platba ještě není ověřená.
+    if (!conversion) return;
+
+    await dependencies.store.completeAttributionLink(documentId, checkout.checkout_id);
+
+    if (
+      !CLAIMABLE_CHANNEL_STATUSES.has(conversion.ga4_status) &&
+      !CLAIMABLE_CHANNEL_STATUSES.has(conversion.meta_status)
+    ) {
+      return;
+    }
+
+    // Platba se ověřuje znovu a u zdroje. Existence řádky v našem outboxu
+    // je důkaz o předchozím ověření, ne o aktuálním stavu dokladu.
+    const verify = dependencies.verify ?? verifyPaidDocument;
+    const verification = await verify(
+      {
+        productKey: checkout.product_key,
+        documentId: String(documentId),
+        externalProductId: null,
+        receivedAt: now,
+      },
+      dependencies.config,
+      env,
+    );
+
+    if (!verification.ok) return;
+
+    const dispatch = dependencies.dispatch ?? dispatchConversion;
+    await dispatch(
+      verification.payment,
+      dependencies.config,
+      { store: dependencies.store, ...dependencies.dispatchDependencies, now: dependencies.now },
+      env,
+    );
+  } catch {
+    /* spoj je uložený; konverzi doručí další doručení webhooku */
+  }
 }
