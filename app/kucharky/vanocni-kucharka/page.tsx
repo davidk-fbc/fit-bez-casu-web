@@ -161,7 +161,7 @@ export default function ChristmasCookbookPage() {
                     headline itself sells the result, so this is also where
                     somebody who arrived from an ad confirms she is on the
                     page the ad promised. */}
-                <p className="inline-flex items-center rounded-full border border-[#e4d7f3] bg-white/80 px-4 py-2 text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)] sm:text-[0.9rem]">
+                <p className="inline-flex items-center rounded-full border border-[#e4d7f3] bg-white/80 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)] sm:px-4 sm:py-2 sm:text-sm">
                   {COOKBOOK_HERO.eyebrow}
                 </p>
                 <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[var(--color-text)] sm:text-5xl lg:text-[3.4rem]">
@@ -853,7 +853,7 @@ export default function ChristmasCookbookPage() {
                 {/* The three PDFs, each in its own column, so what is being
                     bought is read as one offer rather than as a cookbook
                     with two afterthoughts stapled to it. */}
-                <div className="mt-10 grid min-w-0 gap-6 text-left lg:grid-cols-3">
+                <div className="mt-10 grid min-w-0 items-start gap-6 text-left lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
                   {COOKBOOK_CLOSING.groups.map((group) => (
                     <div
                       key={group.id}
