@@ -19,38 +19,43 @@ vracejí 503 a **na zbytku webu se nic nemění** - ověřeno na produkci.
 
 ---
 
-## Krok 1 - zrušit "Vyprodáno / Prodej skončil"
+## Krok 1 - zrušit "Vyprodáno / Prodej skončil" ✅ HOTOVO
 
-✅ **Ověřený stav:** `https://form.simpleshop.cz/LrpNl/buy/` vrací
-"Objednávka (TEST)", cenu 197,00 Kč a místo polí objednávky hlášky
-**"Vyprodáno"** a **"Prodej skončil"**. Teď nejde vytvořit ani testovací
-objednávku.
+Příčinou bylo **0 kusů k prodeji**. Opraveno 4. 12. 2026.
 
-⚠️ **Kde to je:** Produkty → Vánoční kuchařka → editace. Jsou to dvě
-nastavení a obě hlášky svědčí o tom, že platí obě:
+✅ **Ověřeno po opravě:** formulář `https://form.simpleshop.cz/LrpNl/buy/`
+vykresluje pole objednávky (e-mail, jméno, příjmení, volba platební metody),
+dál hlásí "Objednávka (TEST)" a celkem 197,00 Kč. Hlášky "Vyprodáno" ani
+"Prodej skončil" tam nejsou. Na produkci se iframe na
+`/objednavka/vanocni-kucharka` roztáhl z 408 na **1047 px**, `begin_checkout`
+je právě jeden (197 CZK, `vanocni-kucharka`), purchase žádný.
 
-- **"Vyprodáno"** = skladová zásoba na nule (*Počet kusů skladem* /
-  *Hlídat sklad*). U PDF sklad hlídat netřeba → vypnout, nebo zásobu zvýšit.
-- **"Prodej skončil"** = prošlé datum konce prodeje (*Prodej do* /
-  *Platnost nabídky*). Datum smazat nebo posunout.
-
-**Kontrola:** v anonymním okně musíš na té adrese vidět políčka objednávky a
-v hlavičce dál "Objednávka (TEST)".
+✅ **Zapnuté platební metody** (všechny okamžité, žádný klasický převod s
+odloženou platbou): Google Pay, Apple Pay, Online bankovní převod (ihned),
+Kartou online. Webhook o úhradě tedy dorazí v řádu sekund a stav `deferred`
+bude výjimka.
 
 ---
 
-## Krok 2 - interní ID produktu
+## Krok 2 - interní ID produktu ✅ HOTOVO
 
-Klíč formuláře `LrpNl` **není** interní ID produktu.
+**`164538`**
 
-⚠️ **Kde to je:** Produkty → otevři Vánoční kuchařku k editaci → číslo je
-**v adresním řádku prohlížeče**, poslední číselná část adresy.
+✅ Přečteno přímo z veřejného HTML formuláře, nebylo potřeba do administrace:
+řádek položky "Vánoční kuchařka Fit bez času" nese
+`data-productids="164538"` a `data-price-CZK="197.00"` na obou polích
+`payment[items::0::input::direct::*]`. Klíč formuláře `LrpNl` je něco jiného
+a interní ID z něj odvodit nejde.
 
 ---
 
 ## Krok 3 - API klíč SimpleShopu
 
-⚠️ **Kde to je:** Nastavení → Propojení s dalšími systémy → **API a webhook**.
+✅ **Kde to je** (ověřeno v dokumentaci SimpleShopu,
+<https://podpora.redbit.cz/navod/api-ve-vyfakturuj-cz-a-simpleshopu/>):
+Nastavení → Propojení s dalšími systémy → **API a webhook**. Doslova:
+*"Jako přihlašovací jméno je použit přihlašovací e-mail uživatele. Jako heslo
+použijte API klíč."* API je v SimpleShopu dostupné bez omezení tarifu.
 
 **Oprávnění: stačí čtení.** Server posílá do SimpleShopu jen dva GETy a nic
 v něm nemění (✅ ověřeno v `lib/purchases/simpleshop-client.ts`):
@@ -83,7 +88,7 @@ v něm nemění (✅ ověřeno v `lib/purchases/simpleshop-client.ts`):
 | --- | --- |
 | `SIMPLESHOP_API_LOGIN` | e-mail účtu SimpleShopu |
 | `SIMPLESHOP_API_KEY` | krok 3 |
-| `SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID` | krok 2 (jediná, u které můžeš zvolit **Config** místo Secret - není tajná a jde si ji pak přečíst) |
+| `SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID` | **`164538`** (jediná, u které můžeš zvolit **Config** místo Secret - není tajná) |
 | `SIMPLESHOP_WEBHOOK_TOKEN` | vyrob si ho: `openssl rand -hex 32` |
 | `PURCHASE_SUPABASE_SERVICE_ROLE_KEY` | Supabase → projekt `usuhuricohbyqpnwtmkq` → Project Settings → API Keys → `service_role` |
 | `GA4_MEASUREMENT_PROTOCOL_API_SECRET` | ✅ už existuje, viz níž |
@@ -169,7 +174,8 @@ rozbila by doručení kuchařky.
 - **"URL po uhrazení"** prázdná, **"Webhook po objednání"** prázdný
 - **globální webhook** v Nastavení → API a webhook - nesahat
 - **serverový GTM kontejner** - jen zkopírovat token, nic neukládat
-- **platební metody** - neměnit; jen mi napiš, které jsou zapnuté
+- **platební metody** - neměnit (Google Pay, Apple Pay, Online bankovní
+  převod, Kartou online)
 - název produktu a texty formuláře
 
 ---
