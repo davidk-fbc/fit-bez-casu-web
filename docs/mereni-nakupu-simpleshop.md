@@ -289,3 +289,49 @@ deduplikace se dá změřit až po první ostré objednávce.
    administrace adresu přijala celou včetně `&id_product={id_product}`.
 4. Které platební metody jsou u produktu zapnuté.
 5. Výsledek kontroly z kroku 8, bodu 1 (má vrátit `404`).
+
+---
+
+## Krok 9 - přepnutí do ostrého provozu ✅ HOTOVO (4. 12. 2026)
+
+**Co prokázala testovací objednávka** (doklad 13523743, TEST00002, 197 CZK,
+`is_test=true`):
+
+- webhook po uhrazení přijat (`accepted`), platba ověřena přes API
+  SimpleShopu, doklad prošel kontrolou exportu "Kdo koupil" pro produkt
+  `164538` - tím je interní ID produktu potvrzené i z druhé strany;
+- konverze nejdřív `deferred`, po návratu na děkovací stránku spojená
+  s nákupním procesem (`atribuce=true`) a odeslaná jako `ga4=test_validated`
+  a `meta=skipped_test`;
+- právě jeden řádek v `conversion_events`, opakovaný webhook vrátil
+  `{"ok":true,"repeat":true}` a nic nezměnil.
+
+**Pozor na TEST režim:** SimpleShop i v TEST režimu přesměrovává na *ostrou*
+platební bránu Comgate. Testovací objednávku proto nechej nezaplacenou
+a označ ji jako uhrazenou ručně v administraci. Ruční označení webhook
+spustí, ale prohlížeč na "URL po objednání" nevrátí - návrat je potřeba
+otevřít ručně s ID dokladu.
+
+**Oprava `_fbp`.** Meta dnes zapisuje pětidílnou cookie
+`fb.<index>.<čas>.<číslo>.<přívěsek>`; validace připouštěla jen čtyři části,
+takže se `_fbp` zahazovalo. Po nasazení se na produkci uložila skutečná
+hodnota z prohlížeče beze změny (38 znaků, 5 částí) - ověřeno proti cookie
+v prohlížeči. Identifikátor se ukládá celý, nebo vůbec: nikdy se nezkracuje.
+`_fbc` zatím živě ověřené není, protože návštěva nepřišla z reklamy a click
+ID si nevymýšlíme; krytí mají regresní testy PURCHASE 58 a 59.
+
+**Odstraněno `PURCHASE_ALLOW_TEST_DISPATCH`.** Dokud byla nastavená na `1`,
+testovací doklady posílaly GA4 na validační endpoint. Bez ní končí testovací
+doklad v obou kanálech jako `skipped_test`. Ostré objednávky se jí nikdy
+netýkaly.
+
+**Co zkontrolujeme na první ostré objednávce** (validace GA4 payloadu sama
+nic nedokazuje):
+
+1. platba přes Comgate a přijetí webhooku,
+2. ověření úhrady v API SimpleShopu,
+3. propojení atribuce a souhlasů,
+4. GA4 Purchase 197 CZK a Meta CAPI Purchase 197 CZK,
+5. předání dostupných `_fbp` a `_fbc`,
+6. právě jedna konverze v každém systému,
+7. děkovací stránka, doručovací e-mail a PDF verze 06.
