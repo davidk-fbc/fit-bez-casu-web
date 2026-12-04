@@ -40,13 +40,31 @@ export const CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY = "LrpNl";
 export const COOKBOOK_PRODUCT_KEY = "vanocni-kucharka";
 
 /**
- * Everything the order page says in its own words. It is three lines: she
- * arrived having already decided, so the page has nothing left to sell and
- * the form should start as high up the screen as it can.
+ * Everything the order page says in its own words. She arrived having
+ * already decided, so the page has nothing left to sell and the form starts
+ * as high up the screen as it can.
+ *
+ * The one thing it does say is what the price buys. Since the offer became
+ * three PDFs, "Vánoční kuchařka Fit bez času" alone no longer describes it:
+ * somebody who clicked an ad promising two bonuses would be looking at a
+ * form that names one product. Three lines and the delivery sentence close
+ * that gap - and they are a summary, not a second sales pitch, because the
+ * decision has already been made.
+ *
+ * The price is written once, from COOKBOOK_PRICE_AMOUNT, the same constant
+ * the buy buttons and schema.org use. What SimpleShop charges is still
+ * SimpleShop's to say, and its form states it right underneath.
  */
 export const COOKBOOK_ORDER_PAGE = {
   heading: "Dokonči objednávku",
   product: "Vánoční kuchařka Fit bez času",
+  summaryTitle: `Co získáš za ${COOKBOOK_PRICE_AMOUNT} Kč`,
+  summaryItems: [
+    "Vánoční kuchařku se 40 recepty",
+    "Bonus 1: 12 dalších druhů cukroví bez mouky",
+    "Bonus 2: 13 praktických rad pro vánoční pečení",
+  ],
+  delivery: "Všechny tři PDF dokumenty ti přijdou e-mailem ihned po zaplacení.",
 } as const;
 
 /**

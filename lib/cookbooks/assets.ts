@@ -82,17 +82,21 @@ export const COOKBOOK_BONUS_COVERS: Readonly<Record<string, CookbookAsset>> = {
     id: "bonus-bez-mouky",
     src: `${DIR}/bonus-cukrovi-bez-mouky.webp`,
     requirement:
-      "Obálka bonusu Vánoční cukroví bez mouky (1. strana PDF), A4 na výšku, 1240 × 1754 px.",
+      "Obálka bonusu Vánoční cukroví bez mouky (1. strana PDF), na výšku v poměru A4.",
     alt: "Obálka bonusu Vánoční cukroví bez mouky",
-    ...A4,
+    // Dodaný export, beze změny tvaru: obálky obou bonusů vyšly o kousek
+    // jinak než A4 a přepočet na A4 by je nepatrně zúžil.
+    width: 1060,
+    height: 1476,
   },
   bonusRady: {
     id: "bonus-13-rad",
     src: `${DIR}/bonus-13-rad.webp`,
     requirement:
-      "Obálka bonusu 13 rad, než začneš péct vánoční cukroví (1. strana PDF), A4 na výšku, 1240 × 1754 px.",
+      "Obálka bonusu 13 rad, než začneš péct vánoční cukroví (1. strana PDF), na výšku v poměru A4.",
     alt: "Obálka bonusu 13 rad, než začneš péct vánoční cukroví",
-    ...A4,
+    width: 1008,
+    height: 1422,
   },
 };
 
@@ -105,8 +109,8 @@ export const COOKBOOK_OG_IMAGE: CookbookAsset = {
   id: "og",
   src: `${DIR}/og-vanocni-kucharka.png`,
   requirement:
-    "Náhled pro sdílení 1200 × 630 px se skutečnou obálkou kuchařky (PNG).",
-  alt: "Vánoční kuchařka Fit bez času – 22 druhů cukroví a 3 štědrovečerní menu",
+    "Náhled pro sdílení 1200 × 630 px se skutečnými obálkami všech tří PDF (PNG).",
+  alt: "Vánoční kuchařka Fit bez času a oba bonusy – 40 receptů + 2 bonusy za 197 Kč",
   width: 1200,
   height: 630,
 };
