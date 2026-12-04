@@ -3,6 +3,14 @@
 Pořadí, ve kterém to má smysl dělat. Hodnoty jsou ke zkopírování, ne
 příklady.
 
+> **Stav k 4. 12. 2026: spuštěno.** Všechny kroky jsou hotové, proběhly dvě
+> ostré objednávky a běží reklamní kampaně. Kroky 1-10 jsou od téhle chvíle
+> historie - popisují, jak se to zapínalo a co se u toho opravilo, a jsou tu
+> proto, aby šlo dohledat, proč je něco nastavené tak, jak je. **Aktuální
+> stav, známá omezení a co kontrolovat po prvních objednávkách z reklam
+> najdeš na konci dokumentu** v sekcích *Finální stav*, *Známá omezení* a
+> *Kontrola po prvních objednávkách z reklam*.
+
 **Značení cest**
 
 - ✅ = ověřeno (viděl jsem to na obrazovce nebo to prokazatelně odpovídá
@@ -11,11 +19,10 @@ příklady.
   administrace přístup nemám. Kdyby se název položky lišil, hledej podle
   smyslu a dej mi vědět.
 
-**Co už běží na produkci:** webhook po uhrazení, děkovací stránka, pojistka
-proti předčasnému Purchase, odložená atribuce, zpřísněné přihlašování
-dokladu, denní doprocesování konverzí a tabulky v Supabase (projekt
-`usuhuricohbyqpnwtmkq`, veřejně nedostupné). Dokud chybí proměnné, endpointy
-vracejí 503 a **na zbytku webu se nic nemění** - ověřeno na produkci.
+**Co běží na produkci:** webhook po uhrazení, děkovací stránka, pojistka
+proti předčasnému Purchase, průběžné doplňování atribuce, odložená atribuce,
+zpřísněné přihlašování dokladu, denní doprocesování konverzí a tabulky
+v Supabase (projekt `usuhuricohbyqpnwtmkq`, veřejně nedostupné).
 
 ---
 
@@ -193,11 +200,15 @@ rozbila by doručení kuchařky.
 
 ---
 
-## Co se stane při testovací objednávce
+## Co se stane při objednávce
 
 1. `/objednavka/vanocni-kucharka` založí **nákupní proces**: server uloží
-   GA4 `client_id`, `_fbp`, UTM a souhlas a vrátí HttpOnly cookie
-   `fbc_checkout`. Odešle se `begin_checkout` / `InitiateCheckout`.
+   GA4 `client_id` a `session_id`, `_fbp`, `_fbc`, UTM a souhlas a vrátí
+   HttpOnly cookie `fbc_checkout`. Odešle se `begin_checkout` /
+   `InitiateCheckout`. Co v té chvíli ještě není (u prvního návštěvníka
+   zakládají GA4 i pixel cookies až po souhlasu), **se doplní později** -
+   prohlížeč snímek posílá znovu, dokud se identifikátory neobjeví, a
+   naposledy ve chvíli objednání.
 2. Vyplníš objednávku. SimpleShop pošle do stránky zprávu o objednávce -
    **pojistka ji zachytí**, takže žádný Purchase nevznikne (✅ ověřeno v
    prohlížeči na produkci). Zpráva se uloží do `sessionStorage` jako důkaz,
@@ -210,10 +221,12 @@ rozbila by doručení kuchařky.
    a **teprve teď** odešle konverzi.
 5. Uvidíš kartu **"Platba je potvrzená"** - jen pokud to o dokladu tvrdí API
    SimpleShopu. Kuchařka přijde e-mailem ze SimpleShopu.
-6. Protože je produkt v TEST režimu: **GA4 jde na validační
-   `/debug/mp/collect`**, který nic nezaznamenává, a **Metě se neposílá
-   vůbec nic**. Kanály skončí jako `test_validated` a `skipped_test`. Cestu
-   na Graph API tedy prověří až první ostrá objednávka.
+6. V ostrém režimu odejde **GA4 Purchase přes Measurement Protocol** a
+   **Meta Purchase přes Conversions API**, obojí 197 CZK, každé právě
+   jednou. Testovací doklad (`is_test`) skončí v obou kanálech jako
+   `skipped_test` a neodešle se nikam - proměnná
+   `PURCHASE_ALLOW_TEST_DISPATCH`, která testovací doklady pouštěla na
+   validační endpoint GA4, byla před spuštěním prodeje odstraněna.
 
 ---
 
@@ -281,14 +294,12 @@ deduplikace se dá změřit až po první ostré objednávce.
 
 ---
 
-## Co mi pošli zpátky
+## Co mi pošli zpátky ✅ VYŘÍZENO
 
-1. Že formulář už není "Vyprodáno / Prodej skončil".
-2. Že je uloženo všech osm proměnných a proběhl redeploy.
-3. Že je uložený webhook po uhrazení i URL po objednání - a jestli
-   administrace adresu přijala celou včetně `&id_product={id_product}`.
-4. Které platební metody jsou u produktu zapnuté.
-5. Výsledek kontroly z kroku 8, bodu 1 (má vrátit `404`).
+Všech pět bodů (formulář není "Vyprodáno", proměnné uložené a
+nasazené, webhook i URL po objednání nastavené včetně
+`&id_product={id_product}`, platební metody zapnuté, kontrola vrací `404`)
+je odbavených. Zůstává tu jako historie.
 
 ---
 
@@ -326,7 +337,7 @@ doklad v obou kanálech jako `skipped_test`. Ostré objednávky se jí nikdy
 netýkaly.
 
 **Co zkontrolujeme na první ostré objednávce** (validace GA4 payloadu sama
-nic nedokazuje):
+nic nedokazuje) - ✅ vyhodnoceno v kroku 10 níž:
 
 1. platba přes Comgate a přijetí webhooku,
 2. ověření úhrady v API SimpleShopu,
@@ -335,3 +346,169 @@ nic nedokazuje):
 5. předání dostupných `_fbp` a `_fbc`,
 6. právě jedna konverze v každém systému,
 7. děkovací stránka, doručovací e-mail a PDF verze 06.
+
+---
+
+## Krok 10 - dvě ostré objednávky a oprava sběru atribuce ✅ HOTOVO (4. 12. 2026)
+
+Sedm bodů z kroku 9 je odbavených. Tady je, co se při nich skutečně stalo -
+včetně vady, kterou odhalily, a opravy, která je na produkci.
+
+**První ostrá objednávka** - doklad `13525135`, transakce `420260023`,
+197 CZK, `is_test=false`:
+
+- webhook po uhrazení přijat 13:09:04 UTC, platba ověřena v API SimpleShopu,
+  právě jeden řádek v `conversion_events`, žádná duplicita;
+- **atribuce se nepropojila** (`no_checkout_linked`), oba kanály zůstaly
+  `deferred`, nula pokusů o přihlášení dokladu. Děkovací stránka byla
+  zavřená, takže propojovací požadavek nikdy neodešel. Při pozdějším
+  otevření už POST na server dorazil (HTTP 200), ale skončil v rané
+  zamítací větvi ještě před zápisem - podle všeho `no_order_proof`:
+  `sessionStorage` zmizel se zavřenou záložkou a důkaz o objednání nebyl
+  čím doložit;
+- lhůta na atribuci jí vyprší v **sobotu 6. 12. 13:09 UTC** (14:09 u nás);
+  do té doby ji denní cron ještě dvakrát zkusí, pak ji uzavře jako
+  `skipped_no_attribution` a nikam ji neodešle. Ručně se nepropojovala -
+  vymyšlená atribuce není měření.
+
+**Druhá ostrá objednávka** - doklad `13525438`, transakce `420260024`,
+197 CZK: celý řetězec proběhl sám. Comgate vrátila prohlížeč na děkovací
+stránku, ta doklad propojila 14:33:07, webhook dorazil 14:34:03 už s
+`attributionLinked: true`.
+
+- **Meta CAPI Purchase odeslán** 13:34:08 UTC, HTTP 200, a v Events
+  Manageru skutečně je: *Nákup | Conversions API | 1*. Z prohlížeče žádný
+  Nákup nepřišel, takže **žádná duplicita** - pojistka drží i v ostrém
+  provozu.
+- **GA4 Purchase se neodeslal**: `no_ga_client_id`.
+- **Kvalita párování událostí 0,0/10** - konverze odešla bez `fbp` i bez
+  `fbc`.
+
+**Příčina a oprava** (commity `a554a94`, `5ff647d`, `266a4d5`). Snímek
+atribuce se pořizoval jednorázově 1,5 s po rozhodnutí o souhlasu. U
+vracející se návštěvnice to vyšlo, u **nové ne**: GA4 i pixel se po
+`consent update` teprve stahují a své cookies zakládají o několik vteřin
+později, takže u procesu nezůstalo vůbec nic. Co se změnilo:
+
+1. **Průběžné doplňování.** Prohlížeč pořizuje snímek opakovaně (každých
+   400 ms, nejdéle 30 s) a na server jde jen tehdy, když se opravdu něco
+   změnilo. Server podle cookie pozná tentýž nákupní proces a jen ho doplní:
+   `PATCH … document_id=is.null` - proces, který už má doklad, se nikdy
+   nemění, platná hodnota se nepřepisuje a nový proces nevzniká. Odvolaný
+   souhlas naopak příslušné identifikátory smaže.
+2. **Poslední snímek při objednání.** Pojistka teď zprávu od SimpleShopu
+   nejen zastaví, ale ještě předtím ji přepošle jako vlastní událost
+   `fbc:simpleshop-order`; na ni se pošle poslední stav atribuce přes
+   `navigator.sendBeacon`, který prohlížeč dokončí i po odchodu na platební
+   bránu. Blokace předčasného Purchase zůstala.
+3. **Atribuce reklam.** `fbclid` a UTM z **vstupní** prodejní stránky se
+   drží v `sessionStorage` a dojdou až do objednávky - na `/objednavka/…`
+   už v adrese nejsou. `fbclid` je identifikátor prokliku, takže se bez
+   marketingového souhlasu zahazuje (v prohlížeči i na serveru). Nic se
+   nedoplňuje: chybějící click ID zůstane prázdné.
+4. **Oprava `ga_session_id`.** Živá cookie `_ga_FL220KZZ8C` má dnes tvar
+   `GS2.1.s<session_id>$o1$g0$t…`, parser uměl jen starší `GS1.1.<id>.<počet>`
+   - `ga_session_id` se tak neuložilo **ani jednou za celou dobu**. Konverze
+   se sice odešle i bez něj, ale GA4 ji nepřipíše ke stejné návštěvě, a
+   přitom právě podle toho se pozná, která kampaň prodala.
+
+**Důkaz z produkce.** Na čistém prohlížeči (vlastní cookie jar nasazovacího
+hostname) vznikl proces `0659ab16…` ve 14:08:39 se souhlasy `false` a všemi
+identifikátory `NULL`; **tentýž** proces se ve 14:09:35 doplnil o
+`ga_client_id`, `ga_session_id`, IP, user agent, oba souhlasy `true` a UTM
+přenesené z prodejní stránky. Jeden řádek, žádný druhý proces. Na ostré
+doméně se proces `ce1c9362…` doplnil o `ga_session_id`, zatímco starší
+`ga_client_id` a `_fbp` (38 znaků, 5 částí) zůstaly nedotčené. Proces druhé
+objednávky se nezměnil. Testů prochází 323, `tsc` i `eslint` čisté.
+
+---
+
+## Finální stav
+
+- **Nasazeno:** poslední změna měření je commit `266a4d5`, nasazený na
+  produkci (pozdější commity už mění jen dokumentaci).
+- **Prodej je spuštěný**, TEST režim v SimpleShopu vypnutý, reklamní
+  kampaně běží.
+- **Ostrý provoz obou kanálů:** GA4 Purchase přes Measurement Protocol a
+  Meta Purchase přes Conversions API, 197 CZK, každá právě jednou.
+  `PURCHASE_ALLOW_TEST_DISPATCH` je odstraněná, testovací doklad končí v
+  obou kanálech jako `skipped_test`.
+- **Ověřeno na ostrých datech:** webhook, ověření platby v API SimpleShopu,
+  propojení atribuce, Meta CAPI Purchase přijatý v Events Manageru, žádná
+  duplicita, průběžné doplňování identifikátorů.
+- **Neověřeno na ostrých datech:** GA4 Purchase (první objednávka skončila
+  bez atribuce, druhá bez `client_id` - obojí před opravou), `_fbc` z
+  reklamního prokliku, kvalita párování nad 0,0 a deduplikace.
+- **Dvě první objednávky zůstávají beze změny**, ručně se nepropojovaly ani
+  neupravovaly.
+
+---
+
+## Známá omezení
+
+Žádné z nich není rozbité měření - jsou to vědomé volby nebo hranice cizích
+systémů. Dobré je o nich vědět, až budou čísla nesedět.
+
+1. **Návrat v jiné záložce nebo z e-mailu konverzi neodešle.** Důkaz o
+   objednání je v `sessionStorage`, takže se zavřenou záložkou zmizí. Přesně
+   to se stalo první ostré objednávce. Špatně přiřazená atribuce je horší
+   než žádná.
+2. **Konverze bez souhlasu neodejde.** Kdo odmítne analytiku, nebude v GA4;
+   kdo odmítne marketing, nebude v Metě. Souhlas se dodatečně nedomýšlí jen
+   proto, že kupující zaplatila. V GA4 a Metě tedy bude **vždy méně nákupů
+   než ve SimpleShopu** a je to správně.
+3. **Lhůta na atribuci je 48 hodin**, cron na tarifu Hobby běží jednou
+   denně ve 3:00 UTC. Odloženou konverzi tedy zastihne dvakrát, než jí
+   vyprší. Measurement Protocol navíc události starší než 72 hodin
+   odmítá - lhůta je kvůli tomu kratší, ne naopak.
+4. **`_fbc` není živě ověřené.** Click ID si nevymýšlíme, takže ho poprvé
+   uvidíme až na objednávce ze skutečné reklamy. Kryjí ho regresní testy
+   (PURCHASE 58, 59, 64).
+5. **`fbclid` a UTM přežijí jen v rámci jedné návštěvy** (`sessionStorage`).
+   Kdo přijde z reklamy, zavře prohlížeč a koupí za dva dny, bude veden jako
+   přímá návštěva.
+6. **Kvalita párování událostí bude nízká.** Serverová konverze nese
+   `fbp`, `fbc`, IP a user agent, ale **žádný e-mail ani telefon** - ty
+   zná jen SimpleShop a do měření je neposíláme. Druhá objednávka dostala
+   0,0/10, protože šla i bez `fbp`; po opravě to má být lepší, ale
+   vysoká čísla nečekej.
+7. **Deduplikace se dá změřit až na více objednávkách.** Panel v Metě je
+   zatím "Není k dispozici" a hláška o neposílání CAPI je nespočítaný
+   report, ne stav doručování.
+8. **TEST režim SimpleShopu přesměrovává na ostrou platební bránu.**
+   Testovací objednávku je potřeba nechat nezaplacenou a označit ručně;
+   webhook se spustí, ale návrat na děkovací stránku je nutné otevřít ručně.
+9. **Nasazovací hostname `*.vercel.app` nemá pixel Mety** (GTM ho váže na
+   ostrou doménu), takže `_fbp` se na něm testovat nedá - zato má vlastní
+   cookie jar, což je jediný způsob, jak si zahrát na úplně nového
+   návštěvníka bez mazání vlastních cookies.
+10. **Produkci nemá smysl obcházet `curl`em.** Opakované požadavky spustí
+    ochranu Vercelu a vrátí 403 se stránkou "Security Checkpoint" - a
+    kontrola pak tiše lže. Stav se čte v dashboardu, obsah v prohlížeči.
+11. **Spoj dokladu s procesem není neprolomitelný.** Kdo vytvoří vlastní
+    objednávku ve stejné chvíli a uhodne napoprvé číslo cizího dokladu,
+    získá cizí atribuci jedné konverze - a nic víc: žádná data o objednávce,
+    žádné PDF, žádný přístup k účtu. Víc než tři pokusy na proces systém
+    nedovolí.
+
+---
+
+## Kontrola po prvních objednávkách z reklam
+
+Až přijdou první objednávky ze spuštěných kampaní, projdeme tohle. Nic z
+toho nevyžaduje placenou testovací objednávku.
+
+1. **GA4 Purchase** - 197 CZK, dorazil do GA4, ne jen odeslán.
+2. **Meta CAPI Purchase** - 197 CZK, přijatý v Events Manageru.
+3. **GA4 `client_id` a `session_id`** - uložené v `checkout_attribution`
+   a předané v konverzi; `session_id` je ta nová část, která dřív chyběla.
+4. **Meta `fbp` a `fbc`** - uložené a předané; `fbc` poprvé ze skutečného
+   prokliku.
+5. **UTM parametry** - přenesené z vstupní prodejní stránky až do procesu,
+   tedy že objednávka z reklamy nevypadá jako přímá návštěva.
+6. **Kvalita párování událostí** - jestli se zvedla nad 0,0/10.
+7. **Deduplikace** - že na jednu objednávku je v každém systému právě jedna
+   konverze a že z prohlížeče nechodí druhý Purchase.
+8. **Porovnání se SimpleShopem** - kolik objednávek je v administraci, kolik
+   v GA4 a kolik v Metě, a jestli rozdíl vysvětlují omezení výš (odmítnutý
+   souhlas, návrat v jiné záložce), ne chyba.
