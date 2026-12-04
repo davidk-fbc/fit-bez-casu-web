@@ -12,7 +12,6 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   CHRISTMAS_COOKBOOK_ORDER_PATH,
-  COOKBOOK_PRODUCT_KEY,
   CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY,
   COOKBOOK_BEGIN_CHECKOUT,
   COOKBOOK_ORDER_PAGE,
@@ -54,7 +53,7 @@ test("OBJEDNAVKA 1: the route is where every buy button says it is", () => {
   assert.ok(!code(ORDER).includes("_blank"), "nothing on the order page opens a new window");
 });
 
-test("OBJEDNAVKA 2: brand, heading, product, what the price buys, form - in that order and nothing else", () => {
+test("OBJEDNAVKA 2: brand, heading, product, form - in that order and nothing else", () => {
   // Measured inside the component, not in the file: the heading also names
   // the page in its metadata above.
   const body = ORDER.slice(ORDER.indexOf("export default function"));
@@ -62,8 +61,6 @@ test("OBJEDNAVKA 2: brand, heading, product, what the price buys, form - in that
     "logo-fbc.png",
     "COOKBOOK_ORDER_PAGE.heading",
     "COOKBOOK_ORDER_PAGE.product",
-    "COOKBOOK_ORDER_PAGE.summaryItems.map",
-    "COOKBOOK_ORDER_PAGE.delivery",
     "<SimpleShopForm",
   ].map((marker) => {
     const at = body.indexOf(marker);
@@ -75,22 +72,6 @@ test("OBJEDNAVKA 2: brand, heading, product, what the price buys, form - in that
   // The wording is the wording that was approved.
   assert.equal(COOKBOOK_ORDER_PAGE.heading, "Dokonči objednávku");
   assert.equal(COOKBOOK_ORDER_PAGE.product, "Vánoční kuchařka Fit bez času");
-
-  // The offer is three PDFs while the form names one product, so the page
-  // says what the price buys - the cookbook and both bonuses, each named,
-  // and when they arrive. Anybody who clicked an ad promising two bonuses
-  // has to see them on the page where she pays.
-  assert.deepEqual(COOKBOOK_ORDER_PAGE.summaryItems, [
-    "Vánoční kuchařku se 40 recepty",
-    "Bonus 1: 12 dalších druhů cukroví bez mouky",
-    "Bonus 2: 13 praktických rad pro vánoční pečení",
-  ]);
-  assert.match(COOKBOOK_ORDER_PAGE.delivery, /tři PDF/);
-  assert.match(COOKBOOK_ORDER_PAGE.delivery, /ihned po zaplacení/);
-  // Never "52 receptů + 2 bonusy": the 40 here is the main cookbook's own
-  // count, and the bonuses are named separately rather than added to it.
-  assert.ok(COOKBOOK_ORDER_PAGE.summaryItems[0].includes("40 recepty"));
-  assert.ok(!COOKBOOK_ORDER_PAGE.summaryItems.some((item) => /52|34 druh/.test(item)));
 
   // Selling is over. No site navigation, no footer, no sales section and no
   // second buy button to click instead of filling the form in.
@@ -113,13 +94,8 @@ test("OBJEDNAVKA 2: brand, heading, product, what the price buys, form - in that
   assert.match(ORDER, /h-9 w-9 shrink-0/);
   assert.match(ORDER, /pt-7/);
 
-  // The price is never typed on this page. It reaches the summary heading
-  // from COOKBOOK_PRICE_AMOUNT, the same constant the buy buttons and
-  // schema.org read, and SimpleShop's form states it again right below.
-  assert.ok(!code(ORDER).includes("197"), "the page must not type the price");
-  assert.equal(COOKBOOK_ORDER_PAGE.summaryTitle, `Co získáš za ${COOKBOOK_PRICE_AMOUNT} Kč`);
-  assert.ok(!code(ORDER_MODULE).includes("197"), "and neither does the copy module");
-  assert.equal(COOKBOOK_PRODUCT_KEY, "vanocni-kucharka");
+  // The price is the form's to state, so it is written once - in SimpleShop.
+  assert.ok(!code(ORDER).includes("197"), "the price comes from the form, not from us");
 });
 
 test("OBJEDNAVKA 3: the form is SimpleShop's official embed for this one product", () => {

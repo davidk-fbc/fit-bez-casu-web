@@ -75,31 +75,6 @@ export default function ChristmasCookbookOrderPage() {
           {COOKBOOK_ORDER_PAGE.product}
         </p>
 
-        {/* What the price buys, in four lines. Not a sales section: the
-            decision is made, and this is here because the offer is three
-            PDFs while the form names one product - somebody who clicked an
-            ad promising two bonuses has to see them on the page where she
-            pays. Kept small and flat on purpose, so the first field is
-            still within reach on a phone. */}
-        <div className="mt-6 rounded-[var(--radius-card)] border border-[#ecdfd2] bg-white px-5 py-5 sm:mt-7 sm:px-6">
-          <p className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)]">
-            {COOKBOOK_ORDER_PAGE.summaryTitle}
-          </p>
-          <ul className="mt-3 space-y-2">
-            {COOKBOOK_ORDER_PAGE.summaryItems.map((item) => (
-              <li key={item} className="flex gap-2.5 text-base leading-relaxed text-[var(--color-text)]">
-                <span aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-accent-purple)]">
-                  ✓
-                </span>
-                <span className="min-w-0">{item}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 border-t border-[var(--color-border-light)] pt-4 text-sm leading-relaxed text-[var(--color-text-muted)]">
-            {COOKBOOK_ORDER_PAGE.delivery}
-          </p>
-        </div>
-
         {/* From here down it is SimpleShop's form. We give it room and the
             distance from the heading, and style nothing inside it. */}
         <div className="mt-7 sm:mt-9">
