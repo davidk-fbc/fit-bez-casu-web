@@ -50,15 +50,32 @@ export function parseGaClientId(gaCookie: string | null): string | null {
 }
 
 /**
- * `_ga_<MEASUREMENT>` má tvar `GS1.1.<session_id>.<počet>.<...>`. GA4
- * používá třetí část jako session_id; bez něj se purchase nepřipíše ke
- * stejné session jako begin_checkout.
+ * `_ga_<MEASUREMENT>` nese session_id, bez kterého se purchase nepřipíše
+ * ke stejné session jako begin_checkout.
+ *
+ * GA4 ho dnes píše ve dvou tvarech a umět se musí oba:
+ *
+ *   GS1.1.<session_id>.<počet>.<...>   starší, session_id je třetí část
+ *   GS2.1.s<session_id>$o1$g0$t…$j…    dnešní, třetí část je `$`-seznam
+ *
+ * Živá cookie na web.fitbezcasu.cz byla 4. 12. 2026 ve tvaru `GS2` -
+ * tři části, třetí dlouhá 48 znaků a s `$`. Parser uměl jen `GS1`, takže
+ * `ga_session_id` se neuložilo ani jednou za celou dobu. Konverze se pak
+ * sice odešle (Measurement Protocol vyžaduje jen client_id), ale GA4 ji
+ * nepřipíše ke stejné návštěvě - a právě podle toho se posuzuje, která
+ * kampaň prodala.
  */
 export function parseGaSessionId(sessionCookie: string | null): string | null {
   if (!sessionCookie) return null;
   const parts = sessionCookie.trim().split(".");
   if (parts.length < 3) return null;
-  return /^\d+$/.test(parts[2]) ? parts[2] : null;
+
+  const third = parts[2];
+  if (/^\d+$/.test(third)) return third;
+
+  // `s` je začátek session, tedy to, co GA4 používá jako session_id.
+  const modern = /^s(\d{1,20})(?:\$|$)/.exec(third);
+  return modern ? modern[1] : null;
 }
 
 /** Jméno session cookie pro dané měřicí ID: `G-FL220KZZ8C` -> `_ga_FL220KZZ8C`. */

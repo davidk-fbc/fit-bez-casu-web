@@ -2260,3 +2260,36 @@ test("PURCHASE 66: poslední snímek odchází tak, aby přežil odchod na plate
   assert.match(component, /application\/json/, "endpoint jiný content type odmítne (415)");
   assert.match(component, /keepalive: true/, "záloha, když beacon selže");
 });
+
+test("PURCHASE 67: session_id se přečte i z dnešního tvaru GS2", async () => {
+  // Starší tvar platí dál - tohle je regrese, kterou nesmíme udělat.
+  assert.equal(parseGaSessionId("GS1.1.1796338011.3.1.1796338050.0.0.0"), "1796338011");
+
+  // Skutečný tvar z prohlížeče 4. 12. 2026: tři části, třetí je `$`-seznam.
+  assert.equal(parseGaSessionId("GS2.1.s1796393054$o1$g0$t1796393054$j60$l0$h0"), "1796393054");
+  assert.equal(parseGaSessionId("GS2.1.s1796393054"), "1796393054");
+
+  // Nesmysly se nedoplňují.
+  assert.equal(parseGaSessionId("GS2.1.o1$g0"), null);
+  assert.equal(parseGaSessionId("GS2.1.s$o1"), null);
+  assert.equal(parseGaSessionId("GS2.1"), null);
+  assert.equal(parseGaSessionId(null), null);
+
+  // A projde to celou cestou až do uloženého procesu.
+  const identifiers = collectCheckoutIdentifiers({
+    cookieHeader: "_ga=GA1.1.397770357.1796393054; _ga_FL220KZZ8C=GS2.1.s1796393054$o1$g0$t1796393054$j60$l0$h0",
+    search: "",
+    referrer: "",
+    pathname: "/objednavka/vanocni-kucharka",
+    measurementId: GA4_MEASUREMENT_ID,
+    now: 1796393054000,
+  });
+  assert.equal(identifiers.gaClientId, "397770357.1796393054");
+  assert.equal(identifiers.gaSessionId, "1796393054");
+
+  const row = await storedAttribution({
+    ga_client_id: identifiers.gaClientId,
+    ga_session_id: identifiers.gaSessionId,
+  });
+  assert.equal(row.ga_session_id, "1796393054");
+});
