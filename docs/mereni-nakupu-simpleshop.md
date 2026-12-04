@@ -1,81 +1,110 @@
-# Nastavení SimpleShopu pro měření zaplacených objednávek
+# Spuštění prodeje Vánoční kuchařky: 9 kroků
 
-Konkrétní postup pro **Vánoční kuchařku Fit bez času**. Hodnoty jsou k
+Devět kroků v pořadí, ve kterém je potřeba je udělat. Hodnoty jsou ke
 zkopírování, ne příklady.
 
-Co je na naší straně hotové: tabulky v Supabase (projekt
-`usuhuricohbyqpnwtmkq`) jsou vytvořené a veřejně nedostupné, webhook,
-děkovací stránka i odesílání do GA4 a Mety jsou nasazené v kódu. Chybí jen
-to, co je za přihlášením do SimpleShopu, a tajné klíče.
+**Značení cest v administraci SimpleShopu**
+
+- ✅ = ověřeno (viděl jsem to, nebo to prokazatelně odpovídá chování systému)
+- ⚠️ = **neověřeno** - vychází z dokumentace SimpleShopu, do administrace
+  přístup nemám. Kdyby se název položky lišil, hledej podle smyslu a dej mi
+  vědět, ať to opravím.
+
+**Co už je hotové a běží na produkci** (nasazeno 4. 12. 2026): webhook po
+uhrazení, děkovací stránka, pojistka proti předčasnému Purchase, odložená
+atribuce, tabulky v Supabase (projekt `usuhuricohbyqpnwtmkq`, veřejně
+nedostupné) a tajný klíč GA4 Measurement Protocolu. Co chybí: nastavení ve
+SimpleShopu a sedm proměnných ve Vercelu. Dokud chybí, endpointy vrací 503 a
+**nic jiného na webu to neovlivňuje** - ověřeno na produkci.
 
 ---
 
-## Krok 1 - interní ID produktu
+## Krok 1 - zrušit "Vyprodáno / Prodej skončil"
 
-Klíč prodejního formuláře `LrpNl` **není** interní ID produktu. Webhook
-posílá jako `{id_product}` číslo, které se nedá z `LrpNl` odvodit a v
-administraci se podle `LrpNl` nedohledá.
+✅ **Ověřený stav:** `https://form.simpleshop.cz/LrpNl/buy/` dnes vrací
+"Objednávka (TEST)", celkovou cenu 197,00 Kč a místo polí objednávky hlášky
+**"Vyprodáno"** a **"Prodej skončil"**. Formulář nemá ani jedno políčko k
+vyplnění, takže **teď nejde vytvořit ani testovací objednávku** - a kdokoli
+dnes klikne na webu na "Koupit", narazí na tohle.
 
-Kde ho vzít: **Produkty → otevři Vánoční kuchařku k editaci**. Číslo
-produktu je v adresním řádku prohlížeče (poslední číselná část adresy).
+⚠️ **Kde to je:** Produkty → Vánoční kuchařka → editace. Jsou to dvě různá
+nastavení a obě hlášky svědčí o tom, že platí obě:
 
-**Hádat se nemusí.** Skript v kroku 3 si ID rovnou ověří proti API
-SimpleShopu - zavolá export "Kdo koupil" pro to ID a řekne, jestli
-odpovídá kuchařce. Když ne, nic nezapíše.
+- **"Vyprodáno"** = skladová zásoba na nule (pole typu *Počet kusů skladem* /
+  *Hlídat sklad*). U PDF produktu sklad hlídat netřeba → vypnout hlídání
+  skladu, nebo nastavit zásobu dostatečně vysoko.
+- **"Prodej skončil"** = prošlé datum konce prodeje (pole typu *Prodej do* /
+  *Platnost nabídky*). Datum smazat, nebo posunout za konec kampaně.
+
+**Ověř to hned:** otevři `https://form.simpleshop.cz/LrpNl/buy/` v anonymním
+okně. Musíš vidět políčka objednávky (jméno, e-mail, …) a v hlavičce dál
+"Objednávka (TEST)". Dokud to nevidíš, nemá smysl pokračovat - další kroky by
+se neměly jak otestovat.
 
 ---
 
-## Krok 2 - API klíč
+## Krok 2 - zjistit interní ID produktu
 
-**Nastavení → Propojení s dalšími systémy → API a webhook** - tam se API
-klíč vytváří a zobrazuje.
+Klíč formuláře `LrpNl` **není** interní ID produktu. Webhook dosazuje do
+`{id_product}` číslo, které se z `LrpNl` odvodit nedá.
 
-**Jaká oprávnění:** stačí čtení. Náš server posílá do SimpleShopu výhradně
-dva GET dotazy a nic v něm nemění ani nevytváří:
+⚠️ **Kde to je:** Produkty → otevři Vánoční kuchařku k editaci → číslo je
+**v adresním řádku prohlížeče**, poslední číselná část adresy.
 
-- `GET /invoice/{id}/` - stav dokladu (uhrazeno, storno, částka, měna,
-  testovací režim)
-- `GET /export/who-bought/product/{id}/?strict=0` - druhé, nezávislé
-  ověření, že doklad patří k tomuhle produktu
+Hádat se nemusí: skript v kroku 4 si ID sám ověří proti API SimpleShopu a
+když nesedí, nic nezapíše.
 
-Přihlášení je Basic auth, kde **uživatelské jméno je e-mail účtu** a
-**heslo je API klíč**. Kdyby administrace nabízela volbu rozsahu klíče,
-vyber read-only; kdyby ne, klíč je účtový a nedá se zúžit - pak platí, že
+---
+
+## Krok 3 - vytvořit API klíč
+
+⚠️ **Kde to je:** Nastavení → Propojení s dalšími systémy → **API a webhook**.
+Tam se klíč vytváří i zobrazuje.
+
+**Jaká oprávnění:** stačí **čtení**. Náš server posílá do SimpleShopu výhradně
+dva GET dotazy a nic v něm nemění ani nevytváří (✅ ověřeno v kódu,
+`lib/purchases/simpleshop-client.ts`):
+
+- `GET /invoice/{id}/` - stav dokladu: uhrazeno, storno, částka, měna, test
+- `GET /export/who-bought/product/{id}/?strict=0` - druhé, nezávislé ověření,
+  že doklad patří k tomuhle produktu
+
+✅ Přihlášení je Basic auth, kde **uživatelské jméno je e-mail účtu** a
+**heslo je API klíč**. Kdyby administrace nabízela volbu rozsahu klíče, vyber
+read-only; kdyby ne, klíč je účtový a nedá se zúžit - pak platí aspoň to, že
 ho používáme jen na ty dva dotazy.
 
+Klíč **neposílej do chatu.** Potřebuješ ho jen v kroku 4.
+
 ---
 
-## Krok 3 - tajné klíče do produkce
+## Krok 4 - nasypat tajné klíče do Vercelu skriptem
 
-Klíče neposílej do chatu. Pusť u sebe tenhle skript:
+U sebe, ne na serveru:
+
+```bash
+npx vercel login
+```
+
+```bash
+cd cesta/k/fit-bez-casu-web && npx vercel link
+```
 
 ```bash
 bash scripts/nastav-mereni-nakupu.sh
 ```
 
-Co dělá: zeptá se na hodnoty (tajemství se při psaní nevypisují), ověří API
-klíč a ID produktu proti SimpleShopu, a pak je zapíše do produkčního
-prostředí Vercelu rourou na stdin - takže se neobjeví v historii shellu ani
-ve výpisu procesů. **Ověřovací token webhooku vygeneruje sám** (32 bajtů
-náhody) a na konci vypíše celou adresu webhooku, kterou vložíš do
-SimpleShopu.
+Přihlas se účtem, který vlastní tým **fit-bez-casu** (projekt
+`fit-bez-casu-web`). Repozitář už obsahuje `.vercel/project.json` se správnými
+ID, takže `vercel link` jen potvrdíš.
 
-Co si připrav:
+Co skript dělá: zeptá se na hodnoty (tajemství se při psaní nevypisují),
+**ověří API klíč a ID produktu proti SimpleShopu**, teprve pak je zapíše do
+produkčního prostředí Vercelu rourou na stdin - takže se neobjeví v historii
+shellu ani ve výpisu procesů. **Ověřovací token webhooku si vygeneruje sám**
+(32 bajtů náhody) a na konci vypíše celou adresu webhooku.
 
-| Co | Kde to je |
-| --- | --- |
-| E-mail účtu SimpleShopu | víš |
-| API klíč SimpleShopu | krok 2 |
-| Interní ID produktu | krok 1 |
-| Supabase `service_role` klíč | Supabase → Project Settings → API Keys → `service_role` (projekt `usuhuricohbyqpnwtmkq`) |
-| GA4 API secret | GA4 → Správce → Datové streamy → web stream → **Protokol měření** → Vytvořit |
-| Meta CAPI token | Events Manager → dataset `709837008538034` → Nastavení → **Conversions API** → vygenerovat token |
-| Meta kód testovacích událostí | Events Manager → Testovací události (`TEST#####`), nepovinné |
-
-Žádný nový pixel, dataset ani GA4 property se nezakládá - tokeny se
-vydávají k těm existujícím.
-
-Po skriptu nasaď produkci znovu, aby se proměnné promítly:
+Na konci znovu nasaď produkci, aby se proměnné promítly:
 
 ```bash
 npx vercel --prod
@@ -83,140 +112,202 @@ npx vercel --prod
 
 ---
 
-## Krok 4 - webhook po uhrazení
+## Krok 5 - jaké hodnoty si k tomu připravit
 
-**Produkty → Vánoční kuchařka → záložka Ostatní → "Webhook po uhrazení"**
+✅ Ve Vercelu (produkce) dnes je jen tohle: `BLOG_SUPABASE_URL`,
+`BLOG_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_GTM_ID`, `BREVO_API_KEY`, čtyři
+`BREVO_LEAD_MAGNET_*_TEMPLATE_ID` a `SYSTEME_IO_API_KEY`. Z toho měření
+nákupů využije `BLOG_SUPABASE_URL` (adresa Supabase je tatáž). **Zbytek
+chybí** a doplní ho skript:
+
+| Proměnná | Kde hodnotu vzít |
+| --- | --- |
+| `SIMPLESHOP_API_LOGIN` | e-mail účtu SimpleShopu |
+| `SIMPLESHOP_API_KEY` | krok 3 |
+| `SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID` | krok 2 |
+| `SIMPLESHOP_WEBHOOK_TOKEN` | **generuje skript**, nikde ho nehledej |
+| `PURCHASE_SUPABASE_SERVICE_ROLE_KEY` | Supabase → projekt `usuhuricohbyqpnwtmkq` → Project Settings → API Keys → `service_role` |
+| `GA4_MEASUREMENT_PROTOCOL_API_SECRET` | ✅ **už existuje**, viz níž |
+| `META_CAPI_ACCESS_TOKEN` | ✅ **musíš vygenerovat**, viz níž |
+| `META_TEST_EVENT_CODE` | nepovinné, Events Manager → Test událostí (`TEST#####`) |
+| `PURCHASE_ALLOW_TEST_DISPATCH` | nastaví skript na `1` |
+
+**GA4 secret - hotový, stačí zkopírovat hodnotu.** ✅ Vytvořil jsem ho
+4. 12. 2026 pod názvem **`Purchase webhook web.fitbezcasu.cz`**. Hodnotu jsem
+nečetl a nikam nezapsal. Najdeš ji tady: Analytics → **Správce** → *Datové
+streamy* → stream **Fit bez času** (ID 11361192595) → **Tajné klíče API
+Measurement Protocol** → řádek s tím názvem → sloupec *Hodnota tajného klíče*.
+
+**Meta CAPI token - zatím žádný není.** ✅ Ověřeno v Events Manageru: dataset
+`709837008538034` → **Nastavení** → sekce **Conversions API**. Vygeneruj ho
+cestou *Nastavení přímé integrace* → **"Nastavit bez Dataset Quality API"** →
+**"Vygenerovat přístupový token"**.
+
+> Pozor, **nemačkej "Propojit" u "Conversions API s Meta"**. To je jiná věc:
+> Meta by začala posílat serverové události za nás a naše odesílání by se s
+> ní tlouklo. Zakládat nový pixel ani dataset netřeba - token se vydává k
+> tomu stávajícímu.
+
+---
+
+## Krok 6 - webhook po uhrazení
+
+⚠️ **Kde to je:** Produkty → Vánoční kuchařka → záložka **Ostatní** →
+**"Webhook po uhrazení"**.
 
 Musí to být webhook **u produktu**, ne globální v Nastavení: `{id_product}`
 dosazuje jen ten produktový.
 
-Adresu vypíše skript z kroku 3 (obsahuje vygenerovaný token). Tvar je:
+Celou adresu včetně tokenu vypíše skript z kroku 4. Tvar je:
 
 ```
 https://web.fitbezcasu.cz/api/webhooks/simpleshop/vanocni-kucharka?token=TOKEN&id={id}&id_product={id_product}
 ```
 
-`{id}` a `{id_product}` opiš včetně složených závorek - dosazuje je
-SimpleShop.
+`{id}` a `{id_product}` opiš **včetně složených závorek** - dosazuje je
+SimpleShop. Kdyby políčko adresu zkrátilo nebo znak `&` nepřijalo, napiš mi
+to; řešení existuje, ale musí se vědět.
 
-Kolonku **"Webhook po objednání" nech prázdnou**. Objednávka není nákup a
-vykazovat ji jako tržbu je přesně ta chyba, kterou tohle celé řeší.
+**"Webhook po objednání" nech prázdný.** Objednávka není nákup a vykázat ji
+jako tržbu je přesně ta chyba, kterou tohle celé řeší.
 
 ---
 
-## Krok 5 - URL po objednání
+## Krok 7 - URL po objednání
 
-**Tatáž záložka Ostatní → "URL po objednání"**
+⚠️ **Kde to je:** tatáž záložka **Ostatní** → **"URL po objednání"**.
 
 ```
 https://web.fitbezcasu.cz/dekujeme/vanocni-kucharka?doklad={id}
 ```
 
 **"URL po uhrazení" nech PRÁZDNOU.** Vlastní stránka v téhle kolonce podle
-dokumentace SimpleShopu nahrazuje systémovou stránku se soubory ke
-stažení - rozbila by doručení kuchařky. Proto se celé měření opírá o "URL
-po objednání", kam se kupující při platbě kartou dostane až **po**
-zaplacení, a doručení PDF e-mailem zůstává nedotčené.
-
-Děkovací stránka sama o platbě netvrdí nic, dokud se nezeptá serveru:
-u zaplaceného dokladu napíše, že je platba potvrzená a kuchařka jde
-e-mailem, u nezaplaceného, že se na platbu čeká. Žádný odkaz na PDF a
-žádná konverze tam není.
+dokumentace SimpleShopu nahrazuje systémovou stránku se soubory ke stažení -
+rozbila by doručení kuchařky. Proto se celé měření opírá o "URL po
+objednání", kam se kupující při platbě kartou dostane až **po** zaplacení, a
+doručení PDF e-mailem zůstává nedotčené.
 
 ---
 
-## Co nechat beze změny
+## Krok 8 - co nechat beze změny
 
 - **cena 197 Kč**, obsah produktu a PDF
 - **doručení e-mailem** - zůstává na SimpleShopu
-- **platební metody** - neměnit; jen mi napiš, které jsou zapnuté
-- **testovací režim produktu** - nechat ZAPNUTÝ, dokud test neproběhne
+- **testovací režim produktu** - zatím **ZAPNUTÝ**, až do úspěšného testu
 - **"URL po uhrazení"** - prázdná
 - **"Webhook po objednání"** - prázdný
 - **globální webhook** v Nastavení → API a webhook - nesahat
+- **platební metody** - neměnit; jen mi napiš, které jsou zapnuté
 - název produktu a texty formuláře
 
 ---
 
-## Co jsem zjistil a potřebuje to tvoje rozhodnutí
+## Krok 9 - jak ověřit, že to funguje
 
-**1. Produkt se právě nedá koupit.** Prodejní formulář
-`https://form.simpleshop.cz/LrpNl/buy/` dnes vrací **"Vyprodáno"** a
-**"Prodej skončil"** a nevykresluje ani jedno políčko objednávky. Ověřil
-jsem to přímo na produkční adrese i na té, kterou vkládá náš web. Hlavička
-přitom hlásí "Objednávka (TEST)", takže testovací režim skutečně běží, a
-celková cena ukazuje 197,00 Kč.
+Po krocích 1-7 a po `npx vercel --prod` si ověř tohle - v tomhle pořadí:
 
-Vypadá to na vyprodané zásoby nebo na skončené datum prodeje u produktu.
-Dokud to nerozhodneš, nelze vytvořit ani testovací objednávku - a kdokoli
-dnes klikne na webu na "Koupit", narazí na tohle.
-
-**2. Platební metody.** Jestli je zapnutá jen karta, nebo i převod, mění
-to, jak často se stane, že webhook o platbě přijde dny po objednání. Kód s
-tím počítá (viz níž), ale chci vědět, co čekat.
+1. **Konfigurace se chytila.** V prohlížeči otevři:
+   `https://web.fitbezcasu.cz/api/webhooks/simpleshop/vanocni-kucharka?id=1&id_product=1`
+   Dokud proměnné chybí, vrací `503 {"ok":false,"error":"not_configured"}`.
+   Jakmile jsou nastavené, musí vrátit **`404 {"ok":false}`** - to je správná
+   odpověď na chybějící token a zároveň důkaz, že se konfigurace načetla.
+2. **Formulář jde vyplnit.** `https://form.simpleshop.cz/LrpNl/buy/` v
+   anonymním okně ukazuje pole objednávky a "Objednávka (TEST)".
+3. **Pak mi napiš** a testovací objednávku projdeme spolu - co přesně se při
+   ní stane, je popsané níž. Sám si ji klidně vytvoř, měření tím nerozbiješ.
 
 ---
 
-## Jak se objednávka páruje s kampaní - a kde to má hranice
+## Co se stane při finální testovací objednávce
 
-Na otázku "existuje podporovaný způsob propojení objednávky s atribučními
-údaji ještě před platební bránou" je odpověď **ne**. Prošel jsem všechny
-cesty, které SimpleShop má:
-
-- **Předvyplnit do formuláře se nedá nic.** Jejich skript staví adresu
-  iframu s parametrem `&param=`, ale sám do něj vždy posílá prázdno. Zkusil
-  jsem do něj vlastní hodnotu vložit: ve formuláři se neobjeví nikde, ani
-  ve skrytém poli. Náš query string jejich skript zahazuje úplně.
-- **Vlastní pole formuláře** vyplňuje zákaznice a dají se přečíst jen v
-  exportu "Kdo koupil". Skrýt tam technický identifikátor by znamenalo
-  měnit produkt a objevilo by se to na faktuře.
-- **Zpráva pro prohlížeč při vytvoření objednávky existuje** a chodí ještě
-  před odchodem na bránu (jejich skript kvůli ní přesměrování záměrně
-  pozdrží až o 2 sekundy). Nese ale jen jejich vlastní UUID - a to UUID
-  SimpleShop nikde na serveru nevydává: není v dokladu v API ani v seznamu
-  proměnných webhooku. Spojit se podle něj tedy nedá.
-- **Proměnné webhooku** jsou uzavřený seznam a podpis (HMAC) webhook nemá
-  vůbec.
-
-Zbývá jediný deterministický spoj: **návrat kupující na naši stránku** s
-`{id}` v adrese. Tam se potká to, co ví prohlížeč (GA4 `client_id`, `_fbp`,
-souhlas - uložené už při vykreslení formuláře pod HttpOnly cookie), s tím,
-co ví SimpleShop.
-
-Co z toho plyne, popsáno na rovinu:
-
-- **Webhook obvykle přijde dřív než kupující.** Konverze proto nekončí jako
-  "bez atribuce", ale čeká ve stavu `deferred`; jakmile se doklad přihlásí,
-  odešle se - a díky podmíněnému zabrání kanálu právě jednou, i když obě
-  cesty běží současně.
-- **Když se kupující nevrátí** (zavřela prohlížeč, platila na jiném
-  zařízení, dokončila platbu z e-mailu jinde), spoj nevznikne. Po 48
-  hodinách se konverze uzavře jako `skipped_no_attribution` a **nikam se
-  neodešle**. Identifikátory ani souhlas se nevymýšlejí a nic se
-  nedohaduje podle času ani částky.
-- **Tržba se tím neztrácí**, jen ji v GA4 a v Metě neuvidíš. Autoritativní
-  zdroj tržeb zůstává SimpleShop; kolik objednávek skončilo bez atribuce,
-  se dá kdykoli spočítat dotazem nad `conversion_events`.
-- **Podvrhnout spoj změnou adresy nejde.** Před spojením si server doklad
-  ověří v API SimpleShopu: musí existovat, nesmí být stornovaný ani
-  opravný, musí mít cenu a měnu kuchařky a nesmí být starší než tři dny. K
-  tomu jeden doklad patří nejvýš jednomu nákupnímu procesu (unikátní index)
-  a přihlásit se dá jen k dosud nepřihlášenému. Stav platby server navíc
-  prozradí jen prohlížeči, kterému doklad patří - jinak by se zkoušením
-  čísel v adrese dalo zjišťovat, kdo zaplatil.
+1. Na `/objednavka/vanocni-kucharka` se při vykreslení formuláře založí
+   **nákupní proces**: server uloží GA4 `client_id`, `_fbp`, UTM a tvůj
+   souhlas a vrátí HttpOnly cookie `fbc_checkout` se 128bitovým náhodným ID.
+   Odešle se `begin_checkout` / `InitiateCheckout`.
+2. Vyplníš objednávku. SimpleShop pošle prohlížeči zprávu o objednávce -
+   **naše pojistka ji zachytí**, takže se nevykáže žádný Purchase (✅ ověřeno
+   v prohlížeči na produkci).
+3. Zaplatíš. SimpleShop zavolá **webhook po uhrazení**. Server si doklad
+   ověří v jejich API (uhrazeno, není storno ani opravný, 197 Kč, CZK) a
+   založí konverzi. Když ještě nezná atribuci, nechá ji ve stavu `deferred` -
+   **neodepíše ji**.
+4. Vrátíš se na `/dekujeme/vanocni-kucharka?doklad=…`. Stránka pošle ID
+   dokladu serveru, ten ho spojí s nákupním procesem podle cookie a **teprve
+   teď** odešle `purchase` do GA4 a `Purchase` do Mety - s týmž `event_id`,
+   takže se to v Metě spáruje s případnou prohlížečovou událostí.
+5. Uvidíš kartu **"Platba je potvrzená"** (jen pokud to o dokladu tvrdí API
+   SimpleShopu) a kuchařka ti přijde e-mailem ze SimpleShopu.
+6. Protože je produkt v TEST režimu a `PURCHASE_ALLOW_TEST_DISPATCH=1`, jde
+   GA4 událost na validační endpoint a Meta ji dostane jen s
+   `test_event_code` - **do ostrých statistik se nic nedostane**. Po úspěšném
+   testu produkt přepneš z TEST do ostrého režimu a já tu proměnnou ve Vercelu
+   smažu.
 
 ---
 
-## Co od tebe potřebuju zpátky
+## Co mi pošli zpátky
 
-1. Rozhodnutí o **"Vyprodáno / Prodej skončil"** (bod 1 výš).
-2. Že **skript z kroku 3 proběhl** a co napsal u ověření ID produktu.
-3. Že je uložený **webhook po uhrazení** a **URL po objednání** - a jestli
-   administrace adresu přijala celou včetně `&id_product={id_product}`
-   (některá políčka `&` neradi).
-4. Které **platební metody** jsou u produktu zapnuté.
+1. Že formulář **už není "Vyprodáno / Prodej skončil"**.
+2. Co napsal **skript** u ověření ID produktu.
+3. Že je uložený **webhook po uhrazení** i **URL po objednání** - a jestli
+   administrace adresu přijala celou včetně `&id_product={id_product}`.
+4. Které **platební metody** jsou u produktu zapnuté. (Jen karta, nebo i
+   převod? Mění to, jak často webhook dorazí dny po objednání.)
 5. Že proběhl `npx vercel --prod`.
+6. Výsledek kontroly z kroku 9, bodu 1 (má vrátit `404`).
 
-Pak už to jedu sám: ověřím na produkci, že se webhook bez tokenu neprozradí
-a s tokenem odmítne nezaplacenou objednávku, projdu scénáře z tvého zadání a
-výsledek doložím v GA4 a v Meta Events Manageru.
+---
+
+## Hranice měření, na rovinu
+
+**Čím prokazujeme, že doklad patří tomu prohlížeči.** Ověření existence,
+ceny a stáří dokladu je jen poslední síto; nese to **cookie**. Při vykreslení
+objednávkového formuláře server vyrobí 128bitové náhodné ID
+(`randomBytes(16)`) a pošle ho jako `fbc_checkout`: `HttpOnly`, `Secure`,
+`SameSite=Lax`, platnost 7 dní. Do prohlížeče se nikdy nedostane - skript na
+stránce ho nepřečte a v URL není. Spojit doklad s atribucí smí jedině
+požadavek, který tu cookie nese, a spojí ho **jen s tím jedním** nákupním
+procesem, který k ní patří. K tomu platí: jeden doklad patří nejvýš jednomu
+procesu (unikátní index `checkout_attribution_document_id_key`) a přihlásit se
+dá jen k dosud nepřihlášenému (`PATCH … &document_id=is.null`). Stav platby
+server prozradí jen tomu prohlížeči, kterému doklad patří.
+
+**Zbytkové riziko:** kdo má cizí cookie, má i cizí atribuci - jenže tu cookie
+musí nejdřív získat z cizího prohlížeče, a to už není "změna parametru v
+adrese". Co **ne**jde: zkoušet čísla dokladů, podstrčit cizí doklad svému
+procesu, ani zjistit, jestli někdo zaplatil.
+
+**Opakované odeslání odložených a neúspěšných konverzí.** ⚠️ **Žádný plánovač
+neexistuje a v produkci není nakonfigurovaný** - `vercel.json` v repozitáři
+není a cron nikde taky ne. Co funguje: každý kanál (GA4, Meta) se zabírá
+podmíněným UPDATE a znovu se zabrat dá ze stavu `pending`, `deferred` i
+`failed`. Znovu to rozjede kterákoli z těchto událostí: návrat kupující na
+děkovací stránku, další doručení webhooku ze SimpleShopu (jejich retry), nebo
+ruční zavolání adresy webhooku. **Řádek, kterého se nikdo nedotkne, zůstane
+`deferred` a nikam se neodešle.**
+
+**Uzavření nepropojených objednávek po 48 hodinách.** Pravidlo se vyhodnocuje
+**při odesílání, ne časovačem**: když se konverze zpracovává a je starší než
+48 hodin a atribuci pořád nemá, uzavře se jako `skipped_no_attribution`.
+Hranice je 48 h, protože GA4 Measurement Protocol odmítá události starší než
+72 h. Bez plánovače z předchozího odstavce to znamená: pokud už nic ten řádek
+nevyvolá, zůstane `deferred` napořád. Je to stav v databázi, ne ztracená
+tržba - autoritativní zdroj tržeb je SimpleShop a kolik objednávek skončilo
+bez atribuce, se kdykoli spočítá dotazem nad `conversion_events`.
+
+**Formulář ve stavu "Vyprodáno / Prodej skončil" falešné `begin_checkout`
+dělá.** ✅ Ověřeno dvakrát: v prohlížeči na produkci (`dataLayer` obsahuje
+`begin_checkout` s hodnotou 197 CZK, Meta pixel odpálí PageView +
+InitiateCheckout) a v Meta Events Manageru, kde je za období 6. 11. - 3. 12.
+**20 událostí "Přechod k zaplacení"** - a ani jedna objednávka, protože
+formulář objednat nejde. Událost se pálí při vykreslení formuláře, ne podle
+jeho obsahu. Krokem 1 tohohle návodu to zmizí samo. Kdyby prodej měl někdy
+skončit a stránka zůstat, je to potřeba vyřešit - teď ne.
+
+**Když se kupující nevrátí** (zavřela prohlížeč, platila na jiném zařízení,
+dokončila platbu z e-mailu jinde), spoj nevznikne a konverze se nikam
+neodešle. Identifikátory ani souhlas se nedomýšlejí. Podporovaná cesta, jak
+objednávku s atribucí spojit **ještě před platební bránou**, u SimpleShopu
+neexistuje: parametr `&param=` jejich skript do formuláře nikdy nepropíše,
+vlastní pole vyplňuje zákaznice, UUID ze zprávy pro prohlížeč SimpleShop
+nikde na serveru nevydává a webhook nemá podpis ani další proměnné.
