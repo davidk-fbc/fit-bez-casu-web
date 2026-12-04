@@ -47,6 +47,21 @@ import Script from "next/script";
 
 export const SIMPLESHOP_ORDER_STORAGE_KEY = "fbc-simpleshop-order";
 
+/**
+ * Vlastní událost, kterou si pojistka řekne o poslední aktualizaci
+ * atribuce.
+ *
+ * Proč to nejde udělat posluchačem `message` přímo v komponentě atribuce:
+ * pojistka volá `stopImmediatePropagation()`, což umlčí **všechny** další
+ * posluchače téže zprávy na `window` - včetně našich. Pojistka proto zprávu
+ * přepošle jako vlastní událost, a to ještě před tím, než původní zastaví.
+ *
+ * Je to poslední okamžik, kdy jsou cookies GA4 i Mety prokazatelně
+ * založené (kupující mezitím vyplnila celý formulář) a kdy jsme ještě na
+ * své stránce - hned potom okno odchází na platební bránu.
+ */
+export const SIMPLESHOP_ORDER_EVENT = "fbc:simpleshop-order";
+
 const GUARD_SCRIPT = `
 (function () {
   if (window.__fbcSimpleShopPurchaseGuard) return;
@@ -70,6 +85,15 @@ const GUARD_SCRIPT = `
       }
     } catch (error) {
       /* privátní režim nebo zakázané úložiště: blokace musí platit i tak */
+    }
+
+    // Poslední šance doplnit atribuci, než okno odejde na platební bránu.
+    // Posílá se jako vlastní událost, protože o řádek níž umlčíme všechny
+    // ostatní posluchače té původní zprávy.
+    try {
+      window.dispatchEvent(new CustomEvent(${JSON.stringify(SIMPLESHOP_ORDER_EVENT)}));
+    } catch (error) {
+      /* starší prohlížeč: blokace musí platit i tak */
     }
 
     event.stopImmediatePropagation();

@@ -119,10 +119,103 @@ const FBC_PATTERN = /^fb\.\d\.\d{10,16}\.[0-9A-Za-z_.-]{1,400}$/;
 const FBC_MAX_LENGTH = 512;
 
 export type StartDependencies = {
-  store: Pick<PurchaseStore, "createAttribution">;
+  store: Pick<
+    PurchaseStore,
+    "createAttribution" | "findAttributionByCheckout" | "updateAttributionIdentifiers"
+  >;
   /** Jen pro test; v produkci se bere skutečná hlavička. */
   now?: () => Date;
 };
+
+/**
+ * Co se smí dopsat do už založeného procesu.
+ *
+ * Pravidlo je jednoduché: **doplnit chybějící, nikdy nepřepsat platné**.
+ * Prohlížeč posílá snímek cookies opakovaně, protože GA4 a pixel je
+ * zakládají až po souhlasu; každý další snímek tedy může přinést něco
+ * navíc, ale nesmí odnést to, co už víme. Kdyby se cookie mezitím
+ * nepřečetla (jiný tab, chvilkové selhání), přišel by `null` - a ten by
+ * nám vymazal jedinou platnou hodnotu, kterou máme.
+ *
+ * Jediná výjimka je ODVOLANÝ SOUHLAS. Když kupující marketing odvolá, musí
+ * `fbp`, `fbc`, IP i user agent zmizet, i když tam platné jsou: souhlas je
+ * silnější než úplnost dat. Totéž pro analytiku a identifikátory GA4.
+ */
+function identifierPatch(
+  existing: AttributionRow,
+  candidate: {
+    ga_client_id: string | null;
+    ga_session_id: string | null;
+    fbp: string | null;
+    fbc: string | null;
+  },
+  consent: { analytics: boolean; marketing: boolean },
+  context: {
+    utm: Record<string, unknown>;
+    referrer: string | null;
+    landingPath: string | null;
+    userAgent: string | null;
+    ip: string | null;
+    now: Date;
+  },
+): Partial<AttributionRow> {
+  const patch: Partial<AttributionRow> = {};
+
+  /** Doplní jen do prázdného místa. */
+  const fill = <K extends keyof AttributionRow>(key: K, next: AttributionRow[K] | null) => {
+    if (next === null || next === undefined) return;
+    if (existing[key] !== null && existing[key] !== undefined) return;
+    patch[key] = next as AttributionRow[K];
+  };
+
+  /** Vymaže, co už nemá souhlas. */
+  const clear = <K extends keyof AttributionRow>(key: K) => {
+    if (existing[key] === null || existing[key] === undefined) return;
+    patch[key] = null as AttributionRow[K];
+  };
+
+  if (consent.analytics) {
+    fill("ga_client_id", candidate.ga_client_id);
+    fill("ga_session_id", candidate.ga_session_id);
+  } else {
+    clear("ga_client_id");
+    clear("ga_session_id");
+  }
+
+  if (consent.marketing) {
+    fill("fbp", candidate.fbp);
+    fill("fbc", candidate.fbc);
+    fill("client_user_agent", context.userAgent);
+    fill("client_ip", context.ip);
+  } else {
+    clear("fbp");
+    clear("fbc");
+    clear("client_user_agent");
+    clear("client_ip");
+  }
+
+  // UTM a referrer nejsou osobní údaje a souhlasem se neřídí ani při
+  // založení. Doplňují se, protože je prohlížeč umí dodat až z uložené
+  // vstupní stránky - na adrese objednávky už žádné nejsou.
+  fill("utm_source", text(context.utm.source, 200));
+  fill("utm_medium", text(context.utm.medium, 200));
+  fill("utm_campaign", text(context.utm.campaign, 200));
+  fill("utm_content", text(context.utm.content, 200));
+  fill("utm_term", text(context.utm.term, 200));
+  fill("referrer", context.referrer);
+  fill("landing_path", context.landingPath);
+
+  if (
+    existing.consent_analytics !== consent.analytics ||
+    existing.consent_marketing !== consent.marketing
+  ) {
+    patch.consent_analytics = consent.analytics;
+    patch.consent_marketing = consent.marketing;
+    patch.consent_recorded_at = context.now.toISOString();
+  }
+
+  return patch;
+}
 
 export async function handleCheckoutAttributionStart(
   request: Request,
@@ -148,17 +241,65 @@ export async function handleCheckoutAttributionStart(
   const utm = (body.utm ?? {}) as Record<string, unknown>;
   const now = (dependencies.now ?? (() => new Date()))();
 
-  const checkoutId = newCheckoutId();
-
-  await dependencies.store.createAttribution({
-    checkout_id: checkoutId,
-    product_key: productKey,
+  const candidate = {
     // Bez analytického souhlasu GA4 cookie vůbec nezakládá, takže tu
     // většinou nic nebude; kdyby přece, neukládá se to.
     ga_client_id: analytics ? identifier(body.ga_client_id, /^\d{1,20}\.\d{1,20}$/, 48) : null,
     ga_session_id: analytics ? identifier(body.ga_session_id, /^\d{1,20}$/, 24) : null,
     fbp: marketing ? identifier(body.fbp, FBP_PATTERN, FBP_MAX_LENGTH) : null,
     fbc: marketing ? identifier(body.fbc, FBC_PATTERN, FBC_MAX_LENGTH) : null,
+  };
+
+  // Meta páruje konverzi i podle IP a user agentu. Obojí je osobní údaj,
+  // takže se ukládá jen s marketingovým souhlasem a jen proto, aby se dal
+  // poslat do CAPI; po 30 dnech se maže (viz supabase/
+  // purchase_measurement.sql).
+  const userAgent = text(request.headers.get("user-agent"), 400);
+  const ip = text(request.headers.get("x-forwarded-for")?.split(",")[0], 60);
+
+  /**
+   * Druhý a další snímek téhož nákupního procesu.
+   *
+   * Prohlížeč posílá cookies opakovaně, dokud se neobjeví - a naposledy
+   * ještě ve chvíli objednání, těsně před odchodem na platební bránu. Nový
+   * proces se přitom zakládat nesmí: cookie by přepsala tu stávající a
+   * doklad by se pak spojil s prázdným procesem.
+   */
+  const existingCheckoutId = readCheckoutIdFromCookies(request.headers.get("cookie"));
+  if (existingCheckoutId) {
+    const existing = await dependencies.store.findAttributionByCheckout(existingCheckoutId);
+    // Jiný produkt nebo už přihlášený doklad znamená, že tohle je nový
+    // nákup: ten si zaslouží vlastní proces.
+    if (existing && existing.product_key === productKey && existing.document_id === null) {
+      const patch = identifierPatch(
+        existing,
+        candidate,
+        { analytics, marketing },
+        {
+          utm,
+          referrer: text(body.referrer, 300),
+          landingPath: text(body.landing_path, 300),
+          userAgent,
+          ip,
+          now,
+        },
+      );
+
+      if (Object.keys(patch).length > 0) {
+        await dependencies.store.updateAttributionIdentifiers(existingCheckoutId, patch);
+      }
+
+      // Cookie se nemění: je to pořád tentýž proces.
+      return jsonResponse({ ok: true, outcome: "updated" }, 200);
+    }
+  }
+
+  const checkoutId = newCheckoutId();
+
+  await dependencies.store.createAttribution({
+    checkout_id: checkoutId,
+    product_key: productKey,
+    ...candidate,
     utm_source: text(utm.source, 200),
     utm_medium: text(utm.medium, 200),
     utm_campaign: text(utm.campaign, 200),
@@ -169,12 +310,8 @@ export async function handleCheckoutAttributionStart(
     consent_analytics: analytics,
     consent_marketing: marketing,
     consent_recorded_at: now.toISOString(),
-    // Meta páruje konverzi i podle IP a user agentu. Obojí je osobní údaj,
-    // takže se ukládá jen s marketingovým souhlasem a jen proto, aby se dal
-    // poslat do CAPI; po 30 dnech se maže (viz supabase/
-    // purchase_measurement.sql).
-    client_user_agent: marketing ? text(request.headers.get("user-agent"), 400) : null,
-    client_ip: marketing ? text(request.headers.get("x-forwarded-for")?.split(",")[0], 60) : null,
+    client_user_agent: marketing ? userAgent : null,
+    client_ip: marketing ? ip : null,
     simpleshop_order_uuid: null,
     reported_value: null,
     reported_currency: null,
@@ -182,7 +319,9 @@ export async function handleCheckoutAttributionStart(
     document_linked_at: null,
   });
 
-  return jsonResponse({ ok: true }, 200, { "set-cookie": cookieHeaderValue(checkoutId) });
+  return jsonResponse({ ok: true, outcome: "created" }, 200, {
+    "set-cookie": cookieHeaderValue(checkoutId),
+  });
 }
 
 /**

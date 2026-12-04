@@ -16,6 +16,8 @@
  * cookie `_fbc` ještě neexistuje (pixel ji zakládá až se souhlasem).
  */
 
+import { EMPTY_LANDING_PARAMS, type LandingParams } from "@/lib/purchases/landing-params";
+
 /** Hodnota jedné cookie z `document.cookie`. */
 export function readCookie(cookieHeader: string, name: string): string | null {
   for (const part of cookieHeader.split(";")) {
@@ -100,9 +102,17 @@ export function collectCheckoutIdentifiers(input: {
   pathname: string;
   measurementId: string;
   now: number;
+  /**
+   * Co bylo v adrese na vstupní stránce. Na `/objednavka/…` už `fbclid`
+   * ani UTM nejsou, takže bez tohohle by každá objednávka z reklamy
+   * vypadala jako přímá návštěva. Adresa téhle stránky má přednost:
+   * kdyby někdo přišel s UTM rovnou sem, platí ta novější.
+   */
+  landing?: LandingParams | null;
 }): CheckoutIdentifiers {
   const params = new URLSearchParams(input.search);
-  const fbclid = params.get("fbclid")?.trim() || null;
+  const landing = input.landing ?? EMPTY_LANDING_PARAMS;
+  const fbclid = params.get("fbclid")?.trim() || landing.fbclid;
   const cookieFbc = readCookie(input.cookieHeader, "_fbc");
 
   const limit = (value: string | null, max: number) => {
@@ -129,11 +139,11 @@ export function collectCheckoutIdentifiers(input: {
     gaSessionId: parseGaSessionId(readCookie(input.cookieHeader, gaSessionCookieName(input.measurementId))),
     fbp: whole(readCookie(input.cookieHeader, "_fbp"), 128),
     fbc: whole(cookieFbc ?? (fbclid ? buildFbcFromFbclid(fbclid, input.now) : null), 512),
-    utmSource: limit(params.get("utm_source"), 200),
-    utmMedium: limit(params.get("utm_medium"), 200),
-    utmCampaign: limit(params.get("utm_campaign"), 200),
-    utmContent: limit(params.get("utm_content"), 200),
-    utmTerm: limit(params.get("utm_term"), 200),
+    utmSource: limit(params.get("utm_source") ?? landing.utmSource, 200),
+    utmMedium: limit(params.get("utm_medium") ?? landing.utmMedium, 200),
+    utmCampaign: limit(params.get("utm_campaign") ?? landing.utmCampaign, 200),
+    utmContent: limit(params.get("utm_content") ?? landing.utmContent, 200),
+    utmTerm: limit(params.get("utm_term") ?? landing.utmTerm, 200),
     // Jen origin a cestu: query string odkazujícího webu může nést cokoli.
     referrer: limit(input.referrer ? input.referrer.split("?")[0] : null, 300),
     landingPath: limit(input.pathname, 300),

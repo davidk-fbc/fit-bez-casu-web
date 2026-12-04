@@ -149,6 +149,33 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
     },
 
     /**
+     * Doplní do už založeného procesu identifikátory, které v prohlížeči
+     * vznikly až po jeho založení.
+     *
+     * GA4 i pixel Mety zakládají své cookies až po `consent update`, tedy
+     * o kus později, než se kupující poprvé podívá na formulář. Bez tohohle
+     * doplnění by proces prvního návštěvníka zůstal navždy prázdný a
+     * konverze by se neodeslala - přesně to se stalo u dokladu 13525438.
+     *
+     * Filtr `document_id=is.null` je tu schválně: jakmile proces svůj
+     * doklad má, konverze už mohla odejít a měnit pod ní atribuci by
+     * znamenalo vést jinou hodnotu, než jaká se skutečně odeslala.
+     *
+     * Vrací, jestli nějaká řádka patch přijala.
+     */
+    async updateAttributionIdentifiers(
+      checkoutId: string,
+      patch: Partial<Omit<AttributionRow, "checkout_id" | "created_at" | "product_key">>,
+    ): Promise<boolean> {
+      const rows = await request<unknown[]>(
+        "updateAttributionIdentifiers",
+        `/checkout_attribution?checkout_id=eq.${encodeURIComponent(checkoutId)}&document_id=is.null`,
+        { method: "PATCH", body: patch, prefer: "return=representation" },
+      );
+      return Array.isArray(rows) && rows.length > 0;
+    },
+
+    /**
      * Přihlásí doklad k nákupnímu procesu. Jen když ten proces ještě žádný
      * doklad nemá - jedno otevření formuláře nemůže postupně "sebrat" dva
      * doklady, a unikátní index na `document_id` zajistí, že jeden doklad

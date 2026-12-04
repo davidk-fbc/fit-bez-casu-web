@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { GoogleTagManager } from "@next/third-parties/google";
 import { ConsentMode } from "@/components/analytics/consent-mode";
+import { LandingParams } from "@/components/analytics/landing-params";
 import { SimpleShopPurchaseGuard } from "@/components/analytics/simpleshop-purchase-guard";
 import { CtaTracking } from "@/components/analytics/cta-tracking";
 import { ConsentProvider } from "@/components/consent/consent-provider";
@@ -77,6 +78,9 @@ export default function RootLayout({
         <JsonLd data={[getOrganizationSchema(), getWebSiteSchema()]} />
         <ConsentProvider>
           {children}
+          {/* Drží fbclid a UTM ze vstupní stránky, kde jediné jsou v adrese,
+              až k objednávce, kde se pořizuje snímek atribuce. */}
+          <LandingParams />
           <ConsentMode />
           <CtaTracking />
           <ConsentBanner />

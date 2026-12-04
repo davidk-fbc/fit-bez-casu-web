@@ -39,6 +39,7 @@ import {
   gaSessionCookieName,
   readCookie,
 } from "./browser-identifiers";
+import { mergeLandingParams, readLandingParamsFromSearch, EMPTY_LANDING_PARAMS } from "./landing-params";
 import type { PurchaseConfig } from "./config";
 import { GA4_MEASUREMENT_ID, META_PIXEL_ID } from "./measurement-ids";
 import type { AttributionRow, Channel, ChannelStatus, PurchaseStore } from "./store";
@@ -113,6 +114,18 @@ function createFakeStore() {
       // created_at dává databáze. Je to kotva, proti které se měří, jestli
       // doklad nevznikl dřív než nákupní proces.
       attributions.set(row.checkout_id, { created_at: new Date().toISOString(), ...row });
+    },
+
+    // V databázi je to PATCH s filtrem `document_id=is.null`: jakmile proces
+    // svůj doklad má, konverze už mohla odejít a atribuce se pod ní nemění.
+    async updateAttributionIdentifiers(
+      checkoutId: string,
+      patch: Partial<Omit<AttributionRow, "checkout_id" | "created_at" | "product_key">>,
+    ) {
+      const row = attributions.get(checkoutId);
+      if (!row || row.document_id !== null) return false;
+      Object.assign(row, patch);
+      return true;
     },
 
     async linkDocument(
@@ -1973,4 +1986,259 @@ test("PURCHASE 59: pětidílné _fbp projde z cookie až do payloadu pro Metu be
   );
   const userData = (payload.data[0] as Record<string, unknown>).user_data as Record<string, unknown>;
   assert.equal(userData.fbp, peticlenne);
+});
+
+// ---------------------------------------------------------------------
+// 18. Průběžné doplňování atribuce
+//
+// Doklad 13525438 (první zákaznice z čistého prohlížeče) skončil s
+// procesem, ve kterém nebyl ani jeden identifikátor: souhlas padl těsně
+// před snímkem a GA4 ani pixel ještě nestihly založit cookies. Snímek se
+// proto pořizuje opakovaně a tahle sekce hlídá, že doplňování nic
+// nerozbije.
+
+async function startCall(
+  store: ReturnType<typeof createFakeStore>,
+  body: Record<string, unknown>,
+  cookie?: string,
+) {
+  const response = await handleCheckoutAttributionStart(
+    new Request("https://web.fitbezcasu.cz/api/checkout-attribution", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "user-agent": "Mozilla/5.0",
+        "x-forwarded-for": "203.0.113.9",
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify({
+        product_key: "vanocni-kucharka",
+        consent: { analytics: true, marketing: true },
+        ...body,
+      }),
+    }),
+    { store },
+  );
+
+  const setCookie = response.headers.get("set-cookie");
+  const match = setCookie ? new RegExp(`${CHECKOUT_COOKIE_NAME}=([0-9a-f]{32})`).exec(setCookie) : null;
+  return {
+    response,
+    payload: (await response.json()) as Record<string, unknown>,
+    checkoutId: match ? match[1] : null,
+    setCookie,
+  };
+}
+
+test("PURCHASE 60: cookies, které vzniknou až po založení procesu, se do něj doplní", async () => {
+  const store = createFakeStore();
+
+  // 1. První snímek z čistého prohlížeče: souhlas je, ale GA4 ani pixel
+  //    ještě žádnou cookie nezaložily. Přesně tahle chvíle připravila
+  //    doklad 13525438 o obě konverze.
+  const first = await startCall(store, {});
+  assert.equal(first.payload.outcome, "created");
+  assert.ok(first.checkoutId, "první snímek zakládá proces a vrací cookie");
+  assert.equal(store.attributions.size, 1);
+
+  const created = store.attributions.get(first.checkoutId!)!;
+  assert.equal(created.ga_client_id, null);
+  assert.equal(created.fbp, null);
+
+  // 2. O chvíli později cookies existují. Prohlížeč pošle snímek znovu, a
+  //    to i s cookie procesu.
+  const second = await startCall(
+    store,
+    {
+      ga_client_id: "1796338011.1796338011",
+      ga_session_id: "1796338011",
+      fbp: "fb.1.1796381326258.1116263150.AQEAAQMB",
+    },
+    `${CHECKOUT_COOKIE_NAME}=${first.checkoutId}`,
+  );
+
+  assert.equal(second.payload.outcome, "updated");
+  assert.equal(second.setCookie, null, "tentýž proces nedostává novou cookie");
+  assert.equal(store.attributions.size, 1, "doplnění nesmí založit druhý proces");
+
+  const filled = store.attributions.get(first.checkoutId!)!;
+  assert.equal(filled.ga_client_id, "1796338011.1796338011");
+  assert.equal(filled.ga_session_id, "1796338011");
+  assert.equal(filled.fbp, "fb.1.1796381326258.1116263150.AQEAAQMB");
+  assert.equal(filled.client_ip, "203.0.113.9");
+  assert.equal(filled.document_id, null);
+});
+
+test("PURCHASE 61: pozdější prázdný snímek nepřepíše, co už víme", async () => {
+  const store = createFakeStore();
+  const first = await startCall(store, {
+    ga_client_id: "1796338011.1796338011",
+    fbp: "fb.1.1796338011000.1116263150",
+    utm: { source: "facebook", medium: "paid" },
+  });
+  const cookie = `${CHECKOUT_COOKIE_NAME}=${first.checkoutId}`;
+
+  // Jiný tab, chvilkové selhání čtení cookies - prostě přijde prázdno.
+  // Useknutá atribuce je horší než žádný další snímek.
+  await startCall(store, { ga_client_id: null, fbp: null, utm: {} }, cookie);
+
+  const row = store.attributions.get(first.checkoutId!)!;
+  assert.equal(row.ga_client_id, "1796338011.1796338011");
+  assert.equal(row.fbp, "fb.1.1796338011000.1116263150");
+  assert.equal(row.utm_source, "facebook");
+
+  // Hodnota, která doteď chyběla, se ale doplnit smí.
+  await startCall(store, { ga_session_id: "1796338011" }, cookie);
+  assert.equal(store.attributions.get(first.checkoutId!)!.ga_session_id, "1796338011");
+});
+
+test("PURCHASE 62: odvolaný souhlas identifikátory smaže, i když jsou platné", async () => {
+  const store = createFakeStore();
+  const first = await startCall(store, {
+    ga_client_id: "1796338011.1796338011",
+    ga_session_id: "1796338011",
+    fbp: "fb.1.1796338011000.1116263150",
+    fbc: "fb.1.1796338011000.AbCdEf-123_456",
+  });
+  const cookie = `${CHECKOUT_COOKIE_NAME}=${first.checkoutId}`;
+  assert.equal(store.attributions.get(first.checkoutId!)!.client_ip, "203.0.113.9");
+
+  // Kupující otevře nastavení a marketing odvolá. Souhlas je silnější než
+  // úplnost dat: Meta nesmí dostat nic, čím by ji spárovala.
+  await startCall(store, { consent: { analytics: true, marketing: false } }, cookie);
+
+  const afterMarketing = store.attributions.get(first.checkoutId!)!;
+  assert.equal(afterMarketing.fbp, null);
+  assert.equal(afterMarketing.fbc, null);
+  assert.equal(afterMarketing.client_ip, null, "IP je osobní údaj");
+  assert.equal(afterMarketing.client_user_agent, null);
+  assert.equal(afterMarketing.consent_marketing, false);
+  assert.equal(afterMarketing.ga_client_id, "1796338011.1796338011", "analytika souhlas má dál");
+
+  await startCall(store, { consent: { analytics: false, marketing: false } }, cookie);
+  const afterAnalytics = store.attributions.get(first.checkoutId!)!;
+  assert.equal(afterAnalytics.ga_client_id, null);
+  assert.equal(afterAnalytics.ga_session_id, null);
+  assert.equal(afterAnalytics.consent_analytics, false);
+  assert.equal(store.attributions.size, 1, "odvolání souhlasu nezakládá nový proces");
+});
+
+test("PURCHASE 63: proces, který už má doklad, se nedoplňuje - další nákup dostane vlastní", async () => {
+  const store = createFakeStore();
+  const linked = attributionFor(store, { fbp: null });
+  const cookie = `${CHECKOUT_COOKIE_NAME}=${linked.checkout_id}`;
+
+  const again = await startCall(store, { fbp: "fb.1.1796381326258.1116263150.AQEAAQMB" }, cookie);
+
+  assert.equal(again.payload.outcome, "created");
+  assert.ok(again.checkoutId, "nový nákup potřebuje vlastní proces");
+  assert.notEqual(again.checkoutId, linked.checkout_id);
+  assert.equal(
+    store.attributions.get(linked.checkout_id)!.fbp,
+    null,
+    "pod odeslanou konverzí se atribuce nemění",
+  );
+  assert.equal(store.attributions.size, 2);
+});
+
+test("PURCHASE 64: fbclid a UTM ze vstupní stránky dojdou až k objednávce", async () => {
+  // Reklama přistane na prodejní stránce; na /objednavka/… už v adrese nic není.
+  const landing = readLandingParamsFromSearch(
+    "?fbclid=IwAR2abcDEF-ghi_JKL.mno&utm_source=facebook&utm_medium=paid&utm_campaign=vanoce",
+  );
+  assert.equal(landing.fbclid, "IwAR2abcDEF-ghi_JKL.mno");
+  assert.equal(landing.utmSource, "facebook");
+
+  const identifiers = collectCheckoutIdentifiers({
+    cookieHeader: "",
+    search: "",
+    referrer: "https://web.fitbezcasu.cz/kucharky/vanocni-kucharka",
+    pathname: "/objednavka/vanocni-kucharka",
+    measurementId: GA4_MEASUREMENT_ID,
+    now: 1796381326258,
+    landing,
+  });
+
+  // Přesně tvar, který Meta dokumentuje: fb.1.<čas>.<fbclid>.
+  assert.equal(identifiers.fbc, "fb.1.1796381326258.IwAR2abcDEF-ghi_JKL.mno");
+  assert.equal(identifiers.utmSource, "facebook");
+  assert.equal(identifiers.utmCampaign, "vanoce");
+
+  // Cookie pixelu má přednost před skládáním z fbclid.
+  const withCookie = collectCheckoutIdentifiers({
+    cookieHeader: "_fbc=fb.1.1796338011000.zCookie_123",
+    search: "",
+    referrer: "",
+    pathname: "/objednavka/vanocni-kucharka",
+    measurementId: GA4_MEASUREMENT_ID,
+    now: 1796381326258,
+    landing,
+  });
+  assert.equal(withCookie.fbc, "fb.1.1796338011000.zCookie_123");
+
+  // Adresa téhle stránky přebíjí zapamatovanou kampaň.
+  const direct = collectCheckoutIdentifiers({
+    cookieHeader: "",
+    search: "?utm_source=newsletter",
+    referrer: "",
+    pathname: "/objednavka/vanocni-kucharka",
+    measurementId: GA4_MEASUREMENT_ID,
+    now: 1796381326258,
+    landing,
+  });
+  assert.equal(direct.utmSource, "newsletter");
+  assert.equal(direct.utmCampaign, "vanoce", "co v adrese není, zůstává ze vstupu");
+
+  // Nesmysl v adrese se nepřenáší a nic se nedoplňuje.
+  assert.equal(readLandingParamsFromSearch("?fbclid=" + "x".repeat(401)).fbclid, null);
+  assert.equal(readLandingParamsFromSearch("").fbclid, null);
+  assert.deepEqual(mergeLandingParams(landing, EMPTY_LANDING_PARAMS), landing);
+});
+
+test("PURCHASE 65: doplněná atribuce doručí konverzi právě jednou", async () => {
+  const webhook = createWebhookHarness();
+  // Proces prvního návštěvníka: souhlas má, identifikátory zatím ne.
+  unlinkedCheckout(webhook.store, {
+    ga_client_id: null,
+    ga_session_id: null,
+    fbp: null,
+    client_ip: null,
+    client_user_agent: null,
+  });
+
+  // 1. Webhook o úhradě dorazí dřív, než se kupující vrátí.
+  await webhook.call();
+  assert.equal(webhook.store.conversions.get(777)?.ga4_status, "deferred");
+
+  // 2. Mezitím se v prohlížeči objeví cookies a snímek je doplní.
+  const updated = await startCall(
+    webhook.store,
+    { ga_client_id: "1796338011.1796338011", fbp: "fb.1.1796381326258.1116263150.AQEAAQMB" },
+    CHECKOUT_COOKIE,
+  );
+  assert.equal(updated.payload.outcome, "updated");
+  assert.equal(webhook.store.attributions.size, 1);
+
+  // 3. Návrat na děkovací stránku: konverze odejde, a to s tím, co se
+  //    doplnilo - právě o tohle celé doplňování jde.
+  const order = createOrderHarness({ store: webhook.store });
+  const linked = await order.link({ document_id: "777" }, CHECKOUT_COOKIE);
+  assert.equal(linked.body.ok, true);
+  assert.equal(order.ga4Sent.length, 1);
+  assert.equal(order.metaSent.length, 1);
+  assert.equal(order.ga4Sent[0].clientId, "1796338011.1796338011");
+  assert.equal(order.metaSent[0].fbp, "fb.1.1796381326258.1116263150.AQEAAQMB");
+
+  // 4. Další snímek, další načtení stránky ani další webhook nic nepřidají.
+  await startCall(
+    webhook.store,
+    { ga_client_id: "1796338011.1796338011", fbp: "fb.1.1796381326258.1116263150.AQEAAQMB" },
+    CHECKOUT_COOKIE,
+  );
+  await order.link({ document_id: "777" }, CHECKOUT_COOKIE);
+  await webhook.call();
+  assert.equal(order.ga4Sent.length, 1, "právě jedna konverze v GA4");
+  assert.equal(order.metaSent.length, 1, "právě jedna konverze v Metě");
+  assert.deepEqual(webhook.ga4Sent, []);
+  assert.equal(webhook.store.conversions.size, 1);
 });
