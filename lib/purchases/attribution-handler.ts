@@ -132,6 +132,12 @@ export type StartDependencies = {
   now?: () => Date;
 };
 
+/**
+ * Čerstvě založený proces z pohledu `storeOrderUuid`: ještě nemá doklad
+ * ani UUID, takže se o zápisu rozhoduje jen podle obsahu zprávy.
+ */
+const EMPTY_ORDER_STATE = { document_id: null, simpleshop_order_uuid: null };
+
 /** Tvar UUID objednávky, jak ho posílá SimpleShop. Celé, nebo vůbec. */
 const ORDER_UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -423,6 +429,19 @@ export async function handleCheckoutAttributionStart(
     document_id: null,
     document_linked_at: null,
   });
+
+  // I čerstvě založený proces může rovnou nést objednávku: cookie se
+  // mohla cestou ztratit, nebo kupující kupuje podruhé a ta předchozí už
+  // svůj doklad má. Zapisuje se stejnou cestou jako jinde, takže platí
+  // tytéž kontroly i konflikty.
+  await storeOrderUuid(
+    checkoutId,
+    { ...EMPTY_ORDER_STATE, checkout_id: checkoutId } as AttributionRow,
+    body.order,
+    rule,
+    dependencies,
+    now,
+  );
 
   return jsonResponse({ ok: true, outcome: "created" }, 200, {
     "set-cookie": cookieHeaderValue(checkoutId),

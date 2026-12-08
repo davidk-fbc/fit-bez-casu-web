@@ -2640,3 +2640,19 @@ test("PURCHASE 76: doprocesování spojí objednávku, kterou webhook zastihl d�
   assert.equal(ga4Sent.length, 1);
   assert.equal(metaSent.length, 1);
 });
+
+test("PURCHASE 77: objednávka se uloží i k procesu, který vzniká až tím beaconem", async () => {
+  // Cookie se cestou ztratila, nebo kupující kupuje podruhé. Proces
+  // vzniká až teď - a UUID objednávky se k němu stejně dostane.
+  const store = createFakeStore();
+  const created = await startCheckout(store, { order: { uuid: ORDER_UUID, value: 197, currency: "CZK" } });
+  const checkoutId = (created.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+
+  assert.equal(store.attributions.get(checkoutId)?.simpleshop_order_uuid, ORDER_UUID);
+  assert.equal(store.attributions.get(checkoutId)?.document_id, null);
+
+  // Cizí UUID už nárokované jiným procesem si nový proces nevezme.
+  const second = await startCheckout(store, { order: { uuid: ORDER_UUID, value: 197, currency: "CZK" } });
+  const secondId = (second.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+  assert.equal(store.attributions.get(secondId)?.simpleshop_order_uuid, null);
+});
