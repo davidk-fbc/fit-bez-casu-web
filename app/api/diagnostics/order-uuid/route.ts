@@ -1,6 +1,6 @@
 import { jsonResponse, readJsonBody } from "@/lib/http/subscribe-request";
 import { loadPurchaseConfig, PurchaseConfigError } from "@/lib/purchases/config";
-import { fetchSimpleShopDocument } from "@/lib/purchases/simpleshop-client";
+import { fetchSimpleShopDocument, fetchSimpleShopDocumentRaw } from "@/lib/purchases/simpleshop-client";
 import { createPurchaseStore } from "@/lib/purchases/store";
 
 /**
@@ -63,13 +63,31 @@ export async function POST(request: Request) {
   const document = await fetchSimpleShopDocument(rawDocumentId, config.simpleShop);
   if (!document) return jsonResponse({ ok: false, error: "unknown_document" }, 404);
 
+  // Kde se UUID v odpovědi vyskytuje, jestli vůbec. Ven jdou jen názvy
+  // polí - nikdy jejich obsah, takže se tudy nedá přečíst ani adresa
+  // stavu objednávky, ani poznámka, ani cokoli o kupující.
+  const raw = (await fetchSimpleShopDocumentRaw(rawDocumentId, config.simpleShop)) as Record<string, unknown> | null;
+  const needle = storedUuid.toLowerCase();
+  const bare = needle.replace(/-/g, "");
+  const fieldsWithUuid: string[] = [];
+  const nonEmptyTextFields: string[] = [];
+
+  for (const [key, value] of Object.entries(raw ?? {})) {
+    const serialized = JSON.stringify(value ?? "").toLowerCase();
+    if (serialized.includes(needle) || (bare.length === 32 && serialized.includes(bare))) fieldsWithUuid.push(key);
+    if (typeof value === "string" && value.trim().length > 0) nonEmptyTextFields.push(key);
+  }
+
   return jsonResponse(
     {
       ok: true,
       document_id: document.id,
       order_number_present: document.orderNumber !== null,
-      uuid_found: document.orderUuid !== null,
+      uuid_found_in_order_status_url: document.orderUuid !== null,
       uuid_matches: document.orderUuid !== null && document.orderUuid === storedUuid,
+      order_status_url_present: typeof raw?.url_simpleshop_order_status === "string" && raw.url_simpleshop_order_status.trim().length > 0,
+      fields_containing_uuid: fieldsWithUuid,
+      non_empty_text_fields: nonEmptyTextFields,
     },
     200,
   );

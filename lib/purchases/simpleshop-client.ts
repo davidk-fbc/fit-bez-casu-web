@@ -167,6 +167,23 @@ export function parseSimpleShopDocument(value: unknown): SimpleShopDocument | nu
   };
 }
 
+/**
+ * DOČASNÉ. Nezpracovaná odpověď API pro jeden doklad, aby se dalo zjistit,
+ * jestli se UUID objednávky v odpovědi vůbec někde vyskytuje. Používá to
+ * jen app/api/diagnostics/order-uuid a zmizí to spolu s ní.
+ */
+export async function fetchSimpleShopDocumentRaw(
+  documentId: string,
+  config: PurchaseConfig["simpleShop"],
+): Promise<unknown> {
+  try {
+    return await callSimpleShopApi(`/invoice/${encodeURIComponent(documentId)}/`, config);
+  } catch (error) {
+    if (error instanceof SimpleShopApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 /** `null` znamená "takový doklad neexistuje" (HTTP 404), ne "nevíme". */
 export async function fetchSimpleShopDocument(
   documentId: string,
