@@ -231,5 +231,85 @@ export async function GET(request: Request) {
     );
   }
 
+  // 7. Denní rozpad. Den bez jediného požadavku při zapnuté blokaci IP
+  // znamená, že se k Brevo nedostalo nic - a Brevo o tom nemá záznam.
+  if (step === "daily") {
+    const days = Math.min(Math.max(Number(url.searchParams.get("days") ?? "60"), 1), 365);
+    const result = await brevoGet(
+      `/smtp/statistics/reports?startDate=${day(-days)}&endDate=${day(0)}&limit=400`,
+      apiKey,
+    );
+    const reports = asRecord(result.body).reports;
+    const list = Array.isArray(reports) ? reports : [];
+    const rows = list
+      .map((entry) => asRecord(entry))
+      .filter((entry) => Number(entry.requests ?? 0) > 0)
+      .map((entry) => ({
+        date: String(entry.date ?? ""),
+        requests: Number(entry.requests ?? 0),
+        delivered: Number(entry.delivered ?? 0),
+        failed: Number(entry.hardBounces ?? 0) + Number(entry.softBounces ?? 0) + Number(entry.blocked ?? 0) + Number(entry.error ?? 0),
+      }));
+    return jsonResponse({ ok: result.status === 200, status: result.status, days, dnyWithTraffic: rows }, 200);
+  }
+
+  // 8. Doručení posledního dne jmenovitě, ať je vidět, že obě dnešní
+  // zprávy opravdu dorazily. Z adresy jen doména.
+  if (step === "recent") {
+    const result = await brevoGet(
+      `/smtp/emailEventReport?limit=20&offset=0&startDate=${day(-1)}&endDate=${day(0)}&event=delivered`,
+      apiKey,
+    );
+    const events = asRecord(result.body).events;
+    const list = Array.isArray(events) ? events : [];
+    return jsonResponse(
+      {
+        ok: result.status === 200,
+        delivered: list.map((entry) => {
+          const record = asRecord(entry);
+          return {
+            date: String(record.date ?? "").slice(0, 19),
+            subject: String(record.subject ?? "").slice(0, 70),
+            domain: typeof record.email === "string" ? mask(record.email) : "[adresa]",
+          };
+        }),
+      },
+      200,
+    );
+  }
+
+  // 9. Odkaz na PDF ze šablony. Čte se ze serveru, tedy bez přihlášení:
+  // co projde tady, projde i kupující, která žádný Google účet nemá.
+  if (step === "links") {
+    const checks = [];
+    for (const magnetId of LEAD_MAGNET_IDS) {
+      let templateId = 0;
+      try {
+        templateId = getMagnetTemplateId(magnetId);
+      } catch {
+        checks.push({ magnetId, link: "", status: 0, error: "template_id_missing" });
+        continue;
+      }
+      const template = await brevoGet(`/smtp/templates/${templateId}`, apiKey);
+      const html = typeof asRecord(template.body).htmlContent === "string" ? String(asRecord(template.body).htmlContent) : "";
+      const link = templateLinks(html).find((href) => /drive\.google|\.pdf/.test(href)) ?? "";
+      if (!link) {
+        checks.push({ magnetId, link: "", status: 0, error: "no_pdf_link" });
+        continue;
+      }
+      let status = 0;
+      let landing = "";
+      try {
+        const probe = await fetch(link, { redirect: "follow", signal: AbortSignal.timeout(20_000) });
+        status = probe.status;
+        landing = new URL(probe.url).host;
+      } catch {
+        status = -1;
+      }
+      checks.push({ magnetId, link, status, landing });
+    }
+    return jsonResponse({ ok: checks.every((c) => c.status === 200), checks }, 200);
+  }
+
   return jsonResponse({ ok: false, error: "unknown_step" }, 200);
 }
