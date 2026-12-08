@@ -645,6 +645,8 @@ select string_agg(line, E'\n' order by ord desc) as kontrola from (
     || ' | cesta ' || coalesce((select string_agg(w.outcome || '-' || coalesce(w.detail, 'x'), '+' order by w.received_at)
          from webhook_deliveries w where w.document_id = c.document_id and w.event = 'link_by_uuid'), 'bez zapisu')
     || ' | dekovaci ' || (select count(*)::text from webhook_deliveries w where w.document_id = c.document_id and w.event = 'link')
+    || ' | webhook log ' || coalesce((select string_agg(to_char(w.received_at, 'HH24:MI:SS') || '-' || w.outcome, '+' order by w.received_at)
+         from webhook_deliveries w where w.document_id = c.document_id and w.event = 'paid'), 'chybi')
     || ' | souhlas a' || coalesce(a.consent_analytics::text, '?') || '-m' || coalesce(a.consent_marketing::text, '?')
     || ' | utm ' || coalesce(a.utm_source, '-') || '.' || coalesce(a.utm_medium, '-') || '.' || coalesce(a.utm_campaign, '-')
     || ' | ' || (case when a.ga_client_id is null then 'ga0' else 'ga1' end)
@@ -671,6 +673,11 @@ select string_agg(line, E'\n' order by ord desc) as kontrola from (
 | `no_uuid-uuid_missing` | Doklad `X_vfjcssoid` nenesl. Tohle je ta porucha, na kterou se čeká. |
 | `no_candidate-uuid_present` | UUID přišlo, ale žádný proces si ho nenárokoval - neprošel beacon. |
 | `bez zapisu` | Doklad je starší než tahle diagnostika (před 8. 12. 2026). |
+
+`webhook log` je přijetí webhooku: čas a `accepted` u prvního doručení,
+`repeat` u dalších, `rejected:<důvod>` u neověřeného dokladu. `dupl`
+hlídá dvě konverze na jedno číslo dokladu; z prohlížeče druhý purchase
+vzniknout nemůže, protože pojistka zprávu SimpleShopu zahazuje.
 
 ### Co z databáze zjistit nejde
 
