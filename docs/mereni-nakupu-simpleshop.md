@@ -607,10 +607,13 @@ Konverze pořád vzniká výhradně z webhooku po uhrazení, nikdy z objednání
 - Doprocesování zkusí spoj znovu, kdyby webhook dorazil dřív než UUID.
 - Diagnostika: `event = 'order_uuid'` (`stored`, `kept_first`,
   `already_stored`, `conflict`, `bad_uuid`, `order_mismatch`,
-  `too_many_attempts`, `not_applied`) a `event = 'link_by_uuid'`
-  (`linked`, `no_candidate`, `product_mismatch`, `conflict`).
+  `too_many_attempts`, `not_applied`) a `event = 'link_by_uuid'`, kde se
+  zapisuje **každý** výsledek včetně `no_uuid` a `already_linked` -
+  jinak by se nepoznalo, jestli doklad přišel bez UUID, nebo jestli
+  spoj stihla dřív návratová stránka. `detail` nese `uuid_present`,
+  nebo `uuid_missing`; samo UUID se do logu nezapisuje.
 
-Hlídají to testy PURCHASE 70 až 76.
+Hlídají to testy PURCHASE 70 až 79.
 
 ### Co atribuci pořád ztratí
 
@@ -620,3 +623,58 @@ Hlídají to testy PURCHASE 70 až 76.
 - SimpleShop přestane `X_vfjcssoid` vydávat.
 - Kupující si otevře formulář v jednom prohlížeči a zaplatí v jiném, aniž
   by beacon prošel.
+
+## Kontrola zaplacené objednávky (8. 12. 2026)
+
+Jeden dotaz, který o posledních třech dokladech řekne všechno, co jde o
+měření zjistit z databáze. Spouští se v SQL editoru Supabase, jen čte.
+Osobní údaje nevybírá - žádný e-mail, IP ani user agent.
+
+```sql
+select string_agg(line, E'\n' order by ord desc) as kontrola from (
+  select c.created_at as ord,
+    'doklad ' || c.document_id
+    || ' | zapl ' || coalesce(to_char(c.paid_at, 'DD.MM'), '-')
+    || ' | webhook ' || to_char(c.created_at, 'DD.MM HH24:MI:SS')
+    || ' | ' || c.value::text || c.currency
+    || ' | tx ' || coalesce(c.transaction_id, '-')
+    || ' | test ' || c.is_test::text
+    || ' | proces ' || (case when c.attribution_checkout_id is null then 'NENI' else 'ano' end)
+    || ' | uuid ' || (case when a.simpleshop_order_uuid is null then 'NE' else 'ano' end)
+    || ' | spojeno ' || coalesce(to_char(a.document_linked_at, 'DD.MM HH24:MI:SS'), '-')
+    || ' | cesta ' || coalesce((select string_agg(w.outcome || '-' || coalesce(w.detail, 'x'), '+' order by w.received_at)
+         from webhook_deliveries w where w.document_id = c.document_id and w.event = 'link_by_uuid'), 'bez zapisu')
+    || ' | dekovaci ' || (select count(*)::text from webhook_deliveries w where w.document_id = c.document_id and w.event = 'link')
+    || ' | souhlas a' || coalesce(a.consent_analytics::text, '?') || '-m' || coalesce(a.consent_marketing::text, '?')
+    || ' | utm ' || coalesce(a.utm_source, '-') || '.' || coalesce(a.utm_medium, '-') || '.' || coalesce(a.utm_campaign, '-')
+    || ' | ' || (case when a.ga_client_id is null then 'ga0' else 'ga1' end)
+              || (case when a.fbp is null then ' fbp0' else ' fbp1' end)
+              || (case when a.fbc is null then ' fbc0' else ' fbc1' end)
+    || ' | ga4 ' || c.ga4_status || coalesce(' +' || extract(epoch from (c.ga4_sent_at - c.created_at))::int::text || 's', '')
+    || ' | meta ' || c.meta_status || coalesce(' +' || extract(epoch from (c.meta_sent_at - c.created_at))::int::text || 's', '')
+    || ' | dupl ' || (select count(*)::text from conversion_events d where d.transaction_id = c.transaction_id)
+    as line
+  from conversion_events c
+  left join checkout_attribution a on a.checkout_id = c.attribution_checkout_id
+  order by c.created_at desc
+  limit 3
+) q;
+```
+
+### Jak se čte `cesta`
+
+| Co je v logu | Co to znamená |
+| --- | --- |
+| `linked-uuid_present` | Spojil server podle UUID. Prohlížeč u toho být nemusel. |
+| `already_linked-uuid_present` + `dekovaci` > 0 | Stihla to dřív návratová stránka. |
+| `already_linked-…` bez `dekovaci` | Spojilo předchozí doručení webhooku nebo doprocesování. |
+| `no_uuid-uuid_missing` | Doklad `X_vfjcssoid` nenesl. Tohle je ta porucha, na kterou se čeká. |
+| `no_candidate-uuid_present` | UUID přišlo, ale žádný proces si ho nenárokoval - neprošel beacon. |
+| `bez zapisu` | Doklad je starší než tahle diagnostika (před 8. 12. 2026). |
+
+### Co z databáze zjistit nejde
+
+`paid_at` je jen datum. SimpleShop v dokladu vydává `date_paid` bez času,
+takže "čas od úhrady" se měří od **přijetí webhooku**, ne od zaplacení;
+rozdíl mezi tím, kdy kupující zaplatila a kdy webhook dorazil, databáze
+nezná. Z vlastního webhooku je v logu `event = 'paid'`.

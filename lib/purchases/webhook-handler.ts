@@ -157,17 +157,20 @@ export async function handleSimpleShopPaidWebhook(
   // totéž UUID nárokoval už ve chvíli objednání. Tohle je dnes hlavní
   // cesta - návratová stránka zůstává jako záloha pro případ, že by se
   // UUID nepodařilo uložit.
+  // Zapisuje se KAŽDÝ výsledek, i "nic se nedělo". Jinak by se nepoznalo,
+  // jestli doklad přišel bez UUID (tedy jestli SimpleShop to pole přestal
+  // vracet), nebo jestli spoj stihla dřív návratová stránka. Z logu
+  // nejde nic odvodit o kupující: je tam jen číslo dokladu a jedno ze
+  // šesti slov.
   const linked = await linkByOrderUuid(store, payment);
-  if (linked !== "no_uuid" && linked !== "already_linked") {
-    await safeLogDelivery(store, {
-      event: "link_by_uuid",
-      document_id: payment.documentId,
-      outcome: linked,
-      detail: null,
-      correlation_id: correlationId,
-      query_digest: null,
-    });
-  }
+  await safeLogDelivery(store, {
+    event: "link_by_uuid",
+    document_id: payment.documentId,
+    outcome: linked,
+    detail: payment.orderUuid ? "uuid_present" : "uuid_missing",
+    correlation_id: correlationId,
+    query_digest: null,
+  });
 
   // Doklad se s nákupním procesem spojuje i na návratové stránce, která se
   // zpravidla načte dřív než tenhle webhook - ale ne vždy (platba převodem,

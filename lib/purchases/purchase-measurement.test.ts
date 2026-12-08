@@ -2716,3 +2716,51 @@ test("PURCHASE 78: pojistka pořád blokuje předčasný Purchase a UUID posíl�
   assert.equal(purchase({ action: "SimpleShop-setHeight", height: 800 }), false);
   assert.equal(dispatched.length, 1, "žádná další událost nevznikla");
 });
+
+test("PURCHASE 79: z logu se pozná, kterou cestou se doklad spojil a jestli UUID vůbec přišlo", async () => {
+  const uuidLog = (store: ReturnType<typeof createFakeStore>) =>
+    store.deliveries
+      .filter((entry) => entry.event === "link_by_uuid")
+      .map((entry) => [entry.outcome, entry.detail]);
+
+  // 1. Doklad nese UUID a proces na něj čeká: spoj vznikne na serveru.
+  const server = createFakeStore();
+  const webhook = createWebhookHarness({ store: server, document: paidDocument({ X_vfjcssoid: ORDER_UUID }) });
+  unlinkedCheckout(server, { simpleshop_order_uuid: ORDER_UUID });
+
+  await webhook.call();
+  assert.deepEqual(uuidLog(server), [["linked", "uuid_present"]]);
+
+  // 2. Totéž doručené znovu. Spoj se nedělá podruhé a log to odliší od
+  //    situace, kdy doklad spojila návratová stránka.
+  await webhook.call();
+  assert.deepEqual(uuidLog(server), [
+    ["linked", "uuid_present"],
+    ["already_linked", "uuid_present"],
+  ]);
+
+  // Samo UUID v logu není - je to identifikátor objednávky, ne diagnostika.
+  assert.equal(
+    JSON.stringify(server.deliveries).includes(ORDER_UUID),
+    false,
+    "do webhook_deliveries se UUID nezapisuje",
+  );
+
+  // 3. Doklad bez pole X_vfjcssoid. Tenhle řádek je jediná stopa, ze které
+  //    se pozná, že SimpleShop UUID přestal vracet.
+  const blind = createFakeStore();
+  const second = createWebhookHarness({ store: blind, document: paidDocument() });
+  unlinkedCheckout(blind, { simpleshop_order_uuid: ORDER_UUID });
+
+  await second.call();
+  assert.deepEqual(uuidLog(blind), [["no_uuid", "uuid_missing"]]);
+  assert.equal(blind.attributions.get(CHECKOUT_IN_PROGRESS)?.document_id, null);
+
+  // 4. UUID přišlo, ale žádný proces si ho nenárokoval - jiná porucha než 3.
+  const orphan = createFakeStore();
+  const third = createWebhookHarness({ store: orphan, document: paidDocument({ X_vfjcssoid: ORDER_UUID }) });
+  unlinkedCheckout(orphan, { simpleshop_order_uuid: null });
+
+  await third.call();
+  assert.deepEqual(uuidLog(orphan), [["no_candidate", "uuid_present"]]);
+});
