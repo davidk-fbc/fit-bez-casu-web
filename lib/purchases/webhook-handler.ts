@@ -3,6 +3,7 @@ import { digest, jsonResponse } from "@/lib/http/subscribe-request";
 import { loadPurchaseConfig, PurchaseConfigError, type PurchaseConfig } from "@/lib/purchases/config";
 import { createPurchaseStore, type PurchaseStore } from "@/lib/purchases/store";
 import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
+import { linkByOrderUuid } from "@/lib/purchases/order-link";
 import {
   verifySimpleShopPaidEvent,
   type VerificationFailureReason,
@@ -152,7 +153,23 @@ export async function handleSimpleShopPaidWebhook(
     meta_status: "pending",
   });
 
-  // Doklad se s nákupním procesem spojuje na návratové stránce, která se
+  // Spoj bez prohlížeče: doklad nese UUID objednávky a nákupní proces si
+  // totéž UUID nárokoval už ve chvíli objednání. Tohle je dnes hlavní
+  // cesta - návratová stránka zůstává jako záloha pro případ, že by se
+  // UUID nepodařilo uložit.
+  const linked = await linkByOrderUuid(store, payment);
+  if (linked !== "no_uuid" && linked !== "already_linked") {
+    await safeLogDelivery(store, {
+      event: "link_by_uuid",
+      document_id: payment.documentId,
+      outcome: linked,
+      detail: null,
+      correlation_id: correlationId,
+      query_digest: null,
+    });
+  }
+
+  // Doklad se s nákupním procesem spojuje i na návratové stránce, která se
   // zpravidla načte dřív než tenhle webhook - ale ne vždy (platba převodem,
   // zavřený prohlížeč). Proto se atribuce dohledává při každém doručení
   // znovu: pozdější retry může doplnit to, co první průchod ještě nevěděl.
@@ -177,6 +194,7 @@ export async function handleSimpleShopPaidWebhook(
     productKey: payment.productKey,
     isTest: payment.isTest,
     attributionLinked: attribution !== null,
+    linkedByUuid: linked,
     ga4: outcomes.find((entry) => entry.channel === "ga4")?.status ?? "unknown",
     meta: outcomes.find((entry) => entry.channel === "meta")?.status ?? "unknown",
     queryDigest,

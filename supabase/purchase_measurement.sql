@@ -119,6 +119,15 @@ create unique index if not exists checkout_attribution_document_id_key
   on checkout_attribution(document_id)
   where document_id is not null;
 
+-- Jedna objednávka SimpleShopu může patřit nejvýš jednomu nákupnímu
+-- procesu. UUID objednávky si proces nárokuje už při objednání a právě
+-- podle něj se pak doklad z webhooku spojí s atribucí - bez návratu
+-- kupující na děkovací stránku. Kdyby totéž UUID poslaly dvě cookies,
+-- druhá dostane konflikt a platí ta první.
+create unique index if not exists checkout_attribution_order_uuid_key
+  on checkout_attribution(simpleshop_order_uuid)
+  where simpleshop_order_uuid is not null;
+
 create index if not exists checkout_attribution_created_at_idx
   on checkout_attribution(created_at);
 

@@ -1,6 +1,7 @@
 import type { PurchaseConfig } from "@/lib/purchases/config";
 import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
 import type { PurchaseStore } from "@/lib/purchases/store";
+import { linkByOrderUuid } from "@/lib/purchases/order-link";
 import { verifyPaidDocument } from "@/lib/purchases/verify-payment";
 
 /**
@@ -81,6 +82,11 @@ export async function sweepPendingConversions(dependencies: SweepDependencies): 
         summary.unverified += 1;
         continue;
       }
+
+      // Webhook mohl dorazit dřív, než prohlížeč stihl odeslat UUID
+      // objednávky. Zkusit spoj znovu je levné a bezpečné: rozhoduje
+      // shoda celého UUID, ne to, pokolikáté se sem přišlo.
+      await linkByOrderUuid(dependencies.store, verification.payment);
 
       await dispatch(
         verification.payment,

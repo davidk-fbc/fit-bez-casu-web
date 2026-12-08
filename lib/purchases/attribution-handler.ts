@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { digest, jsonResponse, readJsonBody } from "@/lib/http/subscribe-request";
 import type { PurchaseConfig } from "@/lib/purchases/config";
 import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
-import { findProductRuleByKey } from "@/lib/purchases/products";
+import { findProductRuleByKey, type ProductRule } from "@/lib/purchases/products";
 import { fetchSimpleShopDocument, type SimpleShopDocument } from "@/lib/purchases/simpleshop-client";
 import type { AttributionRow, ChannelStatus, PurchaseStore } from "@/lib/purchases/store";
 import { verifyPaidDocument } from "@/lib/purchases/verify-payment";
@@ -121,11 +121,111 @@ const FBC_MAX_LENGTH = 512;
 export type StartDependencies = {
   store: Pick<
     PurchaseStore,
-    "createAttribution" | "findAttributionByCheckout" | "updateAttributionIdentifiers"
+    | "createAttribution"
+    | "findAttributionByCheckout"
+    | "updateAttributionIdentifiers"
+    | "claimOrderUuid"
+    | "countRecentEvents"
+    | "logDelivery"
   >;
   /** Jen pro test; v produkci se bere skutečná hlavička. */
   now?: () => Date;
 };
+
+/** Tvar UUID objednávky, jak ho posílá SimpleShop. Celé, nebo vůbec. */
+const ORDER_UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * Strop na nárokování objednávky. Prohlížeč to posílá jednou za
+ * objednávku; víc pokusů znamená, že je někdo zkouší vyrábět.
+ */
+const MAX_ORDER_UUID_ATTEMPTS = 5;
+const ORDER_UUID_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Uloží k nákupnímu procesu UUID objednávky, kterou kupující právě
+ * vytvořila.
+ *
+ * PROČ TO TU JE
+ * -------------
+ * Je to jediný okamžik, kdy prohlížeč ví, která objednávka vznikla, a
+ * zároveň poslední, kdy je ještě na našem webu. Do teď tahle informace
+ * žila jen v `sessionStorage` a server se ji dozvěděl, teprve když se
+ * kupující vrátila na děkovací stránku. Když se nevrátila, konverze se
+ * neodeslala - a přesně to se stalo třem objednávkám ze 4. až 6. 12. 2026.
+ * Uložená na serveru přežije i zavřený prohlížeč.
+ *
+ * CO SE HLÍDÁ
+ * -----------
+ * - Tvar UUID. Celé, nebo vůbec.
+ * - Částka a měna musí sedět na pravidlo produktu; zpráva o cizí
+ *   objednávce se zahodí.
+ * - Zapisuje se jen k procesu, který už existuje a ještě nemá doklad.
+ * - **Nikdy se nepřepisuje.** První uložené UUID platí; podmínka je ve
+ *   filtru dotazu, takže o ní rozhoduje databáze, ne pořadí requestů.
+ * - Jedno UUID smí patřit jen jednomu procesu - hlídá unikátní index,
+ *   druhý zájemce dostane `conflict`.
+ * - Strop na počet pokusů, aby se UUID nedala zkoušet.
+ *
+ * SOUHLAS SE TÍM NEOBCHÁZÍ. UUID objednávky není identifikátor kupující:
+ * je to číslo její objednávky ve SimpleShopu, stejné pro všechny, kdo ho
+ * vidí, a ukládá se - stejně jako doteď z návratové stránky - bez ohledu
+ * na souhlas. O tom, jestli se konverze odešle do GA4 nebo Mety, pořád
+ * rozhoduje výhradně souhlas zaznamenaný v tomhle procesu.
+ */
+async function storeOrderUuid(
+  checkoutId: string,
+  existing: AttributionRow,
+  raw: unknown,
+  rule: ProductRule,
+  dependencies: StartDependencies,
+  now: Date,
+): Promise<void> {
+  if (raw === null || raw === undefined) return;
+
+  // Do logu jde otisk, ne cookie.
+  const correlationId = digest(checkoutId);
+  const log = async (outcome: string) => {
+    try {
+      await dependencies.store.logDelivery({
+        event: "order_uuid",
+        document_id: null,
+        outcome,
+        detail: null,
+        correlation_id: correlationId,
+        query_digest: null,
+      });
+    } catch {
+      /* diagnostika nerozhoduje o odpovědi */
+    }
+  };
+
+  if (typeof raw !== "object") return log("bad_shape");
+
+  const order = raw as Record<string, unknown>;
+  const uuid = identifier(order.uuid, ORDER_UUID_PATTERN, 36)?.toLowerCase() ?? null;
+  if (!uuid) return log("bad_uuid");
+
+  const currency = matching(order.currency, /^[A-Za-z]{3}$/, 3)?.toUpperCase() ?? null;
+  const value = typeof order.value === "number" && Number.isFinite(order.value) ? order.value : null;
+  if (currency !== rule.expectedCurrency || value === null || Math.abs(value - rule.expectedValue) > VALUE_TOLERANCE) {
+    return log("order_mismatch");
+  }
+
+  if (existing.document_id !== null) return log("already_linked");
+  if (existing.simpleshop_order_uuid !== null) {
+    return log(existing.simpleshop_order_uuid.toLowerCase() === uuid ? "already_stored" : "kept_first");
+  }
+
+  const attempts = await dependencies.store.countRecentEvents(
+    "order_uuid",
+    correlationId,
+    new Date(now.getTime() - ORDER_UUID_WINDOW_MS),
+  );
+  if (attempts >= MAX_ORDER_UUID_ATTEMPTS) return log("too_many_attempts");
+
+  return log(await dependencies.store.claimOrderUuid(checkoutId, uuid, value, currency));
+}
 
 /**
  * Co se smí dopsat do už založeného procesu.
@@ -230,7 +330,8 @@ export async function handleCheckoutAttributionStart(
   }
 
   const productKey = text(body.product_key, 64);
-  if (!productKey || !findProductRuleByKey(productKey)) {
+  const rule = productKey ? findProductRuleByKey(productKey) : null;
+  if (!productKey || !rule) {
     return jsonResponse({ ok: false, error: "unknown_product" }, 400);
   }
 
@@ -288,6 +389,10 @@ export async function handleCheckoutAttributionStart(
       if (Object.keys(patch).length > 0) {
         await dependencies.store.updateAttributionIdentifiers(existingCheckoutId, patch);
       }
+
+      // Teprve teď, s čerstvě doplněnými identifikátory: poslední snímek
+      // chodí ve chvíli objednání a nese UUID právě vzniklé objednávky.
+      await storeOrderUuid(existingCheckoutId, existing, body.order, rule, dependencies, now);
 
       // Cookie se nemění: je to pořád tentýž proces.
       return jsonResponse({ ok: true, outcome: "updated" }, 200);

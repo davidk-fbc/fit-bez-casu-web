@@ -549,3 +549,74 @@ order by w.received_at desc;
 
 Hlídají to testy PURCHASE 68 (každá větev nechá právě jeden řádek, a nikdy
 v něm není cookie, e-mail ani adresa) a PURCHASE 69 (strop se tím nesnižuje).
+
+## Spoj podle UUID objednávky (8. 12. 2026)
+
+Do teď stálo spojení dokladu s nákupním procesem na tom, že se kupující
+vrátí na děkovací stránku a že jí cestou přežije `sessionStorage`. Ze
+sedmi skutečných objednávek 4. až 7. 12. to u tří neklaplo a konverze se
+neodeslala. Teď se spojuje na serveru a prohlížeč u toho být nemusí.
+
+### Jak to jde za sebou
+
+1. Kupující odešle formulář. SimpleShop pošle do stránky zprávu
+   `SimpleShop-purchase` se svým UUID objednávky.
+2. Pojistka ji jako dosud zablokuje (předčasný Purchase se neodesílá) a
+   přepošle údaje dál jako `detail` vlastní události i do `sessionStorage`.
+3. Komponenta atribuce je přibalí k poslednímu snímku a pošle `sendBeacon`
+   na `/api/checkout-attribution`.
+4. Server uloží UUID k nákupnímu procesu z cookie.
+5. Kupující zaplatí a může prohlížeč hned zavřít.
+6. Dorazí webhook po uhrazení. Server si doklad ověří v API SimpleShopu.
+7. V odpovědi najde totéž UUID a podle něj doklad spojí s procesem.
+8. Při odpovídajících souhlasech odejde GA4 a Meta CAPI Purchase.
+
+### Odkud se UUID v dokladu bere
+
+Z pole **`X_vfjcssoid`**. V jejich OpenAPI dokumentaci není; dokumentovaná
+pole UUID nenesou (`order_number` je u všech našich dokladů prázdné a v
+exportu Kdo koupil takový sloupec není). Shodu jsem ověřil serverově na
+pěti skutečných dokladech (13525438, 13529449, 13530091, 13533338,
+13540172): hodnota se znak po znaku rovnala tomu, co předtím přišlo do
+prohlížeče jako `transaction_id`, a měla 36 znaků.
+
+Protože je to nedokumentované pole, všechno kolem něj je psané tak, aby
+jeho zmizení nic nerozbilo. Když UUID chybí, nestane se nic a konverze se
+spojí po staru přes návratovou stránku. Parser má navíc zálohu v adrese
+`url_simpleshop_order_status`, kdyby se UUID objevilo jen tam.
+
+### Co to nedělá
+
+Nic se nedohaduje podle času, částky, produktu ani pořadového čísla
+dokladu. Spoj vznikne jedině při shodě celého UUID. Souhlasy se tím
+neobcházejí: o odeslání rozhoduje dál to, co je zaznamenané v procesu.
+Konverze pořád vzniká výhradně z webhooku po uhrazení, nikdy z objednání.
+
+### Čím je to kryté
+
+- Tvar UUID se ověřuje, ukládá se celé, nebo vůbec.
+- Částka a měna musí sedět na pravidlo produktu.
+- Zapisuje se jen k existujícímu procesu, který ještě nemá doklad.
+- První uložené UUID se nepřepíše (`simpleshop_order_uuid=is.null` ve
+  filtru dotazu, takže rozhoduje databáze).
+- Unikátní index `checkout_attribution_order_uuid_key` brání tomu, aby si
+  jednu objednávku nárokovaly dva procesy. I bez něj je chování bezpečné:
+  při dvou shodách se nespojí nic.
+- Strop pět pokusů na proces za 24 hodin.
+- Opakovaný webhook nespojuje znovu a neodesílá druhou konverzi.
+- Doprocesování zkusí spoj znovu, kdyby webhook dorazil dřív než UUID.
+- Diagnostika: `event = 'order_uuid'` (`stored`, `kept_first`,
+  `already_stored`, `conflict`, `bad_uuid`, `order_mismatch`,
+  `too_many_attempts`, `not_applied`) a `event = 'link_by_uuid'`
+  (`linked`, `no_candidate`, `product_mismatch`, `conflict`).
+
+Hlídají to testy PURCHASE 70 až 76.
+
+### Co atribuci pořád ztratí
+
+- Kupující odmítne příslušný souhlas. Je to správně a nemění se to.
+- Prohlížeč neodešle beacon (zakázané skripty, výpadek sítě v tu vteřinu)
+  a kupující se zároveň nevrátí na děkovací stránku.
+- SimpleShop přestane `X_vfjcssoid` vydávat.
+- Kupující si otevře formulář v jednom prohlížeči a zaplatí v jiném, aniž
+  by beacon prošel.

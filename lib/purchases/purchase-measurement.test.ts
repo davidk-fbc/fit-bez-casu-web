@@ -152,6 +152,37 @@ function createFakeStore() {
       return "linked" as const;
     },
 
+    // V databázi je to PATCH s filtrem `simpleshop_order_uuid=is.null`:
+    // první uložené UUID platí a nikdo ho nepřepíše.
+    async claimOrderUuid(checkoutId: string, orderUuid: string, value: number | null, currency: string | null) {
+      const row = attributions.get(checkoutId);
+      if (!row || row.document_id !== null || row.simpleshop_order_uuid !== null) return "not_applied" as const;
+      // Unikátní index: jednu objednávku si nenárokují dva procesy.
+      for (const [key, other] of attributions) {
+        if (key !== checkoutId && other.simpleshop_order_uuid === orderUuid) return "conflict" as const;
+      }
+      row.simpleshop_order_uuid = orderUuid;
+      row.reported_value = value;
+      row.reported_currency = currency;
+      return "stored" as const;
+    },
+
+    async findUnlinkedAttributionByOrderUuid(orderUuid: string) {
+      const found = [...attributions.values()].filter(
+        (row) => row.simpleshop_order_uuid === orderUuid && row.document_id === null,
+      );
+      return found.length === 1 ? found[0] : null;
+    },
+
+    async countRecentEvents(event: string, correlationId: string, since: Date) {
+      return deliveries.filter(
+        (entry) =>
+          entry.event === event &&
+          entry.correlation_id === correlationId &&
+          new Date((entry.received_at as string) ?? new Date().toISOString()) >= since,
+      ).length;
+    },
+
     async findAttributionByCheckout(checkoutId: string) {
       return attributions.get(checkoutId) ?? null;
     },
@@ -931,6 +962,7 @@ function verifiedPayment(overrides: Partial<VerifiedPayment> = {}): VerifiedPaym
     documentId: 777,
     documentNumber: "20260042",
     orderNumber: null,
+    orderUuid: null,
     productKey: "vanocni-kucharka",
     externalProductId: EXTERNAL_PRODUCT_ID,
     value: 197,
@@ -2414,4 +2446,197 @@ test("PURCHASE 69: diagnostika nesnižuje strop na zkoušení čísel dokladů",
   const stopped = await order.link({ document_id: "704" }, CHECKOUT_COOKIE);
   assert.deepEqual(stopped.body, { ok: false, error: "too_many_attempts", state: null });
   assert.equal(order.store.deliveries.filter((entry) => entry.event === "link").length, 3);
+});
+
+// ---------------------------------------------------------------------
+// 19. UUID objednávky: spoj, který nepotřebuje návrat kupující
+
+const ORDER_UUID = "9d1f4c2a-7b53-4e18-9a60-2f8c1d4e7b05";
+const OTHER_UUID = "11112222-3333-4444-5555-666677778888";
+
+async function startCheckout(
+  store: ReturnType<typeof createFakeStore>,
+  body: Record<string, unknown>,
+  cookie?: string,
+) {
+  return handleCheckoutAttributionStart(
+    new Request("https://web.fitbezcasu.cz/api/checkout-attribution", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify({ product_key: "vanocni-kucharka", consent: { analytics: true, marketing: true }, ...body }),
+    }),
+    { store },
+  );
+}
+
+test("PURCHASE 70: UUID objednávky se uloží k procesu a první hodnota už se nepřepíše", async () => {
+  const store = createFakeStore();
+
+  // Formulář se vykreslil: proces vznikne a prohlížeč dostane cookie.
+  const created = await startCheckout(store, {});
+  const checkoutId = (created.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+  assert.match(checkoutId, /^[0-9a-f]{32}$/);
+  const cookie = `${CHECKOUT_COOKIE_NAME}=${checkoutId}`;
+
+  // Objednala: poslední snímek nese UUID objednávky.
+  await startCheckout(store, { order: { uuid: ORDER_UUID, value: 197, currency: "CZK" } }, cookie);
+
+  const row = store.attributions.get(checkoutId);
+  assert.equal(row?.simpleshop_order_uuid, ORDER_UUID);
+  assert.equal(row?.reported_value, 197);
+  assert.equal(row?.reported_currency, "CZK");
+  assert.equal(row?.document_id, null, "o zaplacení se tím netvrdí nic");
+
+  // Druhé UUID z téhož procesu platí ta první hodnota.
+  await startCheckout(store, { order: { uuid: OTHER_UUID, value: 197, currency: "CZK" } }, cookie);
+  assert.equal(store.attributions.get(checkoutId)?.simpleshop_order_uuid, ORDER_UUID);
+  assert.ok(
+    store.deliveries.some((entry) => entry.event === "order_uuid" && entry.outcome === "kept_first"),
+    "a je to vidět v logu",
+  );
+
+  // Nikde v logu není samotná cookie.
+  const zapsano = JSON.stringify(store.deliveries);
+  assert.ok(!zapsano.includes(checkoutId), "do logu jde otisk, ne cookie");
+});
+
+test("PURCHASE 71: zpráva o cizí nebo podvržené objednávce se neuloží", async () => {
+  const cases: Array<[string, unknown]> = [
+    ["bez UUID", { value: 197, currency: "CZK" }],
+    ["UUID zkomolené", { uuid: "neco-uplne-jineho", value: 197, currency: "CZK" }],
+    ["UUID delší, než má být", { uuid: `${ORDER_UUID}aaaa`, value: 197, currency: "CZK" }],
+    ["cizí částka", { uuid: ORDER_UUID, value: 1490, currency: "CZK" }],
+    ["cizí měna", { uuid: ORDER_UUID, value: 197, currency: "EUR" }],
+    ["vůbec ne objekt", "9d1f4c2a-7b53-4e18-9a60-2f8c1d4e7b05"],
+  ];
+
+  for (const [label, order] of cases) {
+    const store = createFakeStore();
+    const created = await startCheckout(store, {});
+    const checkoutId = (created.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+    await startCheckout(store, { order }, `${CHECKOUT_COOKIE_NAME}=${checkoutId}`);
+    assert.equal(store.attributions.get(checkoutId)?.simpleshop_order_uuid, null, label);
+  }
+});
+
+test("PURCHASE 72: jednu objednávku si nenárokují dva nákupní procesy", async () => {
+  const store = createFakeStore();
+
+  const first = await startCheckout(store, {});
+  const firstId = (first.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+  await startCheckout(store, { order: { uuid: ORDER_UUID, value: 197, currency: "CZK" } }, `${CHECKOUT_COOKIE_NAME}=${firstId}`);
+
+  // Jiný prohlížeč zkusí totéž UUID. Unikátní index ho odmítne a atribuce
+  // zůstane u toho, kdo objednávku skutečně vytvořil.
+  const second = await startCheckout(store, {});
+  const secondId = (second.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+  await startCheckout(store, { order: { uuid: ORDER_UUID, value: 197, currency: "CZK" } }, `${CHECKOUT_COOKIE_NAME}=${secondId}`);
+
+  assert.equal(store.attributions.get(firstId)?.simpleshop_order_uuid, ORDER_UUID);
+  assert.equal(store.attributions.get(secondId)?.simpleshop_order_uuid, null);
+  assert.ok(store.deliveries.some((entry) => entry.event === "order_uuid" && entry.outcome === "conflict"));
+});
+
+test("PURCHASE 73: UUID objednávky se uloží i bez souhlasu, ale souhlas dál rozhoduje o odeslání", async () => {
+  const store = createFakeStore();
+  const created = await startCheckout(store, {
+    ga_client_id: "1796338011.1796338011",
+    fbp: "fb.1.1796338011000.1116263150",
+    consent: { analytics: false, marketing: false },
+  });
+  const checkoutId = (created.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
+
+  await startCheckout(
+    store,
+    { consent: { analytics: false, marketing: false }, order: { uuid: ORDER_UUID, value: 197, currency: "CZK" } },
+    `${CHECKOUT_COOKIE_NAME}=${checkoutId}`,
+  );
+
+  const row = store.attributions.get(checkoutId);
+  // Číslo objednávky ve SimpleShopu není identifikátor kupující.
+  assert.equal(row?.simpleshop_order_uuid, ORDER_UUID);
+  // Ale nic, co kupující identifikuje, se neuložilo.
+  assert.equal(row?.ga_client_id, null);
+  assert.equal(row?.fbp, null);
+  assert.equal(row?.consent_marketing, false);
+});
+
+test("PURCHASE 74: zaplacená objednávka se spojí sama, i když se kupující nikdy nevrátí", async () => {
+  const store = createFakeStore();
+  const webhook = createWebhookHarness({
+    store,
+    document: paidDocument({ X_vfjcssoid: ORDER_UUID }),
+  });
+
+  // Nákupní proces zná UUID z objednání. Děkovací stránka se nenačte ani
+  // jednou - prohlížeč je dávno zavřený.
+  unlinkedCheckout(store, { simpleshop_order_uuid: ORDER_UUID });
+
+  const response = await webhook.call();
+  assert.equal(response.status, 200);
+
+  const row = store.attributions.get(CHECKOUT_IN_PROGRESS);
+  assert.equal(row?.document_id, 777, "doklad se přihlásil podle UUID");
+  assert.equal(store.conversions.get(777)?.ga4_status, "sent");
+  assert.equal(store.conversions.get(777)?.meta_status, "sent");
+  assert.equal(webhook.ga4Sent.length, 1);
+  assert.equal(webhook.metaSent.length, 1);
+
+  // Opakované doručení nespojí nic znovu a neodešle druhou konverzi.
+  await webhook.call();
+  assert.equal(webhook.ga4Sent.length, 1);
+  assert.equal(webhook.metaSent.length, 1);
+  assert.equal(
+    store.deliveries.filter((entry) => entry.event === "link_by_uuid" && entry.outcome === "linked").length,
+    1,
+  );
+});
+
+test("PURCHASE 75: bez shody celého UUID se nespojí nic", async () => {
+  // Doklad nese jiné UUID, než má proces. Částka, produkt i čas sedí - a
+  // přesto se nespojuje: shoda UUID je jediné kritérium.
+  const store = createFakeStore();
+  const webhook = createWebhookHarness({ store, document: paidDocument({ X_vfjcssoid: OTHER_UUID }) });
+  unlinkedCheckout(store, { simpleshop_order_uuid: ORDER_UUID });
+
+  await webhook.call();
+
+  assert.equal(store.attributions.get(CHECKOUT_IN_PROGRESS)?.document_id, null);
+  assert.deepEqual(webhook.ga4Sent, []);
+  assert.equal(store.conversions.get(777)?.ga4_status, "deferred", "čeká se dál na návratovou stránku");
+
+  // A doklad úplně bez UUID se taky nikam nevloudí.
+  const blind = createFakeStore();
+  const second = createWebhookHarness({ store: blind, document: paidDocument() });
+  unlinkedCheckout(blind, { simpleshop_order_uuid: ORDER_UUID });
+  await second.call();
+  assert.equal(blind.attributions.get(CHECKOUT_IN_PROGRESS)?.document_id, null);
+});
+
+test("PURCHASE 76: doprocesování spojí objednávku, kterou webhook zastihl dřív než UUID", async () => {
+  // Webhook dorazil, než prohlížeč stihl UUID odeslat: konverze je
+  // odložená. UUID dorazí vzápětí a noční doprocesování spoj dokončí,
+  // aniž by se kdokoli vracel na náš web.
+  const store = createFakeStore();
+  const webhook = createWebhookHarness({ store, document: paidDocument({ X_vfjcssoid: ORDER_UUID }) });
+
+  await webhook.call();
+  assert.equal(store.conversions.get(777)?.ga4_status, "deferred");
+  assert.deepEqual(webhook.ga4Sent, []);
+
+  unlinkedCheckout(store, { simpleshop_order_uuid: ORDER_UUID });
+
+  const { ga4Sent, metaSent, dispatchDependencies } = createSenderSpies({});
+  const summary = await sweepPendingConversions({
+    store,
+    config: CONFIG,
+    verify: (input, config, env) => verifyPaidDocument(input, config, env, documentDependencies({ document: paidDocument({ X_vfjcssoid: ORDER_UUID }) })),
+    dispatchDependencies,
+    env: ENV,
+  });
+
+  assert.equal(summary.dispatched, 1);
+  assert.equal(store.attributions.get(CHECKOUT_IN_PROGRESS)?.document_id, 777);
+  assert.equal(ga4Sent.length, 1);
+  assert.equal(metaSent.length, 1);
 });

@@ -63,6 +63,12 @@ export type VerifiedPayment = {
   isTest: boolean;
   /** E-mail kupující. Jen pro hashované párování v Meta CAPI; nikdy se neukládá. */
   email: string | null;
+  /**
+   * UUID objednávky ve SimpleShopu, pokud ho doklad prozradí. Podle něj se
+   * doklad spojí s nákupním procesem i bez návratové stránky - viz
+   * lib/purchases/order-link.ts.
+   */
+  orderUuid: string | null;
   item: ProductRule["item"];
 };
 
@@ -250,6 +256,7 @@ export async function verifyPaidDocument(
     payment: {
       documentId: document.id,
       documentNumber: document.number,
+      orderUuid: document.orderUuid,
       orderNumber: document.orderNumber,
       productKey: rule.productKey,
       externalProductId: configuredProductId,
