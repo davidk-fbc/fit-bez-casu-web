@@ -2656,3 +2656,63 @@ test("PURCHASE 77: objednávka se uloží i k procesu, který vzniká až tím b
   const secondId = (second.headers.get("set-cookie") ?? "").split("=")[1]?.split(";")[0] ?? "";
   assert.equal(store.attributions.get(secondId)?.simpleshop_order_uuid, null);
 });
+
+test("PURCHASE 78: pojistka pořád blokuje předčasný Purchase a UUID posílá dál", () => {
+  // Ne hledání řetězců: tenhle test ten inline skript opravdu spustí.
+  const source = readSource("../../components/analytics/simpleshop-purchase-guard.tsx");
+  const match = /const GUARD_SCRIPT = `([\s\S]*?)`;\n/.exec(source);
+  assert.ok(match, "GUARD_SCRIPT se nenašel");
+  const body = match[1]
+    .replace(/\$\{JSON\.stringify\(SIMPLESHOP_ORDER_STORAGE_KEY\)\}/g, JSON.stringify("fbc-simpleshop-order"))
+    .replace(/\$\{JSON\.stringify\(SIMPLESHOP_ORDER_EVENT\)\}/g, JSON.stringify("fbc:simpleshop-order"));
+
+  const stored = new Map<string, string>();
+  const listeners: Array<(event: unknown) => void> = [];
+  const dispatched: Array<{ type: string; detail: unknown }> = [];
+  const fakeWindow: Record<string, unknown> = {
+    sessionStorage: {
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      getItem: (key: string) => stored.get(key) ?? null,
+      removeItem: (key: string) => void stored.delete(key),
+    },
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      if (type === "message") listeners.push(handler);
+    },
+    dispatchEvent: (event: { type: string; detail?: unknown }) => {
+      dispatched.push({ type: event.type, detail: event.detail });
+      return true;
+    },
+  };
+
+  new Function("window", body)(fakeWindow);
+  assert.equal(listeners.length, 1, "posluchač se zaregistroval");
+
+  const purchase = (payload: unknown, origin = "https://form.simpleshop.cz") => {
+    let silenced = false;
+    listeners[0]({
+      origin,
+      data: payload,
+      stopImmediatePropagation: () => {
+        silenced = true;
+      },
+    });
+    return silenced;
+  };
+
+  const silenced = purchase({
+    action: "SimpleShop-purchase",
+    payload: { ecommerce: { transaction_id: ORDER_UUID, value: 197, currency: "CZK" } },
+  });
+
+  assert.ok(silenced, "jejich vlastní Purchase se dál nepustí");
+  assert.equal(JSON.parse(stored.get("fbc-simpleshop-order") ?? "{}").orderUuid, ORDER_UUID);
+  assert.equal(dispatched.length, 1);
+  assert.equal(dispatched[0].type, "fbc:simpleshop-order");
+  assert.deepEqual(dispatched[0].detail, { orderUuid: ORDER_UUID, value: 197, currency: "CZK" });
+
+  // Zpráva z cizího původu se neblokuje a nic z ní neodchází.
+  assert.equal(purchase({ action: "SimpleShop-purchase", payload: {} }, "https://evil.example"), false);
+  // Dorovnání výšky iframu projde nedotčené.
+  assert.equal(purchase({ action: "SimpleShop-setHeight", height: 800 }), false);
+  assert.equal(dispatched.length, 1, "žádná další událost nevznikla");
+});
