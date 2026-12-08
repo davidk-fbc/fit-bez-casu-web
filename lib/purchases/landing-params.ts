@@ -35,9 +35,12 @@
  * se už nedoplňuje: po odmítnutí přijde nový proklik z reklamy a jeho
  * click ID se nikam neuloží.
  *
- * UTM nejsou osobní údaj - nesou kampaň, ne člověka - a ukládají se proto
- * bez ohledu na souhlas, stejně jako je bez ohledu na souhlas ukládá
- * server.
+ * UTM se dnes ukládají i před rozhodnutím o souhlasu. Jestli je to tak v
+ * pořádku, je **otevřený bod** - viz "Otevřené body" v
+ * docs/mereni-nakupu-simpleshop.md. To, že UTM nejsou osobní údaj, k tomu
+ * samo nestačí: § 89(3) ZEK váže povinnost na ukládání do koncového
+ * zařízení, ne na povahu uložené hodnoty. Dokud to není posouzené, chová
+ * se kód jako dřív a nic se tu nemění.
  */
 
 export const LANDING_PARAMS_STORAGE_KEY = "fbc-landing-params";

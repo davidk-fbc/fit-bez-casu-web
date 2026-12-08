@@ -403,10 +403,10 @@ později, takže u procesu nezůstalo vůbec nic. Co se změnilo:
    bránu. Blokace předčasného Purchase zůstala.
 3. **Atribuce reklam.** `fbclid` a UTM z **vstupní** prodejní stránky
    dojdou až do objednávky - na `/objednavka/…` už v adrese nejsou. UTM se
-   drží v `sessionStorage`, protože nesou kampaň a ne člověka; `fbclid` je
-   identifikátor prokliku, a ten se **do úložiště zapisuje teprve po
-   marketingovém souhlasu** (viz "Souhlas a click ID" níž). Nic se
-   nedoplňuje: chybějící click ID zůstane prázdné.
+   drží v `sessionStorage` (jestli tam smí být už před rozhodnutím o
+   souhlasu, je otevřený bod); `fbclid` je identifikátor prokliku, a ten se
+   **do úložiště zapisuje teprve po marketingovém souhlasu** (viz "Souhlas
+   a click ID" níž). Nic se nedoplňuje: chybějící click ID zůstane prázdné.
 4. **Oprava `ga_session_id`.** Živá cookie `_ga_FL220KZZ8C` má dnes tvar
    `GS2.1.s<session_id>$o1$g0$t…`, parser uměl jen starší `GS1.1.<id>.<počet>`
    - `ga_session_id` se tak neuložilo **ani jednou za celou dobu**. Konverze
@@ -721,7 +721,8 @@ změně rozhodnutí.
 | Přechod mezi stránkami | Paměť modulu to přežije, stav se přepočítá. |
 | Tvrdé načtení stránky | Bez souhlasu je click ID ztracené. Se souhlasem je v úložišti a přežije. |
 
-UTM se ukládají dál bez ohledu na souhlas: nesou kampaň, ne člověka.
+UTM se ukládají dál i před rozhodnutím o souhlasu. Jestli je to tak v
+pořádku, je otevřený bod - viz "Otevřené body" na konci.
 
 ### Dočasné držení v paměti
 
@@ -838,6 +839,8 @@ Co měření dnes umí:
   výš. Do té doby je serverový spoj ověřený jen testy, ne provozem.
 - **Nastavit `PURCHASE_ALERT_EMAIL` a `PURCHASE_ALERT_SENDER`**, jinak
   upozornění spí.
+- **Posoudit ukládání UTM do úložiště prohlížeče před souhlasem** - viz
+  "Otevřené body" na konci. Do rozhodnutí se kód nemění.
 
 ### Zbývající omezení, krátce
 
@@ -852,3 +855,52 @@ Co měření dnes umí:
   konverze nese méně signálů než pixel v prohlížeči.
 - Kdo přijde z reklamy a koupí za několik dní v jiné návštěvě, bude veden
   jako přímá návštěva.
+
+## Otevřené body
+
+### Ukládání UTM do `sessionStorage` před souhlasem
+
+**Stav:** neposouzeno. Kód se nemění, dokud to posouzené nebude.
+
+Co se děje: `components/analytics/landing-params.tsx` zapisuje `utm_source`,
+`utm_medium`, `utm_campaign`, `utm_content` a `utm_term` do
+`sessionStorage` pod klíčem `fbc-landing-params` při prvním načtení
+stránky, tedy ještě před tím, než kupující odklikne lištu. Click ID tam od
+8. 12. 2026 nejde, UTM ano.
+
+Proč to není samozřejmě v pořádku:
+
+- § 89(3) zákona č. 127/2005 Sb. a čl. 5(3) ePrivacy váží povinnost získat
+  souhlas na **ukládání do koncového zařízení nebo přístup k němu**, ne na
+  to, jestli je uložená hodnota osobní údaj. Argument "UTM nejsou osobní
+  údaj" tedy sám o sobě nic neřeší a nesmí se brát jako dané.
+- Výjimka existuje jen pro to, co je **nezbytné** pro poskytnutí služby,
+  kterou si návštěvnice výslovně vyžádala. Zobrazení prodejní stránky ani
+  dokončení objednávky uloženou kampaň nepotřebuje - potřebuje ji měření
+  atribuce. Pod nezbytné technologie se to tedy nevejde snadno.
+- Zásady cookies na `fittalir.fitbezcasu.cz/zasady-cookies` v čl. 2
+  výslovně řadí mezi "cookies" i místní úložiště prohlížeče a další online
+  identifikátory, a u analytických i marketingových technologií (čl. 3.3 a
+  3.4) uvádějí předchozí souhlas. Text zásad je v repozitáři
+  `aplikace-fit-talir`, `components/public/legal-content.tsx`.
+
+Co stojí na druhé straně:
+
+- UTM nesou kampaň, ne člověka: samy nikoho neidentifikují a nejde z nich
+  nikoho profilovat ani sledovat mezi weby.
+- Hodnota žije jen v jedné kartě a se zavřením zmizí.
+- Bez souhlasu se stejně neodešle žádná konverze, takže uložená kampaň
+  nemá jak být použita k měření.
+
+Možnosti, až se to bude rozhodovat:
+
+1. Držet UTM do rozhodnutí jen v paměti, stejně jako dnes click ID. Cena:
+   kdo odklikne lištu po tvrdém načtení další stránky, přijde i o kampaň,
+   takže objednávka z reklamy bude vedená jako přímá návštěva.
+2. Nechat jako dnes a doplnit do zásad cookies, že se kampaň ukládá do
+   úložiště prohlížeče ještě před rozhodnutím, s uvedeným důvodem.
+3. Nechat jako dnes a opřít to o posouzení nezbytnosti pro měření
+   objednávky, kterou si návštěvnice sama vyžádala. Nejslabší z těch tří.
+
+Tohle je otevřený bod k posouzení, ne doporučení. Rozhodnutí patří
+provozovateli, ne kódu.

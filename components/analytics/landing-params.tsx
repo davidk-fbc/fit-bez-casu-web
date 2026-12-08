@@ -18,10 +18,10 @@ import { rememberLandingParams, type MarketingConsent } from "@/lib/purchases/la
  * neodpojuje a `useEffect` bez tohohle vazebního klíče by se podruhé
  * nespustil.
  *
- * Nic neodesílá. Do `sessionStorage` uloží UTM, protože nesou kampaň a ne
- * člověka; `fbclid` tam zapíše teprve tehdy, když je udělený marketingový
- * souhlas. Podrobnosti i zdůvodnění souhlasu jsou v
- * `lib/purchases/landing-params.ts`.
+ * Nic neodesílá. Do `sessionStorage` uloží UTM; `fbclid` tam zapíše teprve
+ * tehdy, když je udělený marketingový souhlas. Jestli UTM smí do úložiště
+ * ještě před rozhodnutím, je otevřený bod - podrobnosti i zdůvodnění
+ * souhlasu jsou v `lib/purchases/landing-params.ts`.
  *
  * Efekt visí i na stavu souhlasu, ne jen na adrese. Bez toho by nový
  * proklik z reklamy po odmítnutí zůstal v úložišti ležet: závislost na
