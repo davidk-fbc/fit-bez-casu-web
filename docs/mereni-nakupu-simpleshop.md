@@ -837,42 +837,70 @@ Co měření dnes umí:
 
 - **Ověřit první tři skutečné zaplacené objednávky** kontrolním dotazem
   výš. Do té doby je serverový spoj ověřený jen testy, ne provozem.
-- **Odblokovat Brevo pro Vercel.** Obě proměnné už nastavené jsou, ale
-  upozornění přesto neodejde: Brevo má na účtu zapnutou kontrolu
-  autorizovaných IP adres a odpovídá 401 i na prosté čtení účtu. Viz
-  "Upozornění zatím neodejde" níž. Dokud to trvá, je upozornění psí
-  hlídač, který neštěká.
+- **Rozhodnout, jestli se mají selhání doručení kuchařky někam zapisovat.**
+  Dnes se nezapisují nikam - viz "Co o kuchařkách zdarma nevíme" níž.
 - **Posoudit ukládání UTM do úložiště prohlížeče před souhlasem** - viz
   "Otevřené body" na konci. Do rozhodnutí se kód nemění.
 
-### Upozornění zatím neodejde (8. 12. 2026)
+### Obě cesty e-mailu ověřené (8. 12. 2026)
 
-Ověřeno proti produkci dočasnou routou, která poslala jeden pevný text:
-Brevo odmítlo požadavek se stavem **401** a zprávou "We have detected you
-are using an unrecognised IP address". Stejný stav vrátilo i `GET
-/v3/account`, které na odesílateli ani na obsahu nezávisí. Z toho plyne:
+Brevo mělo na účtu zapnutou kontrolu autorizovaných IP adres a odpovídalo
+**401** i na prosté čtení účtu: "We have detected you are using an
+unrecognised IP address". Funkce na Vercelu nemá stálou adresu - dvě
+volání během dvou minut přišla z `3.84.47.178` a `98.82.200.67` - takže
+whitelist jednotlivých adres nikam nevedl. Vlastník účtu kontrolu vypnul.
 
-- Klíč `BREVO_API_KEY` **je platný**. Odmítnutí není o klíči.
-- Neověřený odesílatel to taky není. Ten by se projevil jen při
-  odesílání, ne při čtení účtu.
-- Na účtu Brevo je zapnutá kontrola autorizovaných IP adres.
+Ověřeno proti produkci dočasnou routou `api/diagnostics/brevo-check`,
+která je od té doby smazaná:
 
-Tři volání po sobě přišla z IP `98.82.200.67`, první z `3.84.47.178`.
-Funkce na Vercelu nemá stálou adresu: drží se po dobu jedné teplé
-instance a se studeným startem se mění. Zapisovat jednotlivé adresy do
-whitelistu proto nikam nevede.
+| Co | Jak to dopadlo |
+| --- | --- |
+| Platnost klíče | `GET /v3/account` → 200 |
+| Upozornění na poruchu měření | odesláno a **doručeno** 23:49:15 |
+| Kuchařka zdarma, celý řetězec | veřejná routa `/api/lead-magnets/subscribe` → `{"ok":true}`, **doručeno** 23:50:04 |
+| Šablony kuchařek | všechny čtyři 200, aktivní, každá s **jiným** PDF |
+| Odkazy na PDF | všechny čtyři 200 ze serveru, tedy bez přihlášení k Google |
 
-**Týká se to i kuchařek zdarma.** `lib/lead-magnets/server-config.ts`
-čte týž `BREVO_API_KEY` a `lib/lead-magnets/brevo.ts` posílá na týž host
-se stejnou hlavičkou, takže stejná kontrola dopadne i na ně. Kolik
-z nich projde, závisí na tom, které adresy jsou na účtu povolené; to
-z kódu zjistit nejde. Produkční logy to nepotvrdily ani nevyvrátily -
-v době kontroly nikdo formulář neodeslal a Hobby plán drží logy krátce.
+Doručení není totéž co přijetí. Obě dnešní zprávy mají v Brevo událost
+`delivered`, ne jen úspěšnou odpověď API - přijal je až server příjemce.
 
-Rozhodnutí je na vlastníkovi účtu, ne na kódu: vypnout kontrolu
-autorizovaných IP v nastavení Brevo, nebo zůstat u ní a smířit se s tím,
-že odesílání ze serveru bude padat. Brevo o každé nové adrese posílá
-vlastníkovi účtu e-mail s odkazem na povolení.
+Kuchařka šla na adresu z `PURCHASE_ALERT_EMAIL` se štítkem `+test-quick-meals`,
+aby test nepřepsal případný skutečný kontakt téže adresy. **V Brevo i
+v Systeme.io po něm zůstal testovací kontakt**, který je možné smazat.
+
+### Co o kuchařkách zdarma nevíme (8. 12. 2026)
+
+Za 90 dní Brevo přijalo **29 požadavků a doručilo 29**. Nula tvrdých
+i měkkých odmítnutí, nula blokací, nula chyb. Komu se tedy požadavek
+dostal až k Brevo, ta kuchařku dostala.
+
+Otevřená je druhá strana: **požadavky, které se k Brevo nedostaly vůbec.**
+Když kontrola IP požadavek odmítla, selhalo hned první volání
+(`upsertContact`), takže v Brevo nevznikl ani kontakt. Takový pokus
+nenechá stopu ani tam, ani u nás:
+
+- `lib/lead-magnets/*` nic neukládá do Supabase. Selhání skončí jako
+  `console.error("lead_magnet_delivery_failed")` ve Vercelu, a Hobby plán
+  drží běhové logy krátce.
+- GA4 to taky nezachrání. Web sice posílá `lead_magnet_submit`
+  i `lead_magnet_success`, ale **jen když je udělený analytický souhlas**
+  (`LeadMagnetSignupProvider`), a mezi 1. 9. a 7. 12. 2026 není v GA4 ani
+  jedna taková událost, přestože Brevo v té době 29 kuchařek odeslalo.
+  Ten čítač je tedy jako důkaz nepoužitelný.
+
+Co se o tom dá zjistit, leží v účtu Brevo: o každé neznámé adrese posílá
+vlastníkovi e-mail s odkazem na povolení. Data těch e-mailů ohraničí, kdy
+se blokovalo.
+
+**Kupující se o tom aspoň dozvěděla.** Formulář při chybě nepředstírá
+úspěch - zobrazí "PDF se teď nepodařilo odeslat. Zkus to prosím znovu."
+a zůstane otevřený, takže šlo zkusit to znovu.
+
+Dvě poznámky k provozu, ať se čísla nečtou špatně. Objem poklesl sám od
+sebe: 24 kuchařek mezi 9. 9. a 9. 10., jedna do 24. 10., v listopadu
+žádná, dvě 5. 12. Ty dvě z 5. 12. prošly v pořádku, takže blokace nebyla
+trvalá. A GA4 za posledních 28 dní neukazuje jedinou událost formuláře,
+takže v listopadu o kuchařku nejspíš nikdo nežádal.
 
 ### Zbývající omezení, krátce
 
