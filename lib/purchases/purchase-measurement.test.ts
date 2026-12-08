@@ -25,6 +25,12 @@ import { buildGa4PurchasePayload } from "./ga4";
 import { buildMetaPurchasePayload } from "./meta";
 import { ATTRIBUTION_GRACE_MS, buildMetaEventId, dispatchConversion } from "./dispatch";
 import { sweepPendingConversions } from "./sweep";
+import {
+  checkPurchaseHealth,
+  buildAlertMessage,
+  readAlertConfig,
+  type AlertMessage,
+} from "./health";
 import { handleSimpleShopPaidWebhook } from "./webhook-handler";
 import {
   handleCheckoutAttributionOrder,
@@ -39,7 +45,15 @@ import {
   gaSessionCookieName,
   readCookie,
 } from "./browser-identifiers";
-import { mergeLandingParams, readLandingParamsFromSearch, EMPTY_LANDING_PARAMS } from "./landing-params";
+import {
+  mergeLandingParams,
+  readLandingParamsFromSearch,
+  readRememberedLandingParams,
+  rememberLandingParams,
+  resetPendingFbclid,
+  EMPTY_LANDING_PARAMS,
+  LANDING_PARAMS_STORAGE_KEY,
+} from "./landing-params";
 import type { PurchaseConfig } from "./config";
 import { GA4_MEASUREMENT_ID, META_PIXEL_ID } from "./measurement-ids";
 import type { AttributionRow, Channel, ChannelStatus, PurchaseStore } from "./store";
@@ -267,6 +281,42 @@ function createFakeStore() {
 
     async logDelivery(entry: Record<string, unknown>) {
       deliveries.push({ received_at: new Date().toISOString(), ...entry });
+    },
+
+    async findRecentDeliveries(events: readonly string[], since: Date) {
+      return deliveries
+        .filter(
+          (entry) =>
+            events.includes(entry.event as string) &&
+            new Date(entry.received_at as string) >= since,
+        )
+        .map((entry) => ({
+          event: entry.event as string,
+          outcome: entry.outcome as string,
+          detail: (entry.detail as string | null) ?? null,
+          document_id: (entry.document_id as number | null) ?? null,
+          received_at: entry.received_at as string,
+        }));
+    },
+
+    async findTestDocumentIds() {
+      return [...conversions.values()].filter((row) => row.is_test === true).map((row) => row.document_id);
+    },
+
+    async countFailedDispatches() {
+      return [...conversions.values()].filter(
+        (row) => row.is_test !== true && (row.ga4_status === "failed" || row.meta_status === "failed"),
+      ).length;
+    },
+
+    async countRecentAlerts(signature: string, since: Date) {
+      return deliveries.filter(
+        (entry) =>
+          entry.event === "alert" &&
+          entry.outcome === "sent" &&
+          entry.detail === signature &&
+          new Date(entry.received_at as string) >= since,
+      ).length;
     },
   };
 
@@ -2763,4 +2813,325 @@ test("PURCHASE 79: z logu se pozná, kterou cestou se doklad spojil a jestli UUI
 
   await third.call();
   assert.deepEqual(uuidLog(orphan), [["no_candidate", "uuid_present"]]);
+});
+
+/**
+ * Prohlížeč pro `landing-params`: jen `sessionStorage` a nic víc. Modul si
+ * `window` bere z globálu, takže se nastaví a po testu zmizí.
+ */
+function withSessionStorage<T>(run: (data: Map<string, string>) => T): T {
+  const data = new Map<string, string>();
+  const previous = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    sessionStorage: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+      removeItem: (key: string) => void data.delete(key),
+    },
+  };
+  resetPendingFbclid();
+  try {
+    return run(data);
+  } finally {
+    if (previous === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = previous;
+    resetPendingFbclid();
+  }
+}
+
+/** Co z click ID opravdu leží v úložišti prohlížeče. */
+function storedFbclid(data: Map<string, string>): string | null {
+  const raw = data.get(LANDING_PARAMS_STORAGE_KEY);
+  if (!raw) return null;
+  return (JSON.parse(raw) as { fbclid?: string | null }).fbclid ?? null;
+}
+
+const AD_LANDING = "?fbclid=AbCd1234._-xyz&utm_source=facebook&utm_medium=cpc&utm_campaign=vanoce";
+
+test("PURCHASE 80: před rozhodnutím o souhlasu click ID do úložiště nejde, kampaň ano", () => {
+  withSessionStorage((data) => {
+    // 1. Příchod z reklamy, lišta ještě nerozhodnutá.
+    const first = rememberLandingParams(AD_LANDING, "unknown");
+    assert.equal(storedFbclid(data), null, "click ID se před souhlasem neukládá");
+    assert.equal(first.fbclid, null, "a ani se nenabízí k použití");
+    assert.equal(first.utmSource, "facebook", "kampaň se drží dál - nenese člověka");
+    assert.equal(readRememberedLandingParams("unknown").fbclid, null);
+
+    // 2. Přechod na objednávku. Adresa už click ID nenese, drží ho paměť.
+    rememberLandingParams("", "unknown");
+    assert.equal(storedFbclid(data), null);
+
+    // 3. Souhlas udělen. Teď se smí uložit i použít - a je to pořád ta
+    //    hodnota, se kterou kupující přišla.
+    const granted = rememberLandingParams("", "granted");
+    assert.equal(granted.fbclid, "AbCd1234._-xyz");
+    assert.equal(storedFbclid(data), "AbCd1234._-xyz");
+    assert.equal(readRememberedLandingParams("granted").fbclid, "AbCd1234._-xyz");
+    assert.equal(readRememberedLandingParams("denied").fbclid, null, "souhlas rozhoduje při každém čtení");
+  });
+});
+
+test("PURCHASE 81: odmítnutý souhlas click ID smaže a další proklik už neuloží", () => {
+  withSessionStorage((data) => {
+    // Odmítnutí hned při příchodu z reklamy.
+    rememberLandingParams(AD_LANDING, "denied");
+    assert.equal(storedFbclid(data), null);
+    assert.equal(readRememberedLandingParams("granted").fbclid, null, "z paměti zmizelo taky");
+
+    // Nový proklik z jiné reklamy ve stejné kartě. Dřív tohle v úložišti
+    // zůstalo ležet, protože mazání viselo jen na změně souhlasu.
+    rememberLandingParams("?fbclid=ZZZ999&utm_source=instagram", "denied");
+    assert.equal(storedFbclid(data), null);
+    assert.equal(readRememberedLandingParams("granted").fbclid, null);
+    // Kampaň se přepsala, ta se ukládá bez ohledu na souhlas.
+    assert.equal(readRememberedLandingParams("denied").utmSource, "instagram");
+  });
+
+  // Odvolání už uděleného souhlasu.
+  withSessionStorage((data) => {
+    rememberLandingParams(AD_LANDING, "granted");
+    assert.equal(storedFbclid(data), "AbCd1234._-xyz");
+
+    rememberLandingParams("", "denied");
+    assert.equal(storedFbclid(data), null, "odvolání maže z úložiště");
+    assert.equal(readRememberedLandingParams("granted").fbclid, null, "i z paměti");
+  });
+
+  // Hodnota, kterou tam nechala starší verze webu, zmizí při prvním běhu.
+  withSessionStorage((data) => {
+    data.set(
+      LANDING_PARAMS_STORAGE_KEY,
+      JSON.stringify({ fbclid: "StaraHodnota", utmSource: "facebook" }),
+    );
+    rememberLandingParams("", "unknown");
+    assert.equal(storedFbclid(data), null);
+    assert.equal(readRememberedLandingParams("denied").utmSource, "facebook");
+  });
+});
+
+test("PURCHASE 82: tvrdé načtení stránky - bez souhlasu se click ID ztratí, se souhlasem přežije", () => {
+  // Bez rozhodnutí žije click ID jen v paměti, takže reload ho vezme.
+  // Je to přijatá cena za to, že se před souhlasem nikam nezapisuje.
+  withSessionStorage((data) => {
+    rememberLandingParams(AD_LANDING, "unknown");
+    resetPendingFbclid(); // tvrdé načtení: paměť modulu je prázdná
+    assert.equal(rememberLandingParams("", "granted").fbclid, null);
+    assert.equal(storedFbclid(data), null);
+    assert.equal(readRememberedLandingParams("granted").utmSource, "facebook", "kampaň reload přežila");
+  });
+
+  // Se souhlasem už je v úložišti a reload mu nevadí.
+  withSessionStorage(() => {
+    rememberLandingParams(AD_LANDING, "granted");
+    resetPendingFbclid();
+    assert.equal(readRememberedLandingParams("granted").fbclid, "AbCd1234._-xyz");
+    assert.equal(rememberLandingParams("", "granted").fbclid, "AbCd1234._-xyz");
+  });
+});
+
+/** Zřetelně testovací adresy. Žádná skutečná schránka. */
+const ALERT_ENV: NodeJS.ProcessEnv = {
+  NODE_ENV: "test",
+  BREVO_API_KEY: "test-brevo-key",
+  PURCHASE_ALERT_EMAIL: "alert-prijemce@example.test",
+  PURCHASE_ALERT_SENDER: "alert-odesilatel@example.test",
+};
+
+function alertHarness(store: ReturnType<typeof createFakeStore>, env: NodeJS.ProcessEnv = ALERT_ENV) {
+  const sent: AlertMessage[] = [];
+  const run = () =>
+    checkPurchaseHealth({
+      store,
+      env,
+      mailer: async (message) => void sent.push(message),
+    });
+  return { sent, run };
+}
+
+async function seedPaid(
+  store: ReturnType<typeof createFakeStore>,
+  documentId: number,
+  linkOutcome: string,
+  detail = "uuid_present",
+) {
+  await store.logDelivery({
+    event: "paid",
+    document_id: documentId,
+    outcome: "accepted",
+    detail: "ga4:sent,meta:sent",
+    correlation_id: "test",
+  });
+  await store.logDelivery({
+    event: "link_by_uuid",
+    document_id: documentId,
+    outcome: linkOutcome,
+    detail,
+    correlation_id: "test",
+  });
+}
+
+async function seedBeacons(store: ReturnType<typeof createFakeStore>, count: number) {
+  for (let index = 0; index < count; index += 1) {
+    await store.logDelivery({
+      event: "order_uuid",
+      document_id: null,
+      outcome: "stored",
+      detail: null,
+      correlation_id: `beacon-${index}`,
+    });
+  }
+}
+
+test("PURCHASE 83: žádné objednávky není porucha a odmítnutý souhlas taky ne", async () => {
+  // Prázdný den: nic nepřišlo, nic se nehlásí.
+  const quiet = createFakeStore();
+  const first = alertHarness(quiet);
+  assert.equal((await first.run()).outcome, "healthy");
+  assert.deepEqual(first.sent, []);
+
+  // Den, kdy kupující odmítly souhlas. Spoj proběhl, konverze se
+  // záměrně neodeslaly - systém se zachoval správně.
+  const refused = createFakeStore();
+  await seedPaid(refused, 901, "linked");
+  await seedPaid(refused, 902, "linked");
+  await seedBeacons(refused, 2);
+  refused.conversions.set(901, {
+    document_id: 901,
+    ga4_status: "skipped_no_consent",
+    meta_status: "skipped_no_consent",
+  });
+  const second = alertHarness(refused);
+  assert.equal((await second.run()).outcome, "healthy");
+  assert.deepEqual(second.sent, [], "chybějící souhlas není technická porucha");
+});
+
+test("PURCHASE 84: zmizelé pole X_vfjcssoid se ohlásí jednou, ne každý den", async () => {
+  const store = createFakeStore();
+  // Dva doklady bez UUID, žádný spojený - a přitom se z formuláře
+  // objednávalo. To není ruční faktura, to je zmizelé pole.
+  await seedPaid(store, 911, "no_uuid", "uuid_missing");
+  await seedPaid(store, 912, "no_uuid", "uuid_missing");
+  await seedBeacons(store, 2);
+
+  const harness = alertHarness(store);
+  const first = await harness.run();
+  assert.equal(first.outcome, "sent");
+  assert.deepEqual(
+    first.faults.map((fault) => fault.code),
+    ["uuid_missing"],
+  );
+  assert.equal(harness.sent.length, 1);
+
+  // Druhý běh téhož dne ani zítřejší běh už stejnou poruchu neposílá.
+  assert.equal((await harness.run()).outcome, "suppressed");
+  assert.equal((await harness.run()).outcome, "suppressed");
+  assert.equal(harness.sent.length, 1, "nejvýš jeden e-mail na poruchu");
+});
+
+test("PURCHASE 85: ruční doklad a testovací záznam poplach nespustí", async () => {
+  // Tři doklady z formuláře se spojily, čtvrtý UUID nemá - takhle
+  // vypadá faktura vystavená ručně v administraci SimpleShopu.
+  const store = createFakeStore();
+  await seedPaid(store, 921, "linked");
+  await seedPaid(store, 922, "linked");
+  await seedPaid(store, 923, "linked");
+  await seedPaid(store, 924, "no_uuid", "uuid_missing");
+  await seedBeacons(store, 3);
+
+  const harness = alertHarness(store);
+  const result = await harness.run();
+  assert.equal(result.outcome, "healthy");
+  assert.deepEqual(harness.sent, []);
+  assert.equal(result.counts.linked, 3);
+  assert.equal(result.counts.noUuid, 1);
+
+  // Testovací doklady se z hodnocení vyřazují, i když by samy o sobě
+  // vypadaly jako porucha.
+  const tested = createFakeStore();
+  await seedPaid(tested, 931, "no_uuid", "uuid_missing");
+  await seedPaid(tested, 932, "no_uuid", "uuid_missing");
+  await seedBeacons(tested, 2);
+  tested.conversions.set(931, { document_id: 931, ga4_status: "skipped_test", meta_status: "skipped_test", is_test: true });
+  tested.conversions.set(932, { document_id: 932, ga4_status: "skipped_test", meta_status: "skipped_test", is_test: true });
+
+  const second = alertHarness(tested);
+  const secondResult = await second.run();
+  assert.equal(secondResult.counts.skippedTest, 2);
+  assert.equal(secondResult.counts.paid, 0);
+  assert.equal(secondResult.outcome, "healthy");
+  assert.deepEqual(second.sent, []);
+});
+
+test("PURCHASE 86: selhané odeslání se hlásí i bez nových objednávek", async () => {
+  const store = createFakeStore();
+  store.conversions.set(941, { document_id: 941, ga4_status: "failed", meta_status: "sent" });
+
+  const harness = alertHarness(store);
+  const result = await harness.run();
+  assert.deepEqual(
+    result.faults.map((fault) => fault.code),
+    ["dispatch_failed"],
+  );
+  assert.equal(harness.sent.length, 1);
+
+  // Neprošlé spojení dokladů je samostatná porucha.
+  const orphaned = createFakeStore();
+  await seedPaid(orphaned, 951, "no_candidate");
+  await seedPaid(orphaned, 952, "no_candidate");
+  const second = alertHarness(orphaned);
+  assert.deepEqual(
+    (await second.run()).faults.map((fault) => fault.code),
+    ["link_missing"],
+  );
+});
+
+test("PURCHASE 87: upozornění nenese údaje zákaznic a nikdy nic nerozbije", async () => {
+  const store = createFakeStore();
+  await seedPaid(store, 961, "no_uuid", "uuid_missing");
+  await seedPaid(store, 962, "no_uuid", "uuid_missing");
+  await seedBeacons(store, 2);
+
+  const harness = alertHarness(store);
+  const result = await harness.run();
+  const body = `${harness.sent[0]?.subject} ${harness.sent[0]?.text}`;
+
+  for (const secret of ["961", "962", "@example.test", "test-brevo-key"]) {
+    assert.equal(body.includes(secret), false, `v e-mailu nesmí být ${secret}`);
+  }
+  assert.ok(body.includes("X_vfjcssoid"), "ale musí být poznat, co se stalo");
+
+  // Padající Brevo nesmí nic shodit - jen se to zapíše.
+  const falling = createFakeStore();
+  await seedPaid(falling, 971, "no_uuid", "uuid_missing");
+  await seedPaid(falling, 972, "no_uuid", "uuid_missing");
+  await seedBeacons(falling, 2);
+  const broken = await checkPurchaseHealth({
+    store: falling,
+    env: ALERT_ENV,
+    mailer: async () => {
+      throw new Error("brevo je dole");
+    },
+  });
+  assert.equal(broken.outcome, "failed");
+  assert.equal(
+    falling.deliveries.filter((entry) => entry.event === "alert" && entry.outcome === "failed").length,
+    1,
+  );
+
+  // Bez konfigurace se nic neposílá a nic nepadá.
+  const unconfigured = await checkPurchaseHealth({
+    store,
+    env: ENV_WITHOUT_PRODUCT,
+    mailer: async () => undefined,
+  });
+  assert.equal(unconfigured.outcome, "not_configured");
+  assert.equal(readAlertConfig(ENV_WITHOUT_PRODUCT), null);
+  assert.equal(
+    readAlertConfig({ NODE_ENV: "test", BREVO_API_KEY: "k", PURCHASE_ALERT_EMAIL: "a@b.test" }),
+    null,
+    "neúplná konfigurace se nepoužije",
+  );
+
+  // A text se skládá i bez poruch, aniž by to hodilo výjimku.
+  assert.ok(buildAlertMessage(result.counts, result.faults).text.length > 0);
 });

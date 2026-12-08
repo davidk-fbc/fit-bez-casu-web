@@ -117,7 +117,7 @@ export function CheckoutAttribution({ productKey }: CheckoutAttributionProps) {
       pathname: window.location.pathname,
       measurementId: GA4_MEASUREMENT_ID,
       now: fbcTimestamp.current,
-      landing: readRememberedLandingParams(),
+      landing: readRememberedLandingParams(marketing === "granted" ? "granted" : "denied"),
     });
 
     return {

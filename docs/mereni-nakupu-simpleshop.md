@@ -401,10 +401,11 @@ později, takže u procesu nezůstalo vůbec nic. Co se změnilo:
    `fbc:simpleshop-order`; na ni se pošle poslední stav atribuce přes
    `navigator.sendBeacon`, který prohlížeč dokončí i po odchodu na platební
    bránu. Blokace předčasného Purchase zůstala.
-3. **Atribuce reklam.** `fbclid` a UTM z **vstupní** prodejní stránky se
-   drží v `sessionStorage` a dojdou až do objednávky - na `/objednavka/…`
-   už v adrese nejsou. `fbclid` je identifikátor prokliku, takže se bez
-   marketingového souhlasu zahazuje (v prohlížeči i na serveru). Nic se
+3. **Atribuce reklam.** `fbclid` a UTM z **vstupní** prodejní stránky
+   dojdou až do objednávky - na `/objednavka/…` už v adrese nejsou. UTM se
+   drží v `sessionStorage`, protože nesou kampaň a ne člověka; `fbclid` je
+   identifikátor prokliku, a ten se **do úložiště zapisuje teprve po
+   marketingovém souhlasu** (viz "Souhlas a click ID" níž). Nic se
    nedoplňuje: chybějící click ID zůstane prázdné.
 4. **Oprava `ga_session_id`.** Živá cookie `_ga_FL220KZZ8C` má dnes tvar
    `GS2.1.s<session_id>$o1$g0$t…`, parser uměl jen starší `GS1.1.<id>.<počet>`
@@ -466,7 +467,8 @@ systémů. Dobré je o nich vědět, až budou čísla nesedět.
    (PURCHASE 58, 59, 64).
 5. **`fbclid` a UTM přežijí jen v rámci jedné návštěvy** (`sessionStorage`).
    Kdo přijde z reklamy, zavře prohlížeč a koupí za dva dny, bude veden jako
-   přímá návštěva.
+   přímá návštěva. `fbclid` navíc nepřežije tvrdé načtení stránky, dokud
+   není udělený marketingový souhlas - do té doby je jen v paměti stránky.
 6. **Kvalita párování událostí bude nízká.** Serverová konverze nese
    `fbp`, `fbc`, IP a user agent, ale **žádný e-mail ani telefon** - ty
    zná jen SimpleShop a do měření je neposíláme. Druhá objednávka dostala
@@ -685,3 +687,168 @@ vzniknout nemůže, protože pojistka zprávu SimpleShopu zahazuje.
 takže "čas od úhrady" se měří od **přijetí webhooku**, ne od zaplacení;
 rozdíl mezi tím, kdy kupující zaplatila a kdy webhook dorazil, databáze
 nezná. Z vlastního webhooku je v logu `event = 'paid'`.
+
+## Souhlas a click ID (8. 12. 2026)
+
+`fbclid` je identifikátor reklamního prokliku. Zásady cookies na
+`fittalir.fitbezcasu.cz/zasady-cookies` v čl. 2 výslovně počítají i s
+místním úložištěm prohlížeče a v čl. 3.4 říkají, že marketingové
+technologie se používají jen po předchozím souhlasu. Do 8. 12. 2026 se
+ale `fbclid` do `sessionStorage` zapisoval hned při prvním načtení
+stránky, tedy ještě před rozhodnutím o souhlasu. Na server se nikdy
+nedostal, ale v úložišti ležel.
+
+Navíc tam po odmítnutí souhlasu mohl zůstat: mazání viselo jen na změně
+souhlasu (`[marketing, status]`), takže nový proklik z reklamy ve stejné
+kartě se uložil a nic ho pak neodklidilo.
+
+### Jak to funguje teď
+
+`fbclid` se do rozhodnutí o souhlasu drží **jen v paměti stránky**
+(modulová proměnná v `lib/purchases/landing-params.ts`). Do
+`sessionStorage` se zapíše teprve tehdy, když je marketingový souhlas
+udělený. Efekt v `components/analytics/landing-params.tsx` visí na adrese
+i na stavu souhlasu, takže se spustí při každém přechodu i při každé
+změně rozhodnutí.
+
+| Situace | Co se stane |
+| --- | --- |
+| První návštěva, lišta neodkliknutá | Click ID jen v paměti. V úložišti nic. |
+| Souhlas udělen | Click ID se z paměti uloží a smí se použít. |
+| Souhlas odmítnut | Zmizí z paměti i z úložiště, včetně hodnot od starších verzí webu. |
+| Nový proklik z reklamy po odmítnutí | Neuloží se a nezůstane ani v paměti. |
+| Odvolání uděleného souhlasu | Zmizí z paměti i z úložiště. |
+| Přechod mezi stránkami | Paměť modulu to přežije, stav se přepočítá. |
+| Tvrdé načtení stránky | Bez souhlasu je click ID ztracené. Se souhlasem je v úložišti a přežije. |
+
+UTM se ukládají dál bez ohledu na souhlas: nesou kampaň, ne člověka.
+
+### Dočasné držení v paměti
+
+Před rozhodnutím je `fbclid` jen v paměti běžící stránky. To není ukládání
+do koncového zařízení ve smyslu § 89(3) ZEK - nic se nezapisuje a s
+odchodem ze stránky to zmizí. Jde o zpracování osobního údaje podle GDPR,
+ale jeho jediným účelem je umožnit, aby se souhlas dal splnit: bez toho by
+byl souhlas udělený o dvě stránky dál bezcenný, protože `fbclid` je v
+adrese jen na vstupu. Je to stejný princip, na kterém stojí Google Consent
+Mode - měřicí signály čekají v paměti, dokud se nerozhodne.
+
+Podmínky, za kterých to platí, a které kód dodržuje: hodnota se nikam
+nezapisuje, nikam se neodesílá, s odmítnutím se zahodí a po odmítnutí se
+už neobnovuje.
+
+Hlídají to testy PURCHASE 80 až 82.
+
+### Co z toho plyne pro atribuci
+
+Kdo odklikne lištu až po tvrdém načtení další stránky nebo v nové kartě,
+přijde o click ID. Je to vědomá volba: správně respektovaný souhlas je
+přednější než maximální atribuce. Zásady cookies se kvůli tomu měnit
+nemusí - chování teď odpovídá tomu, co je v nich napsané.
+
+## Automatické upozornění na poruchu měření (8. 12. 2026)
+
+Spoj dokladu s nákupním procesem stojí na nedokumentovaném poli
+`X_vfjcssoid`. Když ho SimpleShop přestane vracet, nic nespadne - atribuce
+se vrátí k návratové stránce a kvalita měření tiše klesne. Proto denní
+kontrola v `lib/purchases/health.ts`, kterou na konci spouští **už
+existující cron** `purchase-sweep` (3:00 UTC). Žádný nový cron, žádná nová
+služba.
+
+### Co se hlásí
+
+| Porucha | Podmínka |
+| --- | --- |
+| `uuid_missing` | Dva a více dokladů bez `X_vfjcssoid`, **žádný** spojený serverově, a zároveň z formuláře prokazatelně odcházely objednávky. |
+| `link_missing` | Dva a více dokladů neslo UUID, ale žádný proces si ho nenárokoval (neprochází beacon). |
+| `link_inconsistent` | Nesouhlasil produkt nebo došlo ke kolizi. Nemá se stávat vůbec. |
+| `dispatch_failed` | Technicky selhalo odeslání konverze (`failed`), i bez nových objednávek. |
+
+### Co se záměrně nehlásí
+
+- **Žádné objednávky.** Nula dokladů není porucha měření.
+- **Odmítnutý souhlas.** `skipped_no_consent` je správné chování.
+- **Jeden doklad bez UUID mezi spojenými.** Takhle vypadá faktura
+  vystavená ručně v administraci SimpleShopu - UUID objednávky nemá a
+  nikdy mít nebude. Proto ta podmínka "žádný spojený".
+- **Testovací záznamy.** Vyřazují se podle `is_test`.
+- **Neověřené webhooky.** Cizí dotaz na endpoint není porucha měření.
+
+### Čím je to kryté
+
+- Kontrola běží **až po** odeslání konverzí a `checkPurchaseHealth` nikdy
+  nevyhodí výjimku. Zpracování objednávek na ní nezávisí.
+- Nejvýš jeden souhrnný e-mail za běh, tedy jeden denně.
+- Tatáž sestava poruch se neposílá dřív než za 7 dní
+  (`ALERT_REPEAT_MS`). Podpis poruchy je v `detail` řádku `event='alert'`.
+- Okno je 48 hodin, aby "opakovaně" mělo smysl i při několika
+  objednávkách denně.
+- E-mail nese jen počty a názvy poruch. Žádná čísla dokladů, žádné
+  e-maily, žádná UUID.
+- Bez konfigurace se nic neposílá a zapíše se `alert/not_configured`.
+
+Hlídají to testy PURCHASE 83 až 87.
+
+### Co je potřeba nastavit
+
+Dvě produkční proměnné ve Vercelu. Dokud nejsou obě, upozornění spí a
+kontrola jen zapisuje do logu:
+
+| Proměnná | Co do ní patří |
+| --- | --- |
+| `PURCHASE_ALERT_EMAIL` | Adresa, kam má upozornění chodit. Jakákoli. |
+| `PURCHASE_ALERT_SENDER` | Adresa, ze které Brevo smí odesílat (ověřený odesílatel nebo ověřená doména). |
+
+`BREVO_API_KEY` už v produkci je - používají ho kuchařky zdarma.
+
+Jestli e-mail opravdu odešel, je vidět v logu:
+
+```sql
+select received_at, outcome, detail
+from webhook_deliveries
+where event = 'alert'
+order by received_at desc
+limit 10;
+```
+
+`sent` znamená odeslané, `failed` nejčastěji neověřeného odesílatele,
+`suppressed` tutéž poruchu do týdne, `not_configured` chybějící proměnné.
+
+## Konečný stav technické etapy (8. 12. 2026)
+
+Co měření dnes umí:
+
+1. Konverze vzniká výhradně z webhooku "po uhrazení" a z dokladu
+   ověřeného v API SimpleShopu. Nikdy z objednání, nikdy z prohlížeče.
+2. Doklad se s nákupním procesem spojuje **serverově** podle UUID
+   objednávky. Návrat kupující na děkovací stránku už není potřeba -
+   zůstává jako záloha.
+3. GA4 i Meta CAPI dostanou purchase nejvýš jednou, každý kanál zvlášť,
+   jen při odpovídajícím souhlasu.
+4. Odložené konverze dobírá denní cron, dokud nevyprší 48hodinová lhůta.
+5. Marketingové identifikátory se neukládají nikam - ani do paměti
+   trvale - dokud není marketingový souhlas.
+6. Každý výsledek spoje je v logu, takže se dá po objednávce zpětně
+   zjistit, kudy šla.
+7. Poruchy měření hlásí denní kontrola e-mailem.
+
+### Co zbývá
+
+- **Ověřit první tři skutečné zaplacené objednávky** kontrolním dotazem
+  výš. Do té doby je serverový spoj ověřený jen testy, ne provozem.
+- **Nastavit `PURCHASE_ALERT_EMAIL` a `PURCHASE_ALERT_SENDER`**, jinak
+  upozornění spí.
+
+### Zbývající omezení, krátce
+
+- `X_vfjcssoid` je nedokumentované pole. Může zmizet bez ohlášení; proto
+  ta kontrola.
+- `paid_at` je jen datum. Čas od úhrady do odeslání konverze se měří od
+  přijetí webhooku.
+- Bez souhlasu není konverze. To není omezení k opravě, ale pravidlo.
+- Click ID se ztratí, když kupující odklikne lištu až po tvrdém načtení
+  další stránky.
+- Kvalita párování v Meta Events Manageru zůstane nižší: serverová
+  konverze nese méně signálů než pixel v prohlížeči.
+- Kdo přijde z reklamy a koupí za několik dní v jiné návštěvě, bude veden
+  jako přímá návštěva.

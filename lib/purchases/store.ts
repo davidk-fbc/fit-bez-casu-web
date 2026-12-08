@@ -87,6 +87,15 @@ export type ConversionEventRow = {
   meta_attempts: number;
 };
 
+/** Řádek diagnostického logu, jak ho čte denní kontrola měření. */
+export type DeliveryRow = {
+  event: string;
+  outcome: string;
+  detail: string | null;
+  document_id: number | null;
+  received_at: string;
+};
+
 export class StoreError extends Error {
   readonly status: number;
 
@@ -457,6 +466,61 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
         { method: "GET" },
       );
       return rows ?? [];
+    },
+
+    /**
+     * Záznamy z logu pro denní kontrolu měření. Vybírá jen to, co kontrola
+     * potřebuje - žádné `correlation_id` ani `query_digest`, aby se do
+     * vyhodnocení nedostalo nic, co by se dalo svázat s konkrétní kupující.
+     */
+    async findRecentDeliveries(events: readonly string[], since: Date): Promise<DeliveryRow[]> {
+      const list = events.map((event) => encodeURIComponent(event)).join(",");
+      const rows = await request<DeliveryRow[]>(
+        "findRecentDeliveries",
+        `/webhook_deliveries?event=in.(${list})` +
+          `&received_at=gte.${encodeURIComponent(since.toISOString())}` +
+          `&select=event,outcome,detail,document_id,received_at&limit=500`,
+        { method: "GET" },
+      );
+      return rows ?? [];
+    },
+
+    /** Doklady vedené jako testovací. Do hodnocení poruchy nepatří. */
+    async findTestDocumentIds(): Promise<number[]> {
+      const rows = await request<{ document_id: number }[]>(
+        "findTestDocumentIds",
+        "/conversion_events?is_test=is.true&select=document_id&limit=200",
+        { method: "GET" },
+      );
+      return (rows ?? []).map((row) => row.document_id);
+    },
+
+    /**
+     * Konverze, u kterých odeslání technicky selhalo. Chybějící souhlas ani
+     * chybějící atribuce sem nepatří - to nejsou poruchy, a proto se tu
+     * filtruje právě a jen na `failed`.
+     */
+    async countFailedDispatches(since: Date): Promise<number> {
+      const rows = await request<{ document_id: number }[]>(
+        "countFailedDispatches",
+        `/conversion_events?updated_at=gte.${encodeURIComponent(since.toISOString())}` +
+          "&is_test=is.false&or=(ga4_status.eq.failed,meta_status.eq.failed)" +
+          "&select=document_id&limit=200",
+        { method: "GET" },
+      );
+      return rows ? rows.length : 0;
+    },
+
+    /** Kolikrát už se tatáž porucha hlásila. Proti dennímu opakování. */
+    async countRecentAlerts(signature: string, since: Date): Promise<number> {
+      const rows = await request<{ id: string }[]>(
+        "countRecentAlerts",
+        `/webhook_deliveries?event=eq.alert&outcome=eq.sent` +
+          `&detail=eq.${encodeURIComponent(signature)}` +
+          `&received_at=gte.${encodeURIComponent(since.toISOString())}&select=id&limit=10`,
+        { method: "GET" },
+      );
+      return rows ? rows.length : 0;
     },
 
     async logDelivery(entry: {

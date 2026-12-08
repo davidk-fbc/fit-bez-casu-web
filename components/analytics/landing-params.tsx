@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { useConsent } from "@/components/consent/consent-provider";
-import { forgetLandingFbclid, rememberLandingParams } from "@/lib/purchases/landing-params";
+import { rememberLandingParams, type MarketingConsent } from "@/lib/purchases/landing-params";
 
 /**
  * Zapamatuje si, s čím kupující na web přišla, aby to bylo k dispozici ještě
@@ -18,23 +18,28 @@ import { forgetLandingFbclid, rememberLandingParams } from "@/lib/purchases/land
  * neodpojuje a `useEffect` bez tohohle vazebního klíče by se podruhé
  * nespustil.
  *
- * Nic neodesílá. Jen uloží do `sessionStorage`, co je v adrese - a jakmile
- * je jasné, že marketingový souhlas není, smaže odtud click ID. Podrobnosti
- * i zdůvodnění souhlasu jsou v `lib/purchases/landing-params.ts`.
+ * Nic neodesílá. Do `sessionStorage` uloží UTM, protože nesou kampaň a ne
+ * člověka; `fbclid` tam zapíše teprve tehdy, když je udělený marketingový
+ * souhlas. Podrobnosti i zdůvodnění souhlasu jsou v
+ * `lib/purchases/landing-params.ts`.
+ *
+ * Efekt visí i na stavu souhlasu, ne jen na adrese. Bez toho by nový
+ * proklik z reklamy po odmítnutí zůstal v úložišti ležet: závislost na
+ * `pathname` by ho uložila a změna souhlasu, která ho má odklidit, by už
+ * nepřišla.
  */
 export function LandingParams() {
   const pathname = usePathname();
   const { status, marketing } = useConsent();
 
-  useEffect(() => {
-    rememberLandingParams(window.location.search);
-  }, [pathname]);
+  // "loading" i "unset" znamenají, že kupující ještě nerozhodla. Není to
+  // odmítnutí: click ID se zatím nesmí uložit, ale ani zahodit.
+  const consent: MarketingConsent =
+    status !== "decided" ? "unknown" : marketing === "granted" ? "granted" : "denied";
 
   useEffect(() => {
-    if (status !== "decided") return;
-    if (marketing === "granted") return;
-    forgetLandingFbclid();
-  }, [marketing, status]);
+    rememberLandingParams(window.location.search, consent);
+  }, [consent, pathname]);
 
   return null;
 }

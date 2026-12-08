@@ -1,5 +1,6 @@
 import type { PurchaseConfig } from "@/lib/purchases/config";
 import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
+import { checkPurchaseHealth, type AlertMailer } from "@/lib/purchases/health";
 import type { PurchaseStore } from "@/lib/purchases/store";
 import { linkByOrderUuid } from "@/lib/purchases/order-link";
 import { verifyPaidDocument } from "@/lib/purchases/verify-payment";
@@ -44,6 +45,9 @@ export type SweepDependencies = {
   dispatchDependencies?: Partial<DispatchDependencies>;
   env?: NodeJS.ProcessEnv;
   now?: () => Date;
+  mailer?: AlertMailer;
+  /** Vypne denní kontrolu měření. Jen pro testy doprocesování. */
+  skipHealthCheck?: boolean;
 };
 
 export type SweepSummary = {
@@ -51,6 +55,8 @@ export type SweepSummary = {
   dispatched: number;
   unverified: number;
   failed: number;
+  /** Výsledek denní kontroly měření: healthy, sent, suppressed, … */
+  health: string;
 };
 
 export async function sweepPendingConversions(dependencies: SweepDependencies): Promise<SweepSummary> {
@@ -60,7 +66,13 @@ export async function sweepPendingConversions(dependencies: SweepDependencies): 
   const dispatch = dependencies.dispatch ?? dispatchConversion;
 
   const rows = await dependencies.store.findStuckConversions(SWEEP_BATCH_SIZE);
-  const summary: SweepSummary = { examined: rows.length, dispatched: 0, unverified: 0, failed: 0 };
+  const summary: SweepSummary = {
+    examined: rows.length,
+    dispatched: 0,
+    unverified: 0,
+    failed: 0,
+    health: "skipped",
+  };
 
   for (const row of rows) {
     try {
@@ -100,6 +112,18 @@ export async function sweepPendingConversions(dependencies: SweepDependencies): 
       // se na ni přijde znovu.
       summary.failed += 1;
     }
+  }
+
+  // Až na konci: konverze jsou odeslané a tahle kontrola je nemůže
+  // ovlivnit. `checkPurchaseHealth` navíc nikdy nevyhodí výjimku.
+  if (!dependencies.skipHealthCheck) {
+    const health = await checkPurchaseHealth({
+      store: dependencies.store,
+      env,
+      now,
+      mailer: dependencies.mailer,
+    });
+    summary.health = health.outcome;
   }
 
   return summary;

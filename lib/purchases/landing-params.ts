@@ -18,12 +18,22 @@
  *
  * SOUHLAS
  * -------
- * `fbclid` je identifikátor prokliku, tedy osobní údaj. Drží se v
- * `sessionStorage` jen po dobu návštěvy a jen proto, aby se dal použít,
- * až kupující souhlas udělí - banner totiž obvykle odklikne až o několik
- * stránek dál, kdy už `fbclid` v adrese dávno není. Jakmile je rozhodnuto,
- * že marketing souhlas nemá, `forgetLandingFbclid` ho smaže a na server se
- * nikdy nedostane; server ho navíc zahazuje i sám (viz `identifierPatch`).
+ * `fbclid` je identifikátor reklamního prokliku, tedy marketingový
+ * identifikátor i osobní údaj. Do úložiště prohlížeče se **nezapisuje,
+ * dokud není marketingový souhlas udělen**. Do rozhodnutí existuje jen v
+ * paměti stránky: přežije přechod na jinou stránku, protože modul žije
+ * dál, ale ne tvrdé načtení ani novou kartu. Zásady cookies říkají, že
+ * marketingové technologie se používají jen po předchozím souhlasu, a
+ * tohle je ta implementace.
+ *
+ * Cena je známá a přijatá: kdo lištu odklikne až po tvrdém načtení další
+ * stránky, o click ID přijde. Správně respektovaný souhlas je přednější
+ * než maximální atribuce.
+ *
+ * Odmítnutí i odvolání souhlasu hodnotu smaže z paměti i z úložiště -
+ * včetně té, kterou tam zapsaly starší verze webu. Dřív odmítnutý souhlas
+ * se už nedoplňuje: po odmítnutí přijde nový proklik z reklamy a jeho
+ * click ID se nikam neuloží.
  *
  * UTM nejsou osobní údaj - nesou kampaň, ne člověka - a ukládají se proto
  * bez ohledu na souhlas, stejně jako je bez ohledu na souhlas ukládá
@@ -137,22 +147,58 @@ function writeStorage(params: LandingParams): void {
   }
 }
 
-/** Zapamatuje si, co je v adrese, a vrátí výsledný stav. */
-export function rememberLandingParams(search: string): LandingParams {
+/**
+ * Stav marketingového souhlasu, jak ho tenhle modul potřebuje.
+ * `unknown` je lišta, kterou kupující ještě neodklikla - není to totéž
+ * jako odmítnutí: click ID se zatím nesmí uložit, ale ani zahodit.
+ */
+export type MarketingConsent = "granted" | "denied" | "unknown";
+
+/**
+ * Click ID do rozhodnutí o souhlasu. Žije jen v paměti stránky, žádné
+ * úložiště. Modul se mezi stránkami neodpojuje, takže přechod na
+ * objednávku to přežije; tvrdé načtení ne, a to je tak správně - bez
+ * souhlasu nemá click ID kde jinde být.
+ */
+let pendingFbclid: string | null = null;
+
+/** Jen pro testy: paměť modulu nejde mezi případy jinak vynulovat. */
+export function resetPendingFbclid(): void {
+  pendingFbclid = null;
+}
+
+/**
+ * Click ID, které se smí použít. Bez marketingového souhlasu nikdy žádné,
+ * ani to, co v úložišti nechala starší verze webu.
+ */
+function allowedFbclid(marketing: MarketingConsent, stored: LandingParams): string | null {
+  if (marketing !== "granted") return null;
+  return pendingFbclid ?? stored.fbclid;
+}
+
+/**
+ * Zapamatuje si, co je v adrese, a vrátí výsledný stav. Volá se při
+ * každém načtení stránky, při každém přechodu a při každé změně souhlasu -
+ * jinak by nový proklik po odmítnutí zůstal v úložišti ležet.
+ */
+export function rememberLandingParams(search: string, marketing: MarketingConsent): LandingParams {
   const incoming = readLandingParamsFromSearch(search);
-  if (isEmptyLandingParams(incoming)) return readStorage();
-  const merged = mergeLandingParams(readStorage(), incoming);
-  writeStorage(merged);
-  return merged;
-}
+  if (incoming.fbclid !== null) pendingFbclid = incoming.fbclid;
+  // Odmítnutý nebo odvolaný souhlas: z paměti to musí zmizet taky, ne jen
+  // z úložiště. Jinak by se click ID vrátilo, kdyby souhlas znovu přišel.
+  if (marketing === "denied") pendingFbclid = null;
 
-export function readRememberedLandingParams(): LandingParams {
-  return readStorage();
-}
-
-/** Odvolaný marketingový souhlas: click ID musí zmizet, kampaň smí zůstat. */
-export function forgetLandingFbclid(): void {
   const stored = readStorage();
-  if (stored.fbclid === null) return;
-  writeStorage({ ...stored, fbclid: null });
+  const campaign = mergeLandingParams({ ...stored, fbclid: null }, { ...incoming, fbclid: null });
+  const result = { ...campaign, fbclid: allowedFbclid(marketing, stored) };
+
+  // Zapisuje se vždycky, i když v adrese nic nebylo: tohle je jediné
+  // místo, které z úložiště odklízí click ID po odmítnutí souhlasu.
+  writeStorage(result);
+  return result;
+}
+
+export function readRememberedLandingParams(marketing: MarketingConsent): LandingParams {
+  const stored = readStorage();
+  return { ...stored, fbclid: allowedFbclid(marketing, stored) };
 }
