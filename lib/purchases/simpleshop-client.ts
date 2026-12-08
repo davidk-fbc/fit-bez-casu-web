@@ -75,6 +75,34 @@ async function callSimpleShopApi(
   }
 }
 
+/**
+ * UUID objednávky, vytažené z `url_simpleshop_order_status`.
+ *
+ * PROČ TAHLE OKLIKA
+ * -----------------
+ * Při vytvoření objednávky pošle formulář SimpleShopu do stránky zprávu
+ * `SimpleShop-purchase`, a v ní je `transaction_id` - jejich UUID
+ * objednávky. Je to jediná věc, kterou prohlížeč kupující o objednávce ví
+ * dřív, než odejde na platební bránu. Doklad má ale jiné číslo a API
+ * SimpleShopu UUID v žádném vlastním poli nevydává: `order_number` je u
+ * všech našich dokladů prázdné a v exportu Kdo koupil takový sloupec
+ * není. Jediné místo, kde se UUID v odpovědi objeví, je adresa veřejné
+ * stránky se stavem objednávky.
+ *
+ * BERE SE JEN UUID, NIKDY CELÁ ADRESA
+ * -----------------------------------
+ * Ta adresa je veřejný odkaz na stav cizí objednávky - nikam se neukládá
+ * ani neloguje. Z odpovědi se vybere jen to, co potřebujeme na porovnání
+ * se zprávou z prohlížeče, a zbytek se zahodí.
+ */
+const ORDER_UUID_PATTERN = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
+
+export function parseOrderUuid(orderStatusUrl: unknown): string | null {
+  if (typeof orderStatusUrl !== "string") return null;
+  const match = ORDER_UUID_PATTERN.exec(orderStatusUrl);
+  return match ? match[0].toLowerCase() : null;
+}
+
 /** API posílá "0000-00-00" místo prázdného data. */
 function normalizeApiDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -96,6 +124,11 @@ export type SimpleShopDocument = {
   orderNumber: string | null;
   testMode: boolean;
   mailTo: readonly string[];
+  /**
+   * UUID objednávky, pokud ho doklad prozradí. `null` znamená "nevíme" -
+   * nikdy ne "nepatří k žádné objednávce".
+   */
+  orderUuid: string | null;
 };
 
 export function parseSimpleShopDocument(value: unknown): SimpleShopDocument | null {
@@ -130,6 +163,7 @@ export function parseSimpleShopDocument(value: unknown): SimpleShopDocument | nu
     // ostrou statistiku znečistila objednávka, o které nic nevíme.
     testMode: typeof value.test_mode === "boolean" ? value.test_mode : true,
     mailTo,
+    orderUuid: parseOrderUuid(value.url_simpleshop_order_status),
   };
 }
 
