@@ -185,12 +185,14 @@ export async function GET(request: Request) {
 
     for (const kind of kinds) {
       const result = await brevoGet(
-        `/smtp/emailEventReport?limit=200&offset=0&startDate=${day(-days)}&endDate=${day(0)}&event=${kind}`,
+        `/smtp/statistics/events?limit=200&offset=0&startDate=${day(-days)}&endDate=${day(0)}&event=${kind}`,
         apiKey,
       );
       const events = asRecord(result.body).events;
       const list = Array.isArray(events) ? events : [];
-      perKind[kind] = list.length;
+      // Stav patří do odpovědi: nula z nedostupné cesty vypadá jako nula
+      // z čistého účtu, a to je ten horší druh omylu.
+      perKind[kind] = result.status === 200 ? list.length : -result.status;
       for (const entry of list.slice(0, 40)) {
         const record = asRecord(entry);
         failures.push({
@@ -202,7 +204,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return jsonResponse({ ok: true, days, perKind, failures }, 200);
+    return jsonResponse({ ok: Object.values(perKind).every((n) => n >= 0), days, perKind, failures }, 200);
   }
 
   // 6. Skutečné doručení kuchařky. Jde přes veřejnou routu, takže se
@@ -257,7 +259,7 @@ export async function GET(request: Request) {
   // zprávy opravdu dorazily. Z adresy jen doména.
   if (step === "recent") {
     const result = await brevoGet(
-      `/smtp/emailEventReport?limit=20&offset=0&startDate=${day(-1)}&endDate=${day(0)}&event=delivered`,
+      `/smtp/statistics/events?limit=20&offset=0&startDate=${day(-1)}&endDate=${day(0)}&event=delivered`,
       apiKey,
     );
     const events = asRecord(result.body).events;
@@ -265,6 +267,8 @@ export async function GET(request: Request) {
     return jsonResponse(
       {
         ok: result.status === 200,
+        status: result.status,
+        reason: result.status === 200 ? "" : redact(result.raw),
         delivered: list.map((entry) => {
           const record = asRecord(entry);
           return {
