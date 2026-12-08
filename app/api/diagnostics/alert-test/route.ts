@@ -24,6 +24,14 @@ export const dynamic = "force-dynamic";
 
 const TOKEN = "c94931d3fd2038d795ed94a5c9c13ad8";
 
+/** Z chybové odpovědi pustí dál jen popis. Adresy ani klíče ne. */
+function redact(text: string): string {
+  return text
+    .replace(/[\w.+-]+@[\w.-]+/g, "[adresa]")
+    .replace(/x(?:keysib|smtpsib)-\S+/g, "[klic]")
+    .slice(0, 160);
+}
+
 function authorized(request: Request): boolean {
   const given = new URL(request.url).searchParams.get("token") ?? "";
   const a = Buffer.from(given);
@@ -68,20 +76,26 @@ export async function GET(request: Request) {
 
     // Rozliší vadný klíč od vadného odesílatele. `GET /v3/account` nic
     // neposílá a nezávisí na odesílateli: když projde, klíč je v pořádku
-    // a problém je v adrese. Vrací se jen číslo stavu, nikdy tělo -
-    // to by obsahovalo adresu účtu.
+    // a problém je v adrese.
+    //
+    // Důvod odmítnutí rozhoduje o tom, co dělat dál: "Key not found" je
+    // vadný klíč, "not verified" nebo "IP not authorized" je naopak klíč
+    // v pořádku a jen nepotvrzená IP adresa. Proto se vrací i text, ale
+    // propuštěný přes `redact`: žádná adresa ani klíč.
     let account = "neoveren";
+    let reason = "";
     try {
       const probe = await fetch("https://api.brevo.com/v3/account", {
         headers: { accept: "application/json", "api-key": config.apiKey },
         signal: AbortSignal.timeout(15_000),
       });
       account = String(probe.status);
+      if (!probe.ok) reason = redact(await probe.text());
     } catch {
       account = "sit";
     }
 
-    return jsonResponse({ ok: false, error: code, account, missing }, 200);
+    return jsonResponse({ ok: false, error: code, account, reason, missing }, 200);
   }
 
   return jsonResponse({ ok: true, missing }, 200);
