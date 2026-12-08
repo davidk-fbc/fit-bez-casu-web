@@ -179,7 +179,9 @@ export async function GET(request: Request) {
   // 5. Neúspěchy jednotlivě: datum, druh, šablona. Z adresy jen doména.
   if (step === "events") {
     const days = Math.min(Math.max(Number(url.searchParams.get("days") ?? "90"), 1), 365);
-    const kinds = ["hardBounces", "softBounces", "blocked", "invalid", "deferred", "error"];
+    // "delivered" je v seznamu schválně: datum posledního doručení řekne,
+    // jestli odesílání nějakou dobu nešlo, což samotné počty neprozradí.
+    const kinds = ["delivered", "hardBounces", "softBounces", "blocked", "invalid", "deferred", "error"];
     const perKind: Record<string, number> = {};
     const failures: { date: string; event: string; templateId: number; domain: string }[] = [];
 
@@ -193,7 +195,7 @@ export async function GET(request: Request) {
       // Stav patří do odpovědi: nula z nedostupné cesty vypadá jako nula
       // z čistého účtu, a to je ten horší druh omylu.
       perKind[kind] = result.status === 200 ? list.length : -result.status;
-      for (const entry of list.slice(0, 40)) {
+      for (const entry of list.slice(0, 60)) {
         const record = asRecord(entry);
         failures.push({
           date: String(record.date ?? "").slice(0, 19),
