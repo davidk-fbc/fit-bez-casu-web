@@ -13,6 +13,9 @@ import { IntegrationError } from "./integration-error.ts";
 // @ts-expect-error TS5097 is intentionally limited to this test entry.
 import { orchestrateLeadMagnet } from "./orchestrator.ts";
 // @ts-expect-error TS5097 is intentionally limited to this test entry.
+import { createDeliveryRecorder, describeFailure, describeSuccess, readDiagnosticsConfig, RETENTION_DAYS, safeCode } from "./diagnostics.ts";
+import type { DeliveryRecord } from "./diagnostics.ts";
+// @ts-expect-error TS5097 is intentionally limited to this test entry.
 import { MemoryRateLimiter } from "./rate-limit.ts";
 // @ts-expect-error TS5097 is intentionally limited to this test entry.
 import { createSystemeClient } from "./systeme.ts";
@@ -228,7 +231,7 @@ test("orchestrator sends every valid submission through Brevo and Systeme", asyn
     systeme,
   );
   assert.deepEqual(calls, ["brevo-contact", "brevo-send", "systeme"]);
-  assert.deepEqual(result, { delivered: true, marketingSynced: true });
+  assert.deepEqual(result, { delivered: true, marketingSynced: true, marketingCode: null });
 });
 
 test("orchestrator still reports delivery success if Systeme fails after Brevo sent", async () => {
@@ -247,7 +250,7 @@ test("orchestrator still reports delivery success if Systeme fails after Brevo s
     (event, context) => logs.push({ event, context }),
   );
   assert.deepEqual(calls, ["brevo-contact", "brevo-send", "systeme"]);
-  assert.deepEqual(result, { delivered: true, marketingSynced: false });
+  assert.deepEqual(result, { delivered: true, marketingSynced: false, marketingCode: "systeme_mock_failure" });
   assert.deepEqual(logs, [{ event: "lead_magnet_systeme_sync_failed", context: { code: "systeme_mock_failure", magnetId: "quick-meals" } }]);
   assert.equal(JSON.stringify(logs).includes(VALID_SUBMISSION.email), false);
 });
@@ -402,4 +405,214 @@ test("server maps all four magnet ids to their own template env without reading 
     assert.ok(source.includes(`templateEnv: "${environmentName}"`));
   }
   assert.doesNotMatch(source, /readFile|\.pdf|attachment|public\//);
+});
+
+// ---------------------------------------------------------------------
+// Diagnostika doručování (8. 12. 2026)
+// ---------------------------------------------------------------------
+
+const DIAGNOSTICS_ENV: NodeJS.ProcessEnv = {
+  NODE_ENV: "test",
+  PURCHASE_SUPABASE_URL: "https://projekt.supabase.test/",
+  PURCHASE_SUPABASE_SERVICE_ROLE_KEY: "sb_secret_test",
+};
+
+test("DIAGNOSTIKA 1: přijetí Brevem se nevydává za doručení", () => {
+  const record = describeSuccess("quick-meals", { delivered: true, marketingSynced: true, marketingCode: null });
+  assert.equal(record.outcome, "accepted_by_brevo");
+  // Kdyby se ten stav jmenoval "delivered", četl by ho každý jako
+  // doručeno příjemci - a to tahle vrstva nikdy neví.
+  assert.doesNotMatch(JSON.stringify(record), /deliver/i);
+  const source = readFileSync(new URL("./diagnostics.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /"delivered"|'delivered'/);
+});
+
+test("DIAGNOSTIKA 2: selhání se zapíše s fází i bezpečným kódem", () => {
+  const cases: [IntegrationError, string, string][] = [
+    [new IntegrationError("brevo_contact_failed", 401), "brevo_contact", "brevo_contact_failed_401"],
+    [new IntegrationError("brevo_delivery_failed", 400), "brevo_email", "brevo_delivery_failed_400"],
+    [new IntegrationError("brevo_contact_failed_network"), "brevo_contact", "brevo_contact_failed_network"],
+    [new IntegrationError("brevo_api_key_missing"), "brevo_email", "brevo_api_key_missing"],
+    [new IntegrationError("systeme_tag_assign_failed", 500), "systeme", "systeme_tag_assign_failed_500"],
+  ];
+  for (const [error, phase, code] of cases) {
+    const record = describeFailure("diet-mistakes", error);
+    assert.equal(record.outcome, "failed");
+    assert.equal(record.phase, phase);
+    assert.equal(record.code, code);
+  }
+});
+
+test("DIAGNOSTIKA 3: neznámá hláška se neuloží, ani když vypadá nevinně", () => {
+  // Tohle je ta past: vyčištění na [a-z0-9_] by adresu zachovalo.
+  const leaky = new Error("fetch failed for jana.novakova@seznam.cz");
+  const record = describeFailure("quick-meals", leaky);
+  assert.equal(record.code, "unknown");
+  assert.equal(safeCode("delivery failed for jana@seznam.cz"), "unknown");
+  assert.equal(safeCode("brevo_contact_failed", 9999), "brevo_contact_failed");
+  assert.equal(safeCode(null), "unknown");
+  assert.doesNotMatch(JSON.stringify(record), /jana|seznam|@/);
+});
+
+test("DIAGNOSTIKA 4: selhání Systeme.io se nepočítá mezi nedoručené kuchařky", () => {
+  const record = describeSuccess("shopping-guide", {
+    delivered: true,
+    marketingSynced: false,
+    marketingCode: "systeme_tag_lookup_failed",
+  });
+  // Kuchařka odešla. Kdyby to byl "failed", počítalo by se to jako
+  // nedoručená kuchařka, což není pravda.
+  assert.equal(record.outcome, "accepted_by_brevo");
+  assert.equal(record.phase, "systeme");
+  assert.equal(record.code, "systeme_tag_lookup_failed");
+});
+
+test("DIAGNOSTIKA 5: zapisuje se jen pět dohodnutých polí", () => {
+  const records = [
+    describeSuccess("quick-meals", { delivered: true, marketingSynced: true, marketingCode: null }),
+    describeFailure("quick-meals", new IntegrationError("brevo_contact_failed", 401)),
+  ];
+  for (const record of records) {
+    assert.deepEqual(Object.keys(record).sort(), ["code", "magnet_id", "outcome", "phase"]);
+  }
+  // Čas doplňuje databáze (`received_at default now()`), proto čtyři a ne pět.
+  const schema = readFileSync(new URL("../../supabase/lead_magnet_diagnostics.sql", import.meta.url), "utf8");
+  assert.match(schema, /received_at timestamptz not null default now\(\)/);
+
+  // Sloupce, ne slova v komentářích: tabulka nesmí mít kam uložit víc,
+  // než na čem jsme se dohodli.
+  const body = schema.slice(schema.indexOf("create table"), schema.indexOf("\n);"));
+  const columns = body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^[a-z_]+ (bigint|text|timestamptz)\b/.test(line))
+    .map((line) => line.split(" ")[0]);
+  assert.deepEqual(columns.sort(), ["code", "id", "magnet_id", "outcome", "phase", "received_at"]);
+});
+
+test("DIAGNOSTIKA 6: zápis nepošle nic nad rámec záznamu a uklidí starší 90 dní", async () => {
+  const calls: FetchCall[] = [];
+  const config = readDiagnosticsConfig(DIAGNOSTICS_ENV);
+  assert.ok(config);
+  // Koncová lomítka by jinak udělala dvojitou lomenou v adrese.
+  assert.equal(config.url, "https://projekt.supabase.test");
+
+  const recorder = createDeliveryRecorder(config, async (url, init) => {
+    calls.push({ url: String(url), init });
+    return new Response(null, { status: 201 });
+  });
+  await recorder({ magnet_id: "quick-meals", outcome: "accepted_by_brevo", phase: null, code: null });
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    magnet_id: "quick-meals",
+    outcome: "accepted_by_brevo",
+    phase: null,
+    code: null,
+  });
+  assert.equal(calls[1].init?.method, "DELETE");
+  assert.match(calls[1].url, /received_at=lt\./);
+  const cutoff = new Date(decodeURIComponent(calls[1].url.split("lt.")[1]));
+  const dny = Math.round((Date.now() - cutoff.getTime()) / 86_400_000);
+  assert.equal(dny, RETENTION_DAYS);
+  // Tělo odpovědi se nečte, takže se z něj nemůže nic dostat do logu.
+  assert.equal((calls[0].init?.headers as Record<string, string>).Prefer, "return=minimal");
+});
+
+test("DIAGNOSTIKA 7: rozbitá diagnostika nesmí shodit doručování", async () => {
+  const config = readDiagnosticsConfig(DIAGNOSTICS_ENV);
+  assert.ok(config);
+  const recorder = createDeliveryRecorder(config, async () => {
+    throw new Error("supabase je dole");
+  });
+  // Nevyhodí nic, ani když oba dotazy padnou.
+  await recorder({ magnet_id: "quick-meals", outcome: "failed", phase: "brevo_email", code: "unknown" });
+
+  // A totéž o patro výš: `record`, který vyhodí, nesmí změnit odpověď.
+  const handled = await handleLeadMagnetSubscribe(makeRequest(VALID_SUBMISSION), {
+    fulfill: async () => ({ delivered: true, marketingSynced: true, marketingCode: null }),
+    limiter: new MemoryRateLimiter(),
+    record: () => {
+      throw new Error("zápis selhal");
+    },
+  });
+  assert.equal(handled.status, 200);
+  assert.deepEqual(await handled.json(), { ok: true });
+});
+
+test("DIAGNOSTIKA 8: bez nastavení Supabase se nezapisuje a doručování běží dál", async () => {
+  assert.equal(readDiagnosticsConfig({ NODE_ENV: "test" }), null);
+  assert.equal(
+    readDiagnosticsConfig({ NODE_ENV: "test", PURCHASE_SUPABASE_URL: "https://projekt.supabase.test" }),
+    null,
+  );
+
+  const handled = await handleLeadMagnetSubscribe(makeRequest(VALID_SUBMISSION), {
+    fulfill: async () => ({ delivered: true, marketingSynced: true, marketingCode: null }),
+    limiter: new MemoryRateLimiter(),
+  });
+  assert.equal(handled.status, 200);
+});
+
+test("DIAGNOSTIKA 9: handler zapíše úspěch i selhání, pokaždé jednou", async () => {
+  const zapsano: DeliveryRecord[] = [];
+  const limiter = new MemoryRateLimiter();
+
+  const ok = await handleLeadMagnetSubscribe(makeRequest(VALID_SUBMISSION), {
+    fulfill: async () => ({ delivered: true, marketingSynced: true, marketingCode: null }),
+    limiter,
+    record: (entry) => zapsano.push(entry),
+  });
+  assert.equal(ok.status, 200);
+
+  const spadlo = await handleLeadMagnetSubscribe(makeRequest({ ...VALID_SUBMISSION, magnetId: "diet-mistakes" }), {
+    fulfill: async () => {
+      throw new IntegrationError("brevo_contact_failed", 401);
+    },
+    limiter,
+    record: (entry) => zapsano.push(entry),
+  });
+  assert.equal(spadlo.status, 502);
+
+  assert.deepEqual(zapsano, [
+    { magnet_id: "quick-meals", outcome: "accepted_by_brevo", phase: null, code: null },
+    { magnet_id: "diet-mistakes", outcome: "failed", phase: "brevo_contact", code: "brevo_contact_failed_401" },
+  ]);
+  assert.equal(JSON.stringify(zapsano).includes(VALID_SUBMISSION.email), false);
+  assert.equal(JSON.stringify(zapsano).includes(VALID_SUBMISSION.name), false);
+});
+
+test("DIAGNOSTIKA 10: odmítnutý vstup a past na roboty se nezapisují", async () => {
+  const zapsano: DeliveryRecord[] = [];
+  const dependencies = {
+    fulfill: async () => ({ delivered: true, marketingSynced: true, marketingCode: null }),
+    limiter: new MemoryRateLimiter(),
+    record: (entry: DeliveryRecord) => zapsano.push(entry),
+  };
+
+  // Neplatný vstup se k doručování vůbec nedostane.
+  const invalid = await handleLeadMagnetSubscribe(makeRequest({ ...VALID_SUBMISSION, email: "neplatne" }), dependencies);
+  assert.equal(invalid.status, 400);
+
+  // Past na roboty odpoví 200, ale nic neodesílá - a tedy ani nezapisuje,
+  // jinak by šel počet požadavků nafouknout zvenčí.
+  const bot = await handleLeadMagnetSubscribe(
+    makeRequest({ ...VALID_SUBMISSION, website: "https://spam.example" }),
+    dependencies,
+  );
+  assert.equal(bot.status, 200);
+
+  assert.deepEqual(zapsano, []);
+});
+
+test("DIAGNOSTIKA 11: routa pouští zápis až po odpovědi a tabulka je chráněná", () => {
+  const route = readFileSync(new URL("../../app/api/lead-magnets/subscribe/route.ts", import.meta.url), "utf8");
+  assert.match(route, /import \{ after \} from "next\/server"/);
+  assert.match(route, /after\(\(\) => record\(entry\)\)/);
+
+  const schema = readFileSync(new URL("../../supabase/lead_magnet_diagnostics.sql", import.meta.url), "utf8");
+  assert.match(schema, /enable row level security/);
+  assert.match(schema, /check \(outcome in \('accepted_by_brevo', 'failed'\)\)/);
+  assert.match(schema, /code ~ '\^\[a-z\]\[a-z0-9_\]\{0,63\}\$'/);
 });
