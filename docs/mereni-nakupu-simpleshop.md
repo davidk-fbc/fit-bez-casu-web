@@ -837,10 +837,42 @@ Co měření dnes umí:
 
 - **Ověřit první tři skutečné zaplacené objednávky** kontrolním dotazem
   výš. Do té doby je serverový spoj ověřený jen testy, ne provozem.
-- **Nastavit `PURCHASE_ALERT_EMAIL` a `PURCHASE_ALERT_SENDER`**, jinak
-  upozornění spí.
+- **Odblokovat Brevo pro Vercel.** Obě proměnné už nastavené jsou, ale
+  upozornění přesto neodejde: Brevo má na účtu zapnutou kontrolu
+  autorizovaných IP adres a odpovídá 401 i na prosté čtení účtu. Viz
+  "Upozornění zatím neodejde" níž. Dokud to trvá, je upozornění psí
+  hlídač, který neštěká.
 - **Posoudit ukládání UTM do úložiště prohlížeče před souhlasem** - viz
   "Otevřené body" na konci. Do rozhodnutí se kód nemění.
+
+### Upozornění zatím neodejde (8. 12. 2026)
+
+Ověřeno proti produkci dočasnou routou, která poslala jeden pevný text:
+Brevo odmítlo požadavek se stavem **401** a zprávou "We have detected you
+are using an unrecognised IP address". Stejný stav vrátilo i `GET
+/v3/account`, které na odesílateli ani na obsahu nezávisí. Z toho plyne:
+
+- Klíč `BREVO_API_KEY` **je platný**. Odmítnutí není o klíči.
+- Neověřený odesílatel to taky není. Ten by se projevil jen při
+  odesílání, ne při čtení účtu.
+- Na účtu Brevo je zapnutá kontrola autorizovaných IP adres.
+
+Tři volání po sobě přišla z IP `98.82.200.67`, první z `3.84.47.178`.
+Funkce na Vercelu nemá stálou adresu: drží se po dobu jedné teplé
+instance a se studeným startem se mění. Zapisovat jednotlivé adresy do
+whitelistu proto nikam nevede.
+
+**Týká se to i kuchařek zdarma.** `lib/lead-magnets/server-config.ts`
+čte týž `BREVO_API_KEY` a `lib/lead-magnets/brevo.ts` posílá na týž host
+se stejnou hlavičkou, takže stejná kontrola dopadne i na ně. Kolik
+z nich projde, závisí na tom, které adresy jsou na účtu povolené; to
+z kódu zjistit nejde. Produkční logy to nepotvrdily ani nevyvrátily -
+v době kontroly nikdo formulář neodeslal a Hobby plán drží logy krátce.
+
+Rozhodnutí je na vlastníkovi účtu, ne na kódu: vypnout kontrolu
+autorizovaných IP v nastavení Brevo, nebo zůstat u ní a smířit se s tím,
+že odesílání ze serveru bude padat. Brevo o každé nové adrese posílá
+vlastníkovi účtu e-mail s odkazem na povolení.
 
 ### Zbývající omezení, krátce
 
