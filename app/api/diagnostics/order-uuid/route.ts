@@ -83,7 +83,11 @@ export async function POST(request: Request) {
       ok: true,
       document_id: document.id,
       order_number_present: document.orderNumber !== null,
-      uuid_found_in_order_status_url: document.orderUuid !== null,
+      uuid_found: document.orderUuid !== null,
+      x_vfjcssoid_present: typeof raw?.X_vfjcssoid === "string" && raw.X_vfjcssoid.trim().length > 0,
+      x_vfjcssoid_exact_match:
+        typeof raw?.X_vfjcssoid === "string" && raw.X_vfjcssoid.trim().toLowerCase() === storedUuid,
+      x_vfjcssoid_length: typeof raw?.X_vfjcssoid === "string" ? raw.X_vfjcssoid.trim().length : 0,
       uuid_matches: document.orderUuid !== null && document.orderUuid === storedUuid,
       order_status_url_present: typeof raw?.url_simpleshop_order_status === "string" && raw.url_simpleshop_order_status.trim().length > 0,
       fields_containing_uuid: fieldsWithUuid,

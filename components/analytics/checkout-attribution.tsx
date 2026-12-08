@@ -45,9 +45,18 @@ import { GA4_MEASUREMENT_ID } from "@/lib/purchases/measurement-ids";
  * snímek odchází ve chvíli objednání, kdy jsou cookies prokazatelně
  * založené; k tomu slouží `SIMPLESHOP_ORDER_EVENT` od pojistky.
  *
+ * POSLEDNÍ SNÍMEK NESE I ČÍSLO OBJEDNÁVKY
+ * ---------------------------------------
+ * Ve chvíli objednání přijde od SimpleShopu UUID právě vzniklé objednávky.
+ * Jde na server spolu s posledním snímkem, takže se spojení dokladu s
+ * nákupním procesem přestává opírat o to, jestli se kupující vrátí na
+ * děkovací stránku. Server ho uloží jen k procesu, který už existuje, a
+ * jen tehdy, když tam ještě žádné není.
+ *
  * ŽÁDNÁ KONVERZE SE ODSUD NEODESÍLÁ. Tahle komponenta nepíše do dataLayeru,
- * nevolá pixel ani GA4 a o objednávce zatím nic neví - jen řekne serveru,
- * kdo se dívá na formulář.
+ * nevolá pixel ani GA4 a o zaplacení nic neví - jen řekne serveru, kdo se
+ * dívá na formulář a která objednávka z toho vzešla. Že je zaplacená,
+ * rozhoduje výhradně webhook po uhrazení.
  */
 
 /** Zpráva, kterou formulář SimpleShopu pošle, až se opravdu vykreslí. */
@@ -188,9 +197,25 @@ export function CheckoutAttribution({ productKey }: CheckoutAttributionProps) {
   useEffect(() => {
     if (status !== "decided") return;
 
-    const handleOrder = () => {
-      const signature = JSON.stringify(buildPayload());
-      lastSent.current = signature;
+    const handleOrder = (event: Event) => {
+      // Co SimpleShop poslal při vytvoření objednávky. Posílá se serveru,
+      // protože je to jediný okamžik, kdy prohlížeč ví, která objednávka
+      // právě vznikla - a server si to pak udrží i tehdy, když se
+      // kupující na náš web nikdy nevrátí.
+      const detail = (event as CustomEvent<Record<string, unknown> | null>).detail ?? null;
+      const order =
+        detail && typeof detail.orderUuid === "string"
+          ? {
+              uuid: detail.orderUuid,
+              value: typeof detail.value === "number" && Number.isFinite(detail.value) ? detail.value : null,
+              currency: typeof detail.currency === "string" ? detail.currency : null,
+            }
+          : null;
+
+      // Do `lastSent` jde snímek bez objednávky: průběžné doplňování ji
+      // neposílá, a kdyby ji tam našlo, posílalo by se zbytečně znovu.
+      lastSent.current = JSON.stringify(buildPayload());
+      const signature = JSON.stringify({ ...buildPayload(), order });
 
       // `sendBeacon` je jediný způsob, jak tohle spolehlivě doručit:
       // prohlížeč ho dokončí i poté, co stránka odejde na bránu. Běžný

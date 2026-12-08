@@ -38,11 +38,19 @@ import Script from "next/script";
  * (dorovnávání výšky iframu) ani `SimpleShop-redirect` (odchod na bránu)
  * přes tohle projdou nedotčené.
  *
- * Údaje z té zprávy se ukládají do `sessionStorage`, protože je to jediné
- * místo, kde o objednávce něco víme ještě než okno odejde na platební bránu;
- * návratová stránka je pak použije jako kontrolu, že doklad, který se chystá
- * spojit s atribucí, je opravdu z téhle objednávky. Není v nich nic o
- * kupující - jen číslo objednávky, částka a měna.
+ * Údaje z té zprávy jdou dvěma cestami naráz a ani jedna z nich není o
+ * kupující - je to jen číslo objednávky, částka a měna.
+ *
+ * Do `sessionStorage` pro návratovou stránku, která je použije jako
+ * kontrolu, že doklad, který se chystá spojit s atribucí, je opravdu z
+ * téhle objednávky.
+ *
+ * A v `detail` té vlastní události, aby je komponenta atribuce poslala
+ * rovnou na server. `sessionStorage` totiž tuhle cestu nepřežije vždycky:
+ * v prohlížeči uvnitř Instagramu nebo Facebooku se platba běžně otevře v
+ * jiném kontextu a volba "Otevřít v prohlížeči" ho zahodí úplně. Co je na
+ * serveru, se neztratí - a `detail` funguje i tam, kde je úložiště
+ * zakázané.
  */
 
 export const SIMPLESHOP_ORDER_STORAGE_KEY = "fbc-simpleshop-order";
@@ -73,8 +81,10 @@ const GUARD_SCRIPT = `
     var data = event.data;
     if (!data || typeof data !== 'object' || data.action !== 'SimpleShop-purchase') return;
 
+    var ecommerce = null;
+
     try {
-      var ecommerce = data.payload && data.payload.ecommerce ? data.payload.ecommerce : null;
+      ecommerce = data.payload && data.payload.ecommerce ? data.payload.ecommerce : null;
       if (ecommerce) {
         window.sessionStorage.setItem(${JSON.stringify(SIMPLESHOP_ORDER_STORAGE_KEY)}, JSON.stringify({
           orderUuid: typeof ecommerce.transaction_id === 'string' ? ecommerce.transaction_id : null,
@@ -91,7 +101,13 @@ const GUARD_SCRIPT = `
     // Posílá se jako vlastní událost, protože o řádek níž umlčíme všechny
     // ostatní posluchače té původní zprávy.
     try {
-      window.dispatchEvent(new CustomEvent(${JSON.stringify(SIMPLESHOP_ORDER_EVENT)}));
+      window.dispatchEvent(new CustomEvent(${JSON.stringify(SIMPLESHOP_ORDER_EVENT)}, {
+        detail: ecommerce ? {
+          orderUuid: typeof ecommerce.transaction_id === 'string' ? ecommerce.transaction_id : null,
+          value: Number(ecommerce.value),
+          currency: typeof ecommerce.currency === 'string' ? ecommerce.currency : null
+        } : null
+      }));
     } catch (error) {
       /* starší prohlížeč: blokace musí platit i tak */
     }

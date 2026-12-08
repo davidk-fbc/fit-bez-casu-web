@@ -223,6 +223,68 @@ export function createPurchaseStore(config: PurchaseConfig["store"]) {
       return "conflict";
     },
 
+    /**
+     * Zapíše UUID objednávky k nákupnímu procesu - jen do prázdného
+     * místa a jen dokud proces nemá doklad.
+     *
+     * Podmínky jsou ve filtru dotazu, ne v kódu, takže o nich rozhoduje
+     * databáze: dvě současná doručení téhož beaconu nemůžou zapsat dvě
+     * různé hodnoty a první uložené UUID už nikdo nepřepíše. Unikátní
+     * index na `simpleshop_order_uuid` navíc brání tomu, aby si jednu
+     * objednávku nárokovaly dva procesy; to se vrací jako `conflict`.
+     */
+    async claimOrderUuid(
+      checkoutId: string,
+      orderUuid: string,
+      value: number | null,
+      currency: string | null,
+    ): Promise<"stored" | "not_applied" | "conflict"> {
+      try {
+        const rows = await request<unknown[]>(
+          "claimOrderUuid",
+          `/checkout_attribution?checkout_id=eq.${encodeURIComponent(checkoutId)}` +
+            `&document_id=is.null&simpleshop_order_uuid=is.null`,
+          {
+            method: "PATCH",
+            body: { simpleshop_order_uuid: orderUuid, reported_value: value, reported_currency: currency },
+            prefer: "return=representation",
+          },
+        );
+        return Array.isArray(rows) && rows.length > 0 ? "stored" : "not_applied";
+      } catch (error) {
+        if (error instanceof StoreError && error.status === 409) return "conflict";
+        throw error;
+      }
+    },
+
+    /**
+     * Nákupní proces, který si při objednání nárokoval tohle UUID a ještě
+     * nemá doklad. Tudy se spojuje konverze bez návratové stránky.
+     */
+    async findUnlinkedAttributionByOrderUuid(orderUuid: string): Promise<AttributionRow | null> {
+      const rows = await request<AttributionRow[]>(
+        "findUnlinkedAttributionByOrderUuid",
+        `/checkout_attribution?simpleshop_order_uuid=eq.${encodeURIComponent(orderUuid)}` +
+          `&document_id=is.null&select=*&limit=2`,
+        { method: "GET" },
+      );
+      // Dvě shody by znamenaly, že unikátní index chybí. Radši nespojit
+      // nic než spojit náhodnou z nich.
+      return rows && rows.length === 1 ? rows[0] : null;
+    },
+
+    /** Kolik řádků daného druhu si tenhle proces v okně vyrobil. */
+    async countRecentEvents(event: string, correlationId: string, since: Date): Promise<number> {
+      const rows = await request<{ id: string }[]>(
+        "countRecentEvents",
+        `/webhook_deliveries?event=eq.${encodeURIComponent(event)}` +
+          `&correlation_id=eq.${encodeURIComponent(correlationId)}` +
+          `&received_at=gte.${encodeURIComponent(since.toISOString())}&select=id`,
+        { method: "GET" },
+      );
+      return rows ? rows.length : 0;
+    },
+
     /** Nákupní proces podle cookie. Jen server ví, který to je. */
     async findAttributionByCheckout(checkoutId: string): Promise<AttributionRow | null> {
       const rows = await request<AttributionRow[]>(

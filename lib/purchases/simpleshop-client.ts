@@ -96,11 +96,25 @@ async function callSimpleShopApi(
  * se zprávou z prohlížeče, a zbytek se zahodí.
  */
 const ORDER_UUID_PATTERN = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
+const ORDER_UUID_EXACT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export function parseOrderUuid(orderStatusUrl: unknown): string | null {
-  if (typeof orderStatusUrl !== "string") return null;
-  const match = ORDER_UUID_PATTERN.exec(orderStatusUrl);
-  return match ? match[0].toLowerCase() : null;
+export function parseOrderUuid(document: Record<string, unknown>): string | null {
+  // Přímá hodnota má přednost: je to celé UUID, ne kus adresy.
+  const direct = document.X_vfjcssoid;
+  if (typeof direct === "string") {
+    const trimmed = direct.trim().toLowerCase();
+    if (ORDER_UUID_EXACT.test(trimmed)) return trimmed;
+  }
+
+  // Záloha pro případ, že by pole zmizelo: adresa stránky se stavem
+  // objednávky. Bere se z ní jen UUID, zbytek se zahodí.
+  const url = document.url_simpleshop_order_status;
+  if (typeof url === "string") {
+    const match = ORDER_UUID_PATTERN.exec(url);
+    if (match) return match[0].toLowerCase();
+  }
+
+  return null;
 }
 
 /** API posílá "0000-00-00" místo prázdného data. */
@@ -163,7 +177,7 @@ export function parseSimpleShopDocument(value: unknown): SimpleShopDocument | nu
     // ostrou statistiku znečistila objednávka, o které nic nevíme.
     testMode: typeof value.test_mode === "boolean" ? value.test_mode : true,
     mailTo,
-    orderUuid: parseOrderUuid(value.url_simpleshop_order_status),
+    orderUuid: parseOrderUuid(value),
   };
 }
 
