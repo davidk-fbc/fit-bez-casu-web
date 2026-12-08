@@ -837,8 +837,6 @@ Co měření dnes umí:
 
 - **Ověřit první tři skutečné zaplacené objednávky** kontrolním dotazem
   výš. Do té doby je serverový spoj ověřený jen testy, ne provozem.
-- **Rozhodnout, jestli se mají selhání doručení kuchařky někam zapisovat.**
-  Dnes se nezapisují nikam - viz "Co o kuchařkách zdarma nevíme" níž.
 - **Posoudit ukládání UTM do úložiště prohlížeče před souhlasem** - viz
   "Otevřené body" na konci. Do rozhodnutí se kód nemění.
 
@@ -879,9 +877,11 @@ Když kontrola IP požadavek odmítla, selhalo hned první volání
 (`upsertContact`), takže v Brevo nevznikl ani kontakt. Takový pokus
 nenechá stopu ani tam, ani u nás:
 
-- `lib/lead-magnets/*` nic neukládá do Supabase. Selhání skončí jako
-  `console.error("lead_magnet_delivery_failed")` ve Vercelu, a Hobby plán
-  drží běhové logy krátce.
+- Do 8. 12. 2026 `lib/lead-magnets/*` neukládalo nic. Selhání skončilo
+  jako `console.error("lead_magnet_delivery_failed")` ve Vercelu, a Hobby
+  plán drží běhové logy krátce. **Od té doby se zapisuje** - viz
+  "Diagnostika doručování kuchařek zdarma" níž. Zpětně to ale nic
+  nedoplní.
 - GA4 to taky nezachrání. Web sice posílá `lead_magnet_submit`
   i `lead_magnet_success`, ale **jen když je udělený analytický souhlas**
   (`LeadMagnetSignupProvider`), a mezi 1. 9. a 7. 12. 2026 není v GA4 ani
@@ -915,6 +915,84 @@ takže v listopadu o kuchařku nejspíš nikdo nežádal.
   konverze nese méně signálů než pixel v prohlížeči.
 - Kdo přijde z reklamy a koupí za několik dní v jiné návštěvě, bude veden
   jako přímá návštěva.
+
+## Diagnostika doručování kuchařek zdarma (8. 12. 2026)
+
+Tabulka `lead_magnet_deliveries` v téže Supabase jako měření nákupů.
+Odpovídá na jednu otázku: **kolik požadavků prošlo a kolik ne.** Nic
+jiného neumí a umět nemá - žádné rozhraní, žádný cron, žádná upozornění.
+
+### Co se zapisuje
+
+| Sloupec | Co to je |
+| --- | --- |
+| `received_at` | čas požadavku, doplňuje databáze |
+| `magnet_id` | která kuchařka |
+| `outcome` | `accepted_by_brevo` nebo `failed` |
+| `phase` | fáze selhání: `brevo_contact`, `brevo_email`, `systeme` |
+| `code` | bezpečný kód chyby, u čistého průchodu prázdný |
+
+**`accepted_by_brevo` není "doručeno".** Znamená, že zprávu převzalo
+Brevo. Jestli dorazila k příjemci, je asynchronní událost, kterou zná jen
+Brevo a bez nového cronu ji zjistit nejde; čte se ve statistikách Brevo
+(tam je stav `delivered`). Ten stav se proto jmenuje takhle dlouze - aby
+ho nešlo přečíst jako doručení. Slovo `delivered` se v
+`lib/lead-magnets/diagnostics.ts` nevyskytuje a hlídá to test.
+
+Selhání Systeme.io je zvláštní případ: `outcome` zůstává
+`accepted_by_brevo` a `phase` je `systeme`. Kuchařka totiž odešla,
+neoznačil se jen kontakt pro marketing. Kdyby se to vedlo jako `failed`,
+počítalo by se to mezi nedoručené kuchařky, což by nebyla pravda.
+
+### Co se nezapisuje
+
+Žádná adresa, jméno, IP ani marketingový identifikátor, a nikdy celá
+odpověď cizího API. Drží to dva nezávislé zámky:
+
+1. **Seznam povolených kódů** v `lib/lead-magnets/diagnostics.ts`. Cokoli
+   mimo něj je `unknown`. Čištění hlášky na `[a-z0-9_]` by nestačilo:
+   z "fetch failed for jana@seznam.cz" by vzniklo
+   "fetch_failed_for_jana_seznam_cz", což je pořád adresa.
+2. **Omezení sloupců** v `supabase/lead_magnet_diagnostics.sql`. `code`
+   musí odpovídat `^[a-z][a-z0-9_]{0,63}$`, `outcome` a `phase` jsou
+   výčty. Osobní údaj se tam prostě nevejde.
+
+Nezapisuje se ani odmítnutý vstup a past na roboty. Zapisují se jen
+požadavky, které se dostaly k doručování - jinak by šel počet nafouknout
+zvenčí.
+
+### Čím je kryté, že to nic nerozbije
+
+Zápis běží přes `after` z `next/server`, tedy **až po odeslání odpovědi**;
+kupující na něj nečeká. Sám nikdy nevyhodí výjimku a volání z handleru je
+navíc v `try`/`catch`. Když Supabase není nastavená, diagnostika se
+neprovádí vůbec a doručování běží beze změny. Testy DIAGNOSTIKA 1-11.
+
+### Uchovávání
+
+**90 dní.** Úklid dělá zápis sám: po vložení pošle jeden `DELETE` na
+řádky starší než ta lhůta. Při pár desítkách požadavků za čtvrtletí je to
+jeden dotaz navíc, a hlavně kvůli tomu nemusí vznikat další cron.
+
+### Jak se na to zeptat
+
+```sql
+select
+  date_trunc('day', received_at)::date as den,
+  magnet_id,
+  count(*) filter (where outcome = 'accepted_by_brevo') as prevzalo_brevo,
+  count(*) filter (where outcome = 'failed')            as selhalo,
+  count(*) filter (where phase = 'systeme')             as bez_oznaceni,
+  string_agg(distinct code, ', ') filter (where code is not null) as kody
+from lead_magnet_deliveries
+group by 1, 2
+order by 1 desc, 2;
+```
+
+Čte se to takhle: `prevzalo_brevo` je horní odhad doručených, ne doručené.
+Kolik z nich opravdu dorazilo, řekne až Brevo. `selhalo` je počet žen,
+kterým kuchařka neodešla - ty viděly ve formuláři chybu a mohly to zkusit
+znovu.
 
 ## Otevřené body
 
