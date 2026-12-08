@@ -65,7 +65,23 @@ export async function GET(request: Request) {
   } catch (error) {
     // Jen kód chyby od Brevo, nic z konfigurace.
     const code = error instanceof Error ? error.message : "unknown";
-    return jsonResponse({ ok: false, error: code, missing }, 200);
+
+    // Rozliší vadný klíč od vadného odesílatele. `GET /v3/account` nic
+    // neposílá a nezávisí na odesílateli: když projde, klíč je v pořádku
+    // a problém je v adrese. Vrací se jen číslo stavu, nikdy tělo -
+    // to by obsahovalo adresu účtu.
+    let account = "neoveren";
+    try {
+      const probe = await fetch("https://api.brevo.com/v3/account", {
+        headers: { accept: "application/json", "api-key": config.apiKey },
+        signal: AbortSignal.timeout(15_000),
+      });
+      account = String(probe.status);
+    } catch {
+      account = "sit";
+    }
+
+    return jsonResponse({ ok: false, error: code, account, missing }, 200);
   }
 
   return jsonResponse({ ok: true, missing }, 200);
