@@ -512,3 +512,40 @@ toho nevyžaduje placenou testovací objednávku.
 8. **Porovnání se SimpleShopem** - kolik objednávek je v administraci, kolik
    v GA4 a kolik v Metě, a jestli rozdíl vysvětlují omezení výš (odmítnutý
    souhlas, návrat v jiné záložce), ne chyba.
+
+## Diagnostika nepovedeného spoje (8. 12. 2026)
+
+Ze sedmi skutečných objednávek 4. až 7. 12. se tři nespojily s nákupním
+procesem a konverze se u nich neodeslala. Proč, se nedalo zjistit: obsluha
+`/api/checkout-attribution/order` zapisovala do `webhook_deliveries` až ten
+pokus, který prošel všemi vstupními kontrolami. Když spoj odpadl dřív -
+chyběla cookie, chyběl důkaz o objednání ze `sessionStorage` - nezůstal po
+něm žádný řádek. "Kupující se nevrátila" a "vrátila se, ale přišla o
+sessionStorage" tak vypadaly úplně stejně: nijak.
+
+Od teď má každé odmítnutí vlastní řádek s `event = 'link_rejected'`,
+`outcome = 'rejected'` a důvodem v `detail`: `no_checkout`, `bad_body`,
+`no_document_id`, `unknown_checkout`, `unknown_product`,
+`checkout_already_linked`, `no_order_proof`, `too_many_attempts`,
+`unknown_document`, `document_not_an_order`, `document_mismatch`,
+`document_too_old`, `document_predates_checkout`, `link_conflict`.
+
+Vlastní `event` je tam schválně: strop na zkoušení čísel dokladů počítá
+řádky s `event = 'link'`. Kdyby se do nich připočítala i odmítnutí,
+vyčerpala by si kupující pokusy dřív, než vůbec nějaký udělá.
+
+Do logu jde důvod, číslo dokladu (když nějaké přišlo) a **otisk** ID
+nákupního procesu, ne jeho hodnota. Spárovat řádek s procesem jde přes
+tentýž otisk:
+
+```sql
+select w.detail, w.document_id, a.checkout_id, a.utm_medium
+from webhook_deliveries w
+left join checkout_attribution a
+  on encode(sha256(a.checkout_id::bytea), 'hex') = w.correlation_id
+where w.event = 'link_rejected'
+order by w.received_at desc;
+```
+
+Hlídají to testy PURCHASE 68 (každá větev nechá právě jeden řádek, a nikdy
+v něm není cookie, e-mail ani adresa) a PURCHASE 69 (strop se tím nesnižuje).

@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { jsonResponse, readJsonBody } from "@/lib/http/subscribe-request";
+import { randomBytes, randomUUID } from "node:crypto";
+import { digest, jsonResponse, readJsonBody } from "@/lib/http/subscribe-request";
 import type { PurchaseConfig } from "@/lib/purchases/config";
 import { dispatchConversion, type DispatchDependencies } from "@/lib/purchases/dispatch";
 import { findProductRuleByKey } from "@/lib/purchases/products";
@@ -464,18 +464,71 @@ export async function handleCheckoutAttributionOrder(
   const now = (dependencies.now ?? (() => new Date()))();
 
   const checkoutId = readCheckoutIdFromCookies(request.headers.get("cookie"));
+
+  /**
+   * Odmítnutý pokus o spojení dokladu s nákupním procesem.
+   *
+   * Do nedávna se zapisoval až ten pokus, který prošel všemi vstupními
+   * kontrolami. Objednávka, u které spoj selhal dřív - chyběla cookie,
+   * chyběl důkaz o objednání - tak v logu nenechala vůbec nic a nedalo se
+   * poznat, jestli se kupující nevrátila, nebo vrátila a něco jí cestou
+   * vypadlo. Právě tohle nás stálo tři objednávky ze 4. až 6. 12. 2026:
+   * procesy existovaly, doklady existovaly, a proč se nepotkaly, nebylo z
+   * čeho zjistit. Teď má každé odmítnutí svůj řádek.
+   *
+   * VLASTNÍ `event`, NE `link`
+   * --------------------------
+   * Strop na zkoušení čísel dokladů počítá řádky s `event = link`
+   * (countRecentLinkAttempts). Kdyby se do nich připočítala i odmítnutí,
+   * vyčerpala by si kupující pokusy dřív, než vůbec nějaký udělá -
+   * diagnostika by začala rozhodovat o tom, kdo se smí přihlásit. Proto
+   * `link_rejected`.
+   *
+   * CO SE ZAPISUJE
+   * --------------
+   * Důvod, číslo dokladu (když nějaké přišlo) a otisk ID nákupního
+   * procesu. Nikdy samotná cookie, nikdy e-mail, nikdy adresa požadavku.
+   * Řádek se dá s procesem spárovat přes tentýž otisk:
+   * `encode(sha256(checkout_id::bytea), 'hex')`.
+   */
+  const logRejection = async (reason: string, documentId: number | null = null): Promise<void> => {
+    try {
+      await dependencies.store.logDelivery({
+        event: "link_rejected",
+        document_id: documentId,
+        outcome: "rejected",
+        detail: reason,
+        // Bez cookie není co otisknout; náhodné ID aspoň drží řádek
+        // oddělený od ostatních.
+        correlation_id: checkoutId ? digest(checkoutId) : randomUUID(),
+        query_digest: null,
+      });
+    } catch {
+      // Diagnostika nesmí rozhodovat o odpovědi. Když se zapsat nepodaří,
+      // odpověď je pořád tatáž - jen o ní nebudeme vědět.
+    }
+  };
+
+  const rejectLink = async (reason: string, documentId: number | null = null): Promise<Response> => {
+    await logRejection(reason, documentId);
+    return jsonResponse({ ok: false, error: reason, state: null }, 200);
+  };
+
   if (!checkoutId) {
-    return jsonResponse({ ok: false, error: "no_checkout", state: null }, 200);
+    return rejectLink("no_checkout");
   }
 
   const parsed = await readJsonBody(request);
-  if (!parsed.ok) return parsed.response;
+  if (!parsed.ok) {
+    await logRejection("bad_body");
+    return parsed.response;
+  }
 
   const body = (parsed.value ?? {}) as Record<string, unknown>;
   const rawDocumentId = typeof body.document_id === "number" ? String(body.document_id) : text(body.document_id, 32);
 
   if (!rawDocumentId || !DOCUMENT_ID_PATTERN.test(rawDocumentId)) {
-    return jsonResponse({ ok: false, error: "no_document_id", state: null }, 200);
+    return rejectLink("no_document_id");
   }
 
   const documentId = Number(rawDocumentId);
@@ -484,12 +537,12 @@ export async function handleCheckoutAttributionOrder(
   // požadavku. Prohlížeč o tom nerozhoduje.
   const checkout = await dependencies.store.findAttributionByCheckout(checkoutId);
   if (!checkout) {
-    return jsonResponse({ ok: false, error: "unknown_checkout", state: null }, 200);
+    return rejectLink("unknown_checkout", documentId);
   }
 
   const rule = findProductRuleByKey(checkout.product_key);
   if (!rule) {
-    return jsonResponse({ ok: false, error: "unknown_product", state: null }, 200);
+    return rejectLink("unknown_product", documentId);
   }
 
   const fetchDocument = dependencies.fetchDocument ?? fetchSimpleShopDocument;
@@ -499,7 +552,7 @@ export async function handleCheckoutAttributionOrder(
   // se jen znovu odpoví stav platby. Nepočítá se to jako pokus.
   if (checkout.document_id !== null) {
     if (checkout.document_id !== documentId) {
-      return jsonResponse({ ok: false, error: "checkout_already_linked", state: null }, 200);
+      return rejectLink("checkout_already_linked", documentId);
     }
     const linked = await fetchDocument(rawDocumentId, dependencies.config.simpleShop);
     return jsonResponse(
@@ -523,7 +576,7 @@ export async function handleCheckoutAttributionOrder(
     reportedValue === null ||
     Math.abs(reportedValue - rule.expectedValue) > VALUE_TOLERANCE
   ) {
-    return jsonResponse({ ok: false, error: "no_order_proof", state: null }, 200);
+    return rejectLink("no_order_proof", documentId);
   }
 
   // Strop na zkoušení. Počítá se i zapisuje dřív, než se sáhne na API
@@ -535,7 +588,7 @@ export async function handleCheckoutAttributionOrder(
     new Date(now.getTime() - LINK_ATTEMPT_WINDOW_MS),
   );
   if (attempts >= MAX_LINK_ATTEMPTS) {
-    return jsonResponse({ ok: false, error: "too_many_attempts", state: null }, 200);
+    return rejectLink("too_many_attempts", documentId);
   }
 
   await dependencies.store.logDelivery({
@@ -550,27 +603,27 @@ export async function handleCheckoutAttributionOrder(
   const document = await fetchDocument(rawDocumentId, dependencies.config.simpleShop);
 
   if (!document) {
-    return jsonResponse({ ok: false, error: "unknown_document", state: null }, 200);
+    return rejectLink("unknown_document", documentId);
   }
 
   if (document.storno || (document.flags & FLAG_STORNO) === FLAG_STORNO || CORRECTIVE_DOCUMENT_TYPES.has(document.type)) {
-    return jsonResponse({ ok: false, error: "document_not_an_order", state: null }, 200);
+    return rejectLink("document_not_an_order", documentId);
   }
 
   if (
     document.currency !== rule.expectedCurrency ||
     Math.abs(document.total - rule.expectedValue) > VALUE_TOLERANCE
   ) {
-    return jsonResponse({ ok: false, error: "document_mismatch", state: null }, 200);
+    return rejectLink("document_mismatch", documentId);
   }
 
   const createdAtMs = parseApiTimestamp(document.dateCreated);
   if (createdAtMs !== null && now.getTime() - createdAtMs > DOCUMENT_LINK_MAX_AGE_MS) {
-    return jsonResponse({ ok: false, error: "document_too_old", state: null }, 200);
+    return rejectLink("document_too_old", documentId);
   }
 
   if (documentPredatesCheckout(document.dateCreated, checkout.created_at)) {
-    return jsonResponse({ ok: false, error: "document_predates_checkout", state: null }, 200);
+    return rejectLink("document_predates_checkout", documentId);
   }
 
   const outcome = await dependencies.store.linkDocument(checkoutId, documentId, {
@@ -580,6 +633,7 @@ export async function handleCheckoutAttributionOrder(
   });
 
   if (outcome === "conflict") {
+    await logRejection("link_conflict", documentId);
     return jsonResponse({ ok: false, outcome, state: null }, 200);
   }
 

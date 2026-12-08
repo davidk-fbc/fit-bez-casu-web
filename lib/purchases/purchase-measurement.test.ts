@@ -2293,3 +2293,125 @@ test("PURCHASE 67: session_id se přečte i z dnešního tvaru GS2", async () =>
   });
   assert.equal(row.ga_session_id, "1796393054");
 });
+
+// ---------------------------------------------------------------------
+// 18. Diagnostika: proč se spoj nepovedl
+
+test("PURCHASE 68: každé odmítnuté přihlášení dokladu nechá v logu důvod", async () => {
+  const createdAt = new Date(FIXED_NOW.getTime() - 5 * 60 * 1000).toISOString();
+
+  // Každá větev zvlášť, protože každá odpadá v jiném místě obsluhy a
+  // právě to je ta informace, která nám u ztracených objednávek chyběla.
+  const cases: Array<{ duvod: string; doklad: number | null; pripravit: () => Promise<Record<string, unknown>> }> = [
+    {
+      duvod: "no_checkout",
+      doklad: null,
+      pripravit: async () => {
+        const order = createOrderHarness();
+        unlinkedCheckout(order.store, { created_at: createdAt });
+        await order.link({ document_id: "777" }, "");
+        return { deliveries: order.store.deliveries };
+      },
+    },
+    {
+      duvod: "no_document_id",
+      doklad: null,
+      pripravit: async () => {
+        const order = createOrderHarness();
+        unlinkedCheckout(order.store, { created_at: createdAt });
+        // Přesně to, co SimpleShop pošle, když do adresy nic nedosadí.
+        await order.link({ document_id: "{id}" }, CHECKOUT_COOKIE);
+        return { deliveries: order.store.deliveries };
+      },
+    },
+    {
+      duvod: "unknown_checkout",
+      doklad: 777,
+      pripravit: async () => {
+        const order = createOrderHarness();
+        await order.link({ document_id: "777" }, `${CHECKOUT_COOKIE_NAME}=${"c".repeat(32)}`);
+        return { deliveries: order.store.deliveries };
+      },
+    },
+    {
+      duvod: "no_order_proof",
+      doklad: 777,
+      pripravit: async () => {
+        const order = createOrderHarness();
+        unlinkedCheckout(order.store, { created_at: createdAt });
+        // Vrátila se, ale sessionStorage cestou zmizelo - tohle je ta
+        // větev, kterou jsme doteď neuměli odlišit od "nevrátila se".
+        await order.linkRaw({ document_id: "777" }, CHECKOUT_COOKIE);
+        return { deliveries: order.store.deliveries };
+      },
+    },
+    {
+      duvod: "unknown_document",
+      doklad: 777,
+      pripravit: async () => {
+        const order = createOrderHarness({ document: null });
+        unlinkedCheckout(order.store, { created_at: createdAt });
+        await order.link({ document_id: "777" }, CHECKOUT_COOKIE);
+        return { deliveries: order.store.deliveries };
+      },
+    },
+    {
+      duvod: "document_predates_checkout",
+      doklad: 777,
+      pripravit: async () => {
+        const order = createOrderHarness({ document: paidDocument({ date_created: "2026-12-02 09:15:00" }) });
+        unlinkedCheckout(order.store, { created_at: "2026-12-03T10:00:00.000Z" });
+        await order.link({ document_id: "777" }, CHECKOUT_COOKIE);
+        return { deliveries: order.store.deliveries };
+      },
+    },
+  ];
+
+  for (const { duvod, doklad, pripravit } of cases) {
+    const { deliveries } = (await pripravit()) as { deliveries: Array<Record<string, unknown>> };
+    const rejected = deliveries.filter((entry) => entry.event === "link_rejected");
+
+    assert.equal(rejected.length, 1, duvod);
+    assert.equal(rejected[0].detail, duvod, duvod);
+    assert.equal(rejected[0].outcome, "rejected", duvod);
+    assert.equal(rejected[0].document_id, doklad, duvod);
+
+    // Žádná hodnota v logu není cookie, e-mail ani celá adresa.
+    const zapsano = JSON.stringify(rejected[0]);
+    assert.ok(!zapsano.includes(CHECKOUT_IN_PROGRESS), `${duvod}: cookie se neloguje`);
+    assert.ok(!zapsano.includes("@"), `${duvod}: žádný e-mail`);
+    assert.ok(!zapsano.includes("https://"), `${duvod}: žádná adresa`);
+
+    // Otisk ano, hodnota ne: podle něj se řádek dá spárovat s procesem.
+    // U `unknown_checkout` nese prohlížeč cizí ID, a i to se jen otiskne.
+    const cookieId = duvod === "unknown_checkout" ? "c".repeat(32) : CHECKOUT_IN_PROGRESS;
+    if (duvod !== "no_checkout") {
+      assert.equal(rejected[0].correlation_id, createHash("sha256").update(cookieId).digest("hex"), duvod);
+    } else {
+      assert.notEqual(rejected[0].correlation_id, null, duvod);
+    }
+  }
+});
+
+test("PURCHASE 69: diagnostika nesnižuje strop na zkoušení čísel dokladů", async () => {
+  const order = createOrderHarness({ document: null });
+  unlinkedCheckout(order.store);
+
+  // Nejdřív tři odmítnutí, která se stropu netýkají: bez důkazu o
+  // objednání se SimpleShopu nic neptáme, takže to není pokus.
+  for (let index = 0; index < 3; index += 1) {
+    await order.linkRaw({ document_id: String(800 + index) }, CHECKOUT_COOKIE);
+  }
+  assert.equal(order.store.deliveries.filter((entry) => entry.event === "link_rejected").length, 3);
+
+  // A teprve teď tři skutečné pokusy. Kdyby se odmítnutí počítala do
+  // stropu, tenhle by už byl vyčerpaný a kupující by se nepřihlásila.
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const result = await order.link({ document_id: String(700 + attempt) }, CHECKOUT_COOKIE);
+    assert.deepEqual(result.body, { ok: false, error: "unknown_document", state: null }, `pokus ${attempt}`);
+  }
+
+  const stopped = await order.link({ document_id: "704" }, CHECKOUT_COOKIE);
+  assert.deepEqual(stopped.body, { ok: false, error: "too_many_attempts", state: null });
+  assert.equal(order.store.deliveries.filter((entry) => entry.event === "link").length, 3);
+});
