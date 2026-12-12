@@ -10,10 +10,13 @@ import {
   KANONICKY_VZOREK,
   hasCampaignSignal,
   isEmptySnapshot,
+  isRevocationSnapshot,
   mergeAttribution,
   parseAttribution,
   purgeByConsent,
   readTouchFromLocation,
+  resolveConsent,
+  revocationSnapshot,
   sanitizeCampaignValue,
   sanitizeClickId,
   serializeAttribution,
@@ -171,4 +174,117 @@ test("číselné ID kampaně projde, telefonní číslo ne", () => {
   for (const cislo of ["601234567", "601-234-567", "+420601234567", "tel-601234567"]) {
     assert.equal(sanitizeCampaignValue(cislo), null);
   }
+});
+
+// ---------------------------------------------------------------------
+// Dokončení kontroly etapy B2: náhrobek, chronologie, doplnitelný
+// první zdroj. Zrcadlo aplikace - stejná pravidla na obou stranách.
+// ---------------------------------------------------------------------
+
+test("čas zachycení padá spolu se zdrojem, aby šel první zdroj doplnit", () => {
+  const plny = parseAttribution(KANONICKY_VZOREK);
+  const bezAnalytiky = purgeByConsent(plny, { analytics: false, marketing: true, decidedAt: ROZHODNUTO });
+
+  // TOHLE JE TEN NÁLEZ. Dřív tu `capturedAt` zůstával, a `firstTouch` se
+  // zapisuje JEN když je prázdný - takže by first-touch atribuce byla
+  // navždy nedoplnitelná.
+  assert.equal(bezAnalytiky.firstTouch.capturedAt, null);
+  assert.equal(bezAnalytiky.lastTouch.capturedAt, null);
+  assert.equal(bezAnalytiky.clickIdsCapturedAt, "2026-12-01T10:00:00.000Z", "stáří click ID má vlastní čas");
+
+  // A po opětovném udělení souhlasu se první zdroj skutečně doplní.
+  const znovu = mergeAttribution(
+    bezAnalytiky,
+    readTouchFromLocation(
+      "https://web.fitbezcasu.cz/kucharky/vanocni?utm_source=google&utm_medium=cpc&utm_campaign=leden",
+      null,
+      new Date("2026-12-20T10:00:00.000Z"),
+    ),
+    { analytics: true, marketing: true, decidedAt: "2026-12-20T09:00:00.000Z" },
+  );
+
+  assert.equal(znovu.firstTouch.campaign, "leden");
+  assert.ok(znovu.firstTouch.capturedAt);
+});
+
+test("bez analytického souhlasu se nezapíše ani čas příchozího zdroje", () => {
+  const prazdny = { ...EMPTY_SNAPSHOT };
+
+  const po = mergeAttribution(
+    prazdny,
+    readTouchFromLocation(
+      "https://web.fitbezcasu.cz/kucharky/vanocni?utm_source=facebook&utm_campaign=vanoce&fbclid=IwAR0x",
+      null,
+      new Date("2026-12-01T10:00:00.000Z"),
+    ),
+    { analytics: false, marketing: true, decidedAt: ROZHODNUTO },
+  );
+
+  assert.equal(po.firstTouch.capturedAt, null, "čas bez zdroje by first touch zablokoval");
+  assert.equal(po.firstTouch.campaign, null);
+  assert.equal(po.clickIds.fbclid, "IwAR0x", "marketingový souhlas platí");
+  assert.equal(po.clickIdsCapturedAt, "2026-12-01T10:00:00.000Z", "a jeho stáří se eviduje");
+});
+
+test("náhrobek nese jen to, že souhlas padl, a kdy", () => {
+  const nahrobek = revocationSnapshot("2026-12-10T12:00:00.000Z");
+
+  assert.equal(isRevocationSnapshot(nahrobek), true);
+  assert.equal(isEmptySnapshot(nahrobek), true, "žádný zdroj, žádný identifikátor");
+  assert.equal(nahrobek.consent.decidedAt, "2026-12-10T12:00:00.000Z");
+
+  // A přežije cestu cookie, jinak by ho aplikace nepřečetla.
+  const zpatky = parseAttribution(serializeAttribution(nahrobek));
+
+  assert.equal(isRevocationSnapshot(zpatky), true);
+  assert.equal(zpatky.consent.decidedAt, "2026-12-10T12:00:00.000Z");
+
+  // Prázdná cookie náhrobek NENÍ - „nikdy tu nebyla" se musí poznat od
+  // „odvolala souhlas".
+  assert.equal(isRevocationSnapshot(EMPTY_SNAPSHOT), false);
+});
+
+test("novější sdílené rozhodnutí účel vypne, nikdy nezapne", () => {
+  const lokalniPlny = { analytics: true, marketing: true, decidedAt: "2026-12-01T09:00:00.000Z" };
+
+  // Odvolání v aplikaci (novější) prodejní web zúží.
+  const poOdvolani = resolveConsent(lokalniPlny, {
+    analytics: false,
+    marketing: false,
+    decidedAt: "2026-12-10T12:00:00.000Z",
+  });
+
+  assert.equal(poOdvolani.analytics, false);
+  assert.equal(poOdvolani.marketing, false);
+
+  // Udělení ze sdílené cookie nezapne nic.
+  const neudeli = resolveConsent(
+    { analytics: false, marketing: false, decidedAt: "2026-12-01T09:00:00.000Z" },
+    { analytics: true, marketing: true, decidedAt: "2026-12-10T12:00:00.000Z" },
+  );
+
+  assert.equal(neudeli.analytics, false, "souhlas se dává tam, kde ho banner nabídl");
+  assert.equal(neudeli.marketing, false);
+
+  // Starší sdílené rozhodnutí se ignoruje celé, jinak by odvolání z
+  // minulého týdne přebilo dnešní udělení.
+  const starsi = resolveConsent(lokalniPlny, {
+    analytics: false,
+    marketing: false,
+    decidedAt: "2026-11-01T12:00:00.000Z",
+  });
+
+  assert.deepEqual(starsi, lokalniPlny);
+
+  // Sdílená cookie bez času rozhodnutí nemá čím doložit, že je novější.
+  const bezCasu = resolveConsent(lokalniPlny, { analytics: false, marketing: false, decidedAt: null });
+
+  assert.deepEqual(bezCasu, lokalniPlny);
+});
+
+test("komponenta zapíše náhrobek, ne prázdno", () => {
+  const zdroj = readFileSync("components/analytics/shared-attribution.tsx", "utf8");
+
+  assert.ok(zdroj.includes("revocationSnapshot"), "odvolání musí být výrok, ne mlčení");
+  assert.ok(zdroj.includes("resolveConsent"), "odvolání z aplikace musí dojít i sem");
 });

@@ -242,12 +242,19 @@ export function purgeByConsent(snapshot: SharedSnapshot, consent: SharedConsent)
     return { ...EMPTY_SNAPSHOT, consent };
   }
 
+  // ČAS ZACHYCENÍ PADÁ SPOLU SE ZDROJEM.
+  //
+  // Dřív tu zůstával - sám o sobě přece neříká, odkud zákaznice přišla.
+  // To platí, ale zůstat nesmí z jiného důvodu: `firstTouch` se zapisuje
+  // JEN když je prázdný, a prázdnotu pozná právě podle `capturedAt`.
+  // Čas bez zdroje by znamenal navždy nedoplnitelnou first-touch
+  // atribuci - ani opětovné udělení souhlasu by ji už nespravilo.
+  //
+  // Stáří click ID nese `clickIdsCapturedAt`, takže se tím o nic
+  // nepřichází.
   const zdroje = consent.analytics
     ? { firstTouch: snapshot.firstTouch, lastTouch: snapshot.lastTouch }
-    : {
-        firstTouch: { ...EMPTY_TOUCH, capturedAt: snapshot.firstTouch.capturedAt },
-        lastTouch: { ...EMPTY_TOUCH, capturedAt: snapshot.lastTouch.capturedAt },
-      };
+    : { firstTouch: EMPTY_TOUCH, lastTouch: EMPTY_TOUCH };
 
   return {
     version: ATTRIBUTION_SCHEMA_VERSION,
@@ -256,6 +263,60 @@ export function purgeByConsent(snapshot: SharedSnapshot, consent: SharedConsent)
     clickIdsCapturedAt: consent.marketing ? snapshot.clickIdsCapturedAt : null,
     claimedAt: snapshot.claimedAt,
     consent,
+  };
+}
+
+/**
+ * Náhrobek: cookie, která nese jedinou informaci - že souhlas padl, a kdy.
+ *
+ * PROČ NESTAČÍ COOKIE SMAZAT
+ * --------------------------
+ * Souhlas je per-origin `localStorage`, takže odvolání na prodejním webu
+ * se do aplikace samo nedostane. A smazaná cookie je k nerozeznání od
+ * „tahle zákaznice tu nikdy nebyla": aplikace by si dál myslela, že má
+ * platný souhlas z vlastního origin, a dál by měřila.
+ *
+ * Náhrobek je proto výrok, ne mlčení. Neobsahuje žádný zdroj ani
+ * identifikátor - jen `ca:false`, `cm:false` a čas rozhodnutí.
+ */
+export function revocationSnapshot(decidedAt: string): SharedSnapshot {
+  return {
+    ...EMPTY_SNAPSHOT,
+    consent: { analytics: false, marketing: false, decidedAt },
+  };
+}
+
+export function isRevocationSnapshot(snapshot: SharedSnapshot): boolean {
+  return !snapshot.consent.analytics && !snapshot.consent.marketing && snapshot.consent.decidedAt !== null;
+}
+
+/**
+ * Souhlas platný pro tenhle origin po přihlédnutí ke sdílené cookie.
+ *
+ * NESYMETRICKÉ SCHVÁLNĚ: novější rozhodnutí ze sdílené cookie umí účel
+ * jedině **vypnout**, nikdy zapnout. Odvolání musí překročit subdoménu,
+ * protože je to vůle uživatelky. Udělení ne: souhlas se dává na tom
+ * origin, kde ho banner nabídl, a cookie by jinak byla způsob, jak si
+ * souhlas „přinést" odjinud.
+ *
+ * Starší sdílené rozhodnutí se ignoruje celé - jinak by odvolání z
+ * minulého týdne přebilo dnešní udělení a zákaznice by svůj souhlas
+ * nemohla obnovit.
+ */
+export function resolveConsent(local: SharedConsent, shared: SharedConsent): SharedConsent {
+  const lokalni = local.decidedAt === null ? null : Date.parse(local.decidedAt);
+  const sdilene = shared.decidedAt === null ? null : Date.parse(shared.decidedAt);
+  const platnyLokalni = lokalni !== null && !Number.isNaN(lokalni) ? lokalni : null;
+  const platneSdilene = sdilene !== null && !Number.isNaN(sdilene) ? sdilene : null;
+
+  const sdileneJeNovejsi = platneSdilene !== null && (platnyLokalni === null || platneSdilene > platnyLokalni);
+
+  if (!sdileneJeNovejsi) return local;
+
+  return {
+    analytics: local.analytics && shared.analytics,
+    marketing: local.marketing && shared.marketing,
+    decidedAt: shared.decidedAt,
   };
 }
 
@@ -269,9 +330,11 @@ export function mergeAttribution(
   }
 
   const ulozene = purgeByConsent(stored, consent);
-  const prichozi: SharedTouch = consent.analytics
-    ? incoming.touch
-    : { ...EMPTY_TOUCH, capturedAt: incoming.touch.capturedAt };
+  // Bez analytického souhlasu nenese příchozí zdroj ani čas. Čas
+  // zachycení příchozího požadavku se drží zvlášť, protože je potřeba na
+  // stáří click ID - ne jako pozůstatek zdroje, který se zapsat nesměl.
+  const kdy = incoming.touch.capturedAt;
+  const prichozi: SharedTouch = consent.analytics ? incoming.touch : EMPTY_TOUCH;
   const signal = hasCampaignFields(prichozi);
   const noveClickId = consent.marketing && Object.values(incoming.clickIds).some((value) => value !== null);
 
@@ -287,9 +350,7 @@ export function mergeAttribution(
           wbraid: incoming.clickIds.wbraid ?? ulozene.clickIds.wbraid,
         }
       : EMPTY_CLICK_IDS,
-    clickIdsCapturedAt: noveClickId
-      ? (incoming.touch.capturedAt ?? ulozene.clickIdsCapturedAt)
-      : ulozene.clickIdsCapturedAt,
+    clickIdsCapturedAt: noveClickId ? (kdy ?? ulozene.clickIdsCapturedAt) : ulozene.clickIdsCapturedAt,
     claimedAt: ulozene.claimedAt,
     consent,
   };

@@ -9,6 +9,8 @@ import {
   purgeByConsent,
   readAttributionCookie,
   readTouchFromLocation,
+  resolveConsent,
+  revocationSnapshot,
   writeAttributionCookie,
 } from "@/lib/attribution/shared-cookie";
 import { readConsentPreference } from "@/lib/consent/storage";
@@ -49,19 +51,34 @@ export function SharedAttribution() {
   useEffect(() => {
     if (status !== "decided") return;
 
-    const consent = {
-      analytics: analytics === "granted",
-      marketing: marketing === "granted",
-      decidedAt: readConsentPreference()?.updatedAt ?? null,
-    };
+    const ulozene = readAttributionCookie();
+
+    // Souhlas z tohohle origin, zúžený novějším rozhodnutím ze sdílené
+    // cookie. Odvolání v aplikaci se tak projeví i tady.
+    const consent = resolveConsent(
+      {
+        analytics: analytics === "granted",
+        marketing: marketing === "granted",
+        decidedAt: readConsentPreference()?.updatedAt ?? null,
+      },
+      ulozene.consent,
+    );
 
     if (!consent.analytics && !consent.marketing) {
-      deleteAttributionCookie();
+      // NÁHROBEK, NE SMAZÁNÍ. Smazaná cookie je k nerozeznání od „nikdy
+      // tu nebyla", takže by aplikace dál měřila podle svého vlastního,
+      // staršího souhlasu. Bez času rozhodnutí se nedá nic doložit, a
+      // tam je mazání jediné správné.
+      if (consent.decidedAt) {
+        writeAttributionCookie(revocationSnapshot(consent.decidedAt));
+      } else {
+        deleteAttributionCookie();
+      }
 
       return;
     }
 
-    const stored = purgeByConsent(readAttributionCookie(), consent);
+    const stored = purgeByConsent(ulozene, consent);
     const prichozi = readTouchFromLocation(window.location.href, document.referrer || null, new Date());
 
     writeAttributionCookie(mergeAttribution(stored, prichozi, consent));
