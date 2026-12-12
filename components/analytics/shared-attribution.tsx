@@ -65,6 +65,23 @@ export function SharedAttribution() {
     );
 
     if (!consent.analytics && !consent.marketing) {
+      // SERVEROVÉ ODVOLÁNÍ JDE PRVNÍ. Trasa čte identifikátory z cookies
+      // vlastního požadavku, a ty za chvíli zmizí - jak náhrobkem, tak
+      // úklidem souhlasu. Po nich by už nebylo podle čeho spárovat.
+      //
+      // Náhrobek je pojistka, ne náhrada: když tahle trasa selže nebo
+      // není nastavená, odvolání se do aplikace dostane při další
+      // návštěvě. Odpověď se proto nečeká a chyba se nikam nehlásí -
+      // zákaznice odvolala souhlas a víc po ní nikdo nechce.
+      if (consent.decidedAt) {
+        void fetch("/api/odvolani-mereni", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ decidedAt: consent.decidedAt }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
+
       // NÁHROBEK, NE SMAZÁNÍ. Smazaná cookie je k nerozeznání od „nikdy
       // tu nebyla", takže by aplikace dál měřila podle svého vlastního,
       // staršího souhlasu. Bez času rozhodnutí se nedá nic doložit, a
