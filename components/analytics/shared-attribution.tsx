@@ -6,10 +6,12 @@ import { useConsent } from "@/components/consent/consent-provider";
 import {
   deleteAttributionCookie,
   mergeAttribution,
+  purgeByConsent,
   readAttributionCookie,
   readTouchFromLocation,
   writeAttributionCookie,
 } from "@/lib/attribution/shared-cookie";
+import { readConsentPreference } from "@/lib/consent/storage";
 
 /**
  * Zapíše atribuci do sdílené cookie na `.fitbezcasu.cz`, aby ji viděla
@@ -34,6 +36,11 @@ import {
  * Dokud kupující nerozhodne, nezapisuje se nic - cookie je uložení do
  * koncového zařízení, takže na ni platí totéž pravidlo. Odmítnutí i
  * odvolání ji smaže.
+ *
+ * Odvolání JEDNOHO účelu navíc vyčistí z cookie i to, co už v ní leží -
+ * filtrovat jen příchozí zdroj by znamenalo, že uložená kampaň zůstane
+ * ležet dál. S cookie jde taky čas rozhodnutí o souhlasu, podle kterého
+ * aplikace pozná snapshot starší než odvolání.
  */
 export function SharedAttribution() {
   const pathname = usePathname();
@@ -42,7 +49,11 @@ export function SharedAttribution() {
   useEffect(() => {
     if (status !== "decided") return;
 
-    const consent = { analytics: analytics === "granted", marketing: marketing === "granted" };
+    const consent = {
+      analytics: analytics === "granted",
+      marketing: marketing === "granted",
+      decidedAt: readConsentPreference()?.updatedAt ?? null,
+    };
 
     if (!consent.analytics && !consent.marketing) {
       deleteAttributionCookie();
@@ -50,7 +61,7 @@ export function SharedAttribution() {
       return;
     }
 
-    const stored = readAttributionCookie();
+    const stored = purgeByConsent(readAttributionCookie(), consent);
     const prichozi = readTouchFromLocation(window.location.href, document.referrer || null, new Date());
 
     writeAttributionCookie(mergeAttribution(stored, prichozi, consent));

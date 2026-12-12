@@ -23,7 +23,7 @@
  * nosič pro cestu do aplikace, ne jeho výměna.
  */
 
-export const ATTRIBUTION_SCHEMA_VERSION = 1;
+export const ATTRIBUTION_SCHEMA_VERSION = 2;
 export const ATTRIBUTION_COOKIE_NAME = "fbc_attr";
 export const ATTRIBUTION_COOKIE_DOMAIN = ".fitbezcasu.cz";
 export const ATTRIBUTION_MAX_AGE_DAYS = 90;
@@ -34,9 +34,20 @@ export const ATTRIBUTION_COOKIE_MAX_BYTES = 1200;
  * obě strany ho musí přečíst na tentýž výsledek.
  */
 export const KANONICKY_VZOREK =
-  '{"v":1,"ft":{"s":"facebook","m":"cpc","c":"vanoce","lp":"/kucharky/vanocni","r":"https://www.facebook.com","at":"2026-12-01T10:00:00.000Z"},"lt":{"s":"facebook","m":"cpc","c":"vanoce","lp":"/kucharky/vanocni","r":"https://www.facebook.com","at":"2026-12-01T10:00:00.000Z"},"ids":{"fbclid":"IwAR0x"},"ca":true,"cm":true}';
+  '{"v":2,"ft":{"s":"facebook","m":"cpc","c":"vanoce","lp":"/kucharky/vanocni","r":"https://www.facebook.com","at":"2026-12-01T10:00:00.000Z"},"lt":{"s":"facebook","m":"cpc","c":"vanoce","lp":"/kucharky/vanocni","r":"https://www.facebook.com","at":"2026-12-01T10:00:00.000Z"},"ids":{"fbclid":"IwAR0x"},"ica":"2026-12-01T10:00:00.000Z","ca":true,"cm":true,"cat":"2026-12-01T09:55:00.000Z"}';
 
-export type SharedConsent = { analytics: boolean; marketing: boolean };
+export type SharedConsent = {
+  analytics: boolean;
+  marketing: boolean;
+  /**
+   * Kdy uživatelka o souhlasu rozhodla (z `lib/consent/storage`).
+   *
+   * Aplikace podle toho pozná snapshot starší než odvolání souhlasu -
+   * bez toho by odvolání na telefonu obešel notebook, na kterém leží
+   * původní cookie a původní lokální souhlas.
+   */
+  decidedAt: string | null;
+};
 
 export type SharedTouch = {
   source: string | null;
@@ -62,6 +73,10 @@ export type SharedSnapshot = {
   firstTouch: SharedTouch;
   lastTouch: SharedTouch;
   clickIds: SharedClickIds;
+  /** Kdy přišlo click ID. Mění se jen s novým, ne novou návštěvou. */
+  clickIdsCapturedAt: string | null;
+  /** Kdy si atribuci převzal účet v aplikaci. Tady se jen přenáší. */
+  claimedAt: string | null;
   consent: SharedConsent;
 };
 
@@ -84,14 +99,20 @@ export const EMPTY_SNAPSHOT: SharedSnapshot = {
   firstTouch: EMPTY_TOUCH,
   lastTouch: EMPTY_TOUCH,
   clickIds: EMPTY_CLICK_IDS,
-  consent: { analytics: false, marketing: false },
+  clickIdsCapturedAt: null,
+  claimedAt: null,
+  consent: { analytics: false, marketing: false, decidedAt: null },
 };
 
 // --- Validace hodnot (zrcadlo lib/analytics/personal-data.ts) --------
 
 const PERSONAL_DATA_PATTERNS: readonly (readonly [string, RegExp])[] = [
   ["e-mail", /@/],
-  ["telefon nebo číslo dokladu", /\d{9,}/],
+  // NENÍ to „devět a více číslic": tím padala i legitimní číselná ID
+  // kampaní (Meta dává do utm_id sedmnáctimístné číslo, Google Ads
+  // jedenáctimístné). Hlídá se tvar čísla zákaznice, ne délka.
+  ["telefonní číslo", /(?:^|\D)(?:\+?420)?[67]\d{8}(?!\d)/],
+  ["číslo uvedené jako doklad nebo telefon", /(?:telefon|tel|mobil|doklad|rodnecislo|rodnecis|pas)\D{0,3}\d{6,}/i],
   ["token", /eyJ|bearer\s|sb-[a-z0-9-]*-auth-token/i],
   ["tělesný údaj", /\d+\s*(kg|kilo|cm|bmi)\b|bmi[\s._-]*\d+/i],
   ["zdravotní údaj", /(diabet|cukrovka|insulin|inzulin|celiakie|stitna|štítná|tehotenstv|těhotenstv|alergi)/i],
@@ -107,7 +128,7 @@ export function detectPersonalData(raw: string): string | null {
   let uroven = raw;
 
   for (let i = 0; i <= 3; i += 1) {
-    const bezOddelovacu = uroven.replace(/[\s._-]/g, "");
+    const bezOddelovacu = uroven.replace(/[\s._+-]/g, "");
 
     for (const [popis, vzor] of PERSONAL_DATA_PATTERNS) {
       if (vzor.test(uroven) || vzor.test(bezOddelovacu)) return popis;
@@ -210,6 +231,34 @@ export function hasCampaignSignal(touch: SharedTouch, clickIds: SharedClickIds):
   return Object.values(clickIds).some((value) => value !== null);
 }
 
+/** Nese tenhle zdroj aspoň jeden kampaňový údaj? Click ID samo nestačí. */
+export function hasCampaignFields(touch: SharedTouch): boolean {
+  return touch.source !== null || touch.medium !== null || touch.campaign !== null || touch.utmId !== null;
+}
+
+/** Vyčistí, co daný souhlas nedovoluje - i zpětně, z už uloženého stavu. */
+export function purgeByConsent(snapshot: SharedSnapshot, consent: SharedConsent): SharedSnapshot {
+  if (!consent.analytics && !consent.marketing) {
+    return { ...EMPTY_SNAPSHOT, consent };
+  }
+
+  const zdroje = consent.analytics
+    ? { firstTouch: snapshot.firstTouch, lastTouch: snapshot.lastTouch }
+    : {
+        firstTouch: { ...EMPTY_TOUCH, capturedAt: snapshot.firstTouch.capturedAt },
+        lastTouch: { ...EMPTY_TOUCH, capturedAt: snapshot.lastTouch.capturedAt },
+      };
+
+  return {
+    version: ATTRIBUTION_SCHEMA_VERSION,
+    ...zdroje,
+    clickIds: consent.marketing ? snapshot.clickIds : EMPTY_CLICK_IDS,
+    clickIdsCapturedAt: consent.marketing ? snapshot.clickIdsCapturedAt : null,
+    claimedAt: snapshot.claimedAt,
+    consent,
+  };
+}
+
 export function mergeAttribution(
   stored: SharedSnapshot,
   incoming: { touch: SharedTouch; clickIds: SharedClickIds },
@@ -219,23 +268,29 @@ export function mergeAttribution(
     return { ...EMPTY_SNAPSHOT, consent };
   }
 
+  const ulozene = purgeByConsent(stored, consent);
   const prichozi: SharedTouch = consent.analytics
     ? incoming.touch
     : { ...EMPTY_TOUCH, capturedAt: incoming.touch.capturedAt };
-  const signal = hasCampaignSignal(prichozi, incoming.clickIds);
+  const signal = hasCampaignFields(prichozi);
+  const noveClickId = consent.marketing && Object.values(incoming.clickIds).some((value) => value !== null);
 
   return {
     version: ATTRIBUTION_SCHEMA_VERSION,
-    firstTouch: stored.firstTouch.capturedAt === null && signal ? prichozi : stored.firstTouch,
-    lastTouch: signal ? prichozi : stored.lastTouch,
+    firstTouch: ulozene.firstTouch.capturedAt === null && signal ? prichozi : ulozene.firstTouch,
+    lastTouch: signal ? prichozi : ulozene.lastTouch,
     clickIds: consent.marketing
       ? {
-          fbclid: incoming.clickIds.fbclid ?? stored.clickIds.fbclid,
-          gclid: incoming.clickIds.gclid ?? stored.clickIds.gclid,
-          gbraid: incoming.clickIds.gbraid ?? stored.clickIds.gbraid,
-          wbraid: incoming.clickIds.wbraid ?? stored.clickIds.wbraid,
+          fbclid: incoming.clickIds.fbclid ?? ulozene.clickIds.fbclid,
+          gclid: incoming.clickIds.gclid ?? ulozene.clickIds.gclid,
+          gbraid: incoming.clickIds.gbraid ?? ulozene.clickIds.gbraid,
+          wbraid: incoming.clickIds.wbraid ?? ulozene.clickIds.wbraid,
         }
       : EMPTY_CLICK_IDS,
+    clickIdsCapturedAt: noveClickId
+      ? (incoming.touch.capturedAt ?? ulozene.clickIdsCapturedAt)
+      : ulozene.clickIdsCapturedAt,
+    claimedAt: ulozene.claimedAt,
     consent,
   };
 }
@@ -328,8 +383,15 @@ export function serializeAttribution(snapshot: SharedSnapshot): string {
 
   if (Object.keys(ids).length > 0) telo.ids = ids;
 
+  if (snapshot.clickIdsCapturedAt) telo.ica = snapshot.clickIdsCapturedAt;
+  if (snapshot.claimedAt) telo.cl = snapshot.claimedAt;
+
   telo.ca = snapshot.consent.analytics;
   telo.cm = snapshot.consent.marketing;
+
+  // Čas rozhodnutí o souhlasu se neobětuje nikdy: je to bezpečnostní
+  // prvek, bez kterého by starý snapshot mohl obnovit odvolaný souhlas.
+  if (snapshot.consent.decidedAt) telo.cat = snapshot.consent.decidedAt;
 
   let out = JSON.stringify(telo);
 
@@ -384,19 +446,39 @@ export function parseAttribution(raw: string | null | undefined): SharedSnapshot
   if (telo.v !== ATTRIBUTION_SCHEMA_VERSION) return EMPTY_SNAPSHOT;
 
   const ids = (telo.ids ?? {}) as Record<string, unknown>;
+  const clickIds = {
+    fbclid: sanitizeClickId(typeof ids.fbclid === "string" ? ids.fbclid : null),
+    gclid: sanitizeClickId(typeof ids.gclid === "string" ? ids.gclid : null),
+    gbraid: sanitizeClickId(typeof ids.gbraid === "string" ? ids.gbraid : null),
+    wbraid: sanitizeClickId(typeof ids.wbraid === "string" ? ids.wbraid : null),
+  };
+  const maClickId = Object.values(clickIds).some((value) => value !== null);
 
   return {
     version: ATTRIBUTION_SCHEMA_VERSION,
     firstTouch: parseTouch(telo.ft),
     lastTouch: parseTouch(telo.lt),
-    clickIds: {
-      fbclid: sanitizeClickId(typeof ids.fbclid === "string" ? ids.fbclid : null),
-      gclid: sanitizeClickId(typeof ids.gclid === "string" ? ids.gclid : null),
-      gbraid: sanitizeClickId(typeof ids.gbraid === "string" ? ids.gbraid : null),
-      wbraid: sanitizeClickId(typeof ids.wbraid === "string" ? ids.wbraid : null),
-    },
-    consent: { analytics: telo.ca === true, marketing: telo.cm === true },
+    clickIds,
+    clickIdsCapturedAt: maClickId ? cas(telo.ica) : null,
+    claimedAt: cas(telo.cl),
+    consent: { analytics: telo.ca === true, marketing: telo.cm === true, decidedAt: cas(telo.cat) },
   };
+}
+
+/**
+ * Čas z cookie. Nesmí být nesmysl ani budoucnost: čas v budoucnosti by
+ * šel použít na to, aby starší rozhodnutí o souhlasu vypadalo jako
+ * novější, a tím obešlo odvolání.
+ */
+function cas(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw === "") return null;
+
+  const ms = Date.parse(raw);
+
+  if (Number.isNaN(ms)) return null;
+  if (ms > Date.now() + 60 * 60 * 1000) return null;
+
+  return raw;
 }
 
 // --- Cookie v prohlížeči --------------------------------------------

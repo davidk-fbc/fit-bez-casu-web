@@ -12,14 +12,17 @@ import {
   isEmptySnapshot,
   mergeAttribution,
   parseAttribution,
+  purgeByConsent,
   readTouchFromLocation,
   sanitizeCampaignValue,
   sanitizeClickId,
   serializeAttribution,
 } from "@/lib/attribution/shared-cookie";
 
+const ROZHODNUTO = "2026-12-01T09:55:00.000Z";
+
 const KDY = new Date("2026-12-01T10:00:00.000Z");
-const PLNY = { analytics: true, marketing: true };
+const PLNY = { analytics: true, marketing: true, decidedAt: ROZHODNUTO };
 
 test("kanonický vzorek se přečte na očekávaný stav", () => {
   // Tenhle vzorek musí být znak za znak stejný i v repozitáři aplikace a
@@ -84,7 +87,7 @@ test("samotný referrer není kampaňový signál", () => {
 test("bez souhlasu se neuloží nic", () => {
   const prichozi = readTouchFromLocation("https://web.fitbezcasu.cz/?utm_source=fb&fbclid=IwAR0x", null, KDY);
 
-  assert.ok(isEmptySnapshot(mergeAttribution(EMPTY_SNAPSHOT, prichozi, { analytics: false, marketing: false })));
+  assert.ok(isEmptySnapshot(mergeAttribution(EMPTY_SNAPSHOT, prichozi, { analytics: false, marketing: false, decidedAt: ROZHODNUTO })));
 });
 
 test("citlivá hodnota v povoleném parametru neprojde", () => {
@@ -130,4 +133,42 @@ test("cookie je omezená rozsahem, životností a obsahem", () => {
   );
 
   assert.ok(serializeAttribution(stav).length <= ATTRIBUTION_COOKIE_MAX_BYTES);
+});
+
+test("odvolání jednoho účelu vyčistí i to, co už v cookie leží", () => {
+  const plny = mergeAttribution(
+    EMPTY_SNAPSHOT,
+    readTouchFromLocation(
+      "https://web.fitbezcasu.cz/kucharky/vanocni?utm_source=facebook&utm_campaign=vanoce&fbclid=IwAR0x",
+      "https://www.facebook.com/",
+      new Date("2026-12-01T10:00:00.000Z"),
+    ),
+    PLNY,
+  );
+
+  assert.equal(plny.firstTouch.campaign, "vanoce");
+  assert.equal(plny.clickIdsCapturedAt, "2026-12-01T10:00:00.000Z");
+
+  const bezAnalytiky = purgeByConsent(plny, { analytics: false, marketing: true, decidedAt: ROZHODNUTO });
+
+  assert.equal(bezAnalytiky.firstTouch.campaign, null, "uložená kampaň musí zmizet, ne jen ta příchozí");
+  assert.equal(bezAnalytiky.clickIds.fbclid, "IwAR0x");
+
+  const bezMarketingu = purgeByConsent(plny, { analytics: true, marketing: false, decidedAt: ROZHODNUTO });
+
+  assert.equal(bezMarketingu.clickIds.fbclid, null);
+  assert.equal(bezMarketingu.clickIdsCapturedAt, null, "bez identifikátoru nemá co datovat");
+  assert.equal(bezMarketingu.firstTouch.campaign, "vanoce");
+});
+
+test("číselné ID kampaně projde, telefonní číslo ne", () => {
+  // Zrcadlo musí hodnotit stejně jako aplikace, jinak se do cookie
+  // dostane něco, co aplikace zahodí - nebo naopak.
+  for (const id of ["23851234567890123", "21456789012", "kampan-23851234567890123"]) {
+    assert.equal(sanitizeCampaignValue(id), id);
+  }
+
+  for (const cislo of ["601234567", "601-234-567", "+420601234567", "tel-601234567"]) {
+    assert.equal(sanitizeCampaignValue(cislo), null);
+  }
 });
