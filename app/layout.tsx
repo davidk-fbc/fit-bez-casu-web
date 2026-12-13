@@ -5,6 +5,7 @@ import { ConsentMode } from "@/components/analytics/consent-mode";
 import { LandingParams } from "@/components/analytics/landing-params";
 import { SharedAttribution } from "@/components/analytics/shared-attribution";
 import { SimpleShopPurchaseGuard } from "@/components/analytics/simpleshop-purchase-guard";
+import { DocumentIdScrub } from "@/components/analytics/document-id-scrub";
 import { CtaTracking } from "@/components/analytics/cta-tracking";
 import { ConsentProvider } from "@/components/consent/consent-provider";
 import { ConsentBanner } from "@/components/consent/consent-banner";
@@ -71,6 +72,10 @@ export default function RootLayout({
           platbou. Proč to nejde řešit až na objednávkové stránce, stojí v
           components/analytics/simpleshop-purchase-guard.tsx. */}
       <SimpleShopPurchaseGuard />
+      {/* Taky před GTM: vyndá číslo dokladu z adresy děkovací stránky dřív,
+          než ho kontejner stihne přečíst do `page_location`. Viz
+          components/analytics/document-id-scrub.tsx. */}
+      <DocumentIdScrub />
       {GTM_ID && <GoogleTagManager gtmId={GTM_ID} />}
       <body className="flex min-h-full flex-col font-sans">
         {/* Rendered once here (not per-page) so Organization/WebSite never

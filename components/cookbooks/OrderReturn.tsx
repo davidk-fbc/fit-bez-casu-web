@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SIMPLESHOP_ORDER_STORAGE_KEY } from "@/components/analytics/simpleshop-purchase-guard";
+import { readDocumentId } from "@/lib/analytics/document-id-scrub";
 import { CheckIcon, MailIcon } from "@/components/icons";
 
 /**
@@ -131,10 +132,11 @@ export function OrderReturn() {
   useEffect(() => {
     let abandoned = false;
 
-    const params = new URLSearchParams(window.location.search);
-    const documentId = DOCUMENT_PARAMS.map((name) => params.get(name)?.trim() ?? "").find((value) =>
-      DOCUMENT_ID_PATTERN.test(value),
-    );
+    // Číslo dokladu může být ještě v adrese, nebo už uklizené vedle ní:
+    // DocumentIdScrub ho z adresy vyndává dřív, než ho uvidí měření, a
+    // odkládá na `window` a do `sessionStorage`. Obě cesty vedou ke
+    // stejné hodnotě a na zpracování objednávky se tím nic nemění.
+    const documentId = readDocumentId(DOCUMENT_ID_PATTERN, DOCUMENT_PARAMS) ?? undefined;
 
     // Bez čísla dokladu není co spojovat ani o co se ptát; odpověď je
     // "nevíme" a je k dispozici hned.
