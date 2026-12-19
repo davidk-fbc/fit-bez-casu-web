@@ -27,6 +27,12 @@ spustit přiložené SQL ručně v Supabase SQL Editoru.
 | `zaloha-bloku-komunita.json` | Záloha všech 22 bloků ve 14 publikovaných článcích, které komunitu zmiňují. Pořízená **před** jakoukoli úpravou. |
 | `zaloha-clanek-komunita-jak-funguje.json` | Celý článek `komunita-fit-bez-casu-jak-funguje` včetně všech 20 bloků. |
 | `01-obsah-blogu.sql` | 12 CTA bloků + 6 textových bloků. Idempotentní, podmíněné na dosavadní obsah. |
+| `02-navrh-clanku-podpora.md` | Návrh přepsaného článku k odsouhlasení: co se mění, co zůstává a proč. |
+| `03-clanek-podpora.sql` | Přepis článku `komunita-fit-bez-casu-jak-funguje` (4 bloky + metadata a slug). |
+
+**Pozn. ke klíčům:** nadpis i odstavec nesou text v `content->>'text'`,
+nikoli v `title`. Podmínky v obou skriptech jsou proti živým datům ověřené —
+všech 23 sedí, takže žádný `update` neproběhne naprázdno.
 
 ## Co je hotové v kódu (nasazeno)
 
@@ -44,11 +50,11 @@ smazat.
 ## Co zůstává otevřené
 
 1. **Spustit `01-obsah-blogu.sql`** (12 CTA + 6 textových bloků).
-2. **Přepsat článek `komunita-fit-bez-casu-jak-funguje`** na nadčasový článek
-   o významu podpory při změně životního stylu. Je to přepis obsahu, ne
-   náhrada řetězců, takže není v SQL. Čtyři bloky (pozice 14, 17, 18, 19)
-   popisují komunitu jako produkt.
-   Pokud se změní slug, musí ve **stejném** nasazení přibýt přesměrování
+2. **Přepsat článek `komunita-fit-bez-casu-jak-funguje`** — návrh je
+   v `02-navrh-clanku-podpora.md`, hotové SQL v `03-clanek-podpora.sql`.
+   Z 20 bloků se mění jen čtyři (14, 17, 18, 19); zbytek je už dnes
+   nadčasový a přepisovat ho by zahodilo SEO hodnotu článku.
+   Mění-li se slug, musí ve **stejném** nasazení přibýt přesměrování
    v `next.config.ts`. Dřív ne — přesměrování nasazené před změnou slugu
    rozbije živý článek.
 3. Po obojím smazat `lib/blog/retired-community-cta.ts` (viz výše).

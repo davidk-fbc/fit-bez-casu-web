@@ -2,11 +2,11 @@
 --
 -- POŘADÍ: nejdřív záloha (už je pořízená: zaloha-bloku-komunita.json
 -- a zaloha-clanek-komunita-jak-funguje.json v téhle složce), teprve potom
--- tenhle skript.
+-- tenhle skript. Po něm volitelně 03-clanek-podpora.sql.
 --
--- Každý UPDATE je podmíněný tím, že blok pořád nese starou komunitní URL.
--- Skript je proto idempotentní (druhé spuštění neudělá nic) a nepřepíše
--- blok, který už někdo upravil ručně.
+-- Každý UPDATE je podmíněný tím, že blok pořád nese starý obsah. Skript je
+-- proto idempotentní (druhé spuštění neudělá nic) a nepřepíše blok, který
+-- už někdo upravil ručně.
 --
 -- Spouštět v Supabase SQL Editoru projektu blogu. Z nasazovacího prostředí
 -- to nejde: `BLOG_SUPABASE_PUBLISHABLE_KEY` nemá UPDATE (42501).
@@ -67,54 +67,53 @@ update public.blog_article_blocks set content = '{"eyebrow": "Fit Talíř", "tit
 
 
 -- ČÁST 2 — textové bloky (nadpisy a odstavce), které komunitu zmiňují ve
--- vlastním textu článku. Tady nejde o URL, ale o obsah, takže se mění text.
+-- vlastním textu článku. Nadpis i odstavec nesou text v klíči `text`.
 
--- jak-se-motivovat-k-hubnuti [heading@23]
--- původně: 
+-- jak-se-motivovat-k-hubnuti [heading@23]  (klíč `text`)
+-- původně: Co ti komunita může dát navíc oproti sociálním sítím
 update public.blog_article_blocks
-   set content = jsonb_set(content, '{title}', '"Co ti dá pravidelné místo navíc oproti sociálním sítím"'::jsonb)
- where id = '70a0be6a-8471-4b35-9e30-90a011115efe' and content->>'title' = '';
+   set content = jsonb_set(content, '{text}', '"Co ti dá pravidelné místo navíc oproti sociálním sítím"'::jsonb)
+ where id = '70a0be6a-8471-4b35-9e30-90a011115efe' and content->>'text' = 'Co ti komunita může dát navíc oproti sociálním sítím';
 
--- jak-se-motivovat-k-hubnuti [paragraph@25]
+-- jak-se-motivovat-k-hubnuti [paragraph@25]  (klíč `text`)
 -- původně: Komunita má výhodu v kontinuitě. Vracíš se na jedno místo, kde obsah dává dohromady pohyb, jídl
 update public.blog_article_blocks
    set content = jsonb_set(content, '{text}', '"Výhodou je kontinuita. Vracíš se na jedno místo, kde obsah dává dohromady pohyb, jídlo a praktické návyky. Nemusíš z každého příspěvku vytvářet nový plán."'::jsonb)
  where id = 'fd9224d0-ed00-4566-a630-9a12814110a9' and content->>'text' = 'Komunita má výhodu v kontinuitě. Vracíš se na jedno místo, kde obsah dává dohromady pohyb, jídlo a praktické návyky. Nemusíš z každého příspěvku vytvářet nový plán.';
 
--- jak-se-motivovat-k-hubnuti [heading@26]
--- původně: 
+-- jak-se-motivovat-k-hubnuti [heading@26]  (klíč `text`)
+-- původně: Komunita Fit bez času není další úkol navíc
 update public.blog_article_blocks
-   set content = jsonb_set(content, '{title}', '"Podpora nemá být další úkol navíc"'::jsonb)
- where id = 'e60205cc-94cd-471d-a900-0d9a865a4935' and content->>'title' = '';
+   set content = jsonb_set(content, '{text}', '"Podpora nemá být další úkol navíc"'::jsonb)
+ where id = 'e60205cc-94cd-471d-a900-0d9a865a4935' and content->>'text' = 'Komunita Fit bez času není další úkol navíc';
 
--- jak-se-motivovat-k-hubnuti [paragraph@28]
+-- jak-se-motivovat-k-hubnuti [paragraph@28]  (klíč `text`)
 -- původně: Pravidelně doplňovaný obsah ti pomůže neztratit zdravý životní styl z očí. Komunita zároveň vyt
 update public.blog_article_blocks
    set content = jsonb_set(content, '{text}', '"Pravidelně doplňovaný obsah ti pomůže neztratit zdravý životní styl z očí. Zároveň pomáhá vidět, že i ostatní ženy mají práci, rodinu, výpadky a dny bez motivace."'::jsonb)
  where id = '8abb4043-24b8-4e12-80ef-03734f53cd37' and content->>'text' = 'Pravidelně doplňovaný obsah ti pomůže neztratit zdravý životní styl z očí. Komunita zároveň vytváří prostor, kde vidíš, že i ostatní ženy mají práci, rodinu, výpadky a dny bez motivace.';
 
--- jak-si-vytvorit-navyk-cviceni [paragraph@41]
+-- jak-si-vytvorit-navyk-cviceni [paragraph@41]  (klíč `text`)
 -- původně: Jestli chceš, přidej se do naší komunity — najdeš tam podporu, tipy a další ženy, které řeší úp
 update public.blog_article_blocks
    set content = jsonb_set(content, '{text}', '"Jestli chceš mít jídlo a pohyb pohromadě na jednom místě, mrkni na aplikaci Fit Talíř — prvních pět dní je zdarma a bez platební karty."'::jsonb)
  where id = 'da9faabb-1b85-402e-80da-c7a82a816e35' and content->>'text' = 'Jestli chceš, přidej se do naší komunity — najdeš tam podporu, tipy a další ženy, které řeší úplně to samé a drží se navzájem na cestě.';
 
--- jak-zacit-cvicit-kdyz-nemas-cas [heading@39]
--- původně: 
+-- jak-zacit-cvicit-kdyz-nemas-cas [heading@39]  (klíč `text`)
+-- původně: Jemná zmínka komunity (bez tlačení)
 update public.blog_article_blocks
-   set content = jsonb_set(content, '{title}', '"Kde hledat podporu, když ti dojde motivace"'::jsonb)
- where id = '2bc52543-fb5e-45ad-8d23-7515f885aabf' and content->>'title' = '';
+   set content = jsonb_set(content, '{text}', '"Kde hledat podporu, když ti dojde motivace"'::jsonb)
+ where id = '2bc52543-fb5e-45ad-8d23-7515f885aabf' and content->>'text' = 'Jemná zmínka komunity (bez tlačení)';
+
+-- celkem textových bloků: 6
 
 
--- ČÁST 3 — článek `komunita-fit-bez-casu-jak-funguje` (20 bloků) NENÍ
--- součástí tohoto skriptu. Má se z něj stát nadčasový článek o významu
--- podpory při změně životního stylu, což je přepis obsahu, ne náhrada
--- řetězců. Čtyři jeho bloky (14, 17, 18, 19) komunitu popisují jako produkt.
---
--- Pokud se při přepisu změní i slug, musí ve STEJNÉM nasazení přibýt
--- přesměrování v next.config.ts:
---   { source: "/blog/komunita-fit-bez-casu-jak-funguje",
---     destination: "/blog/<novy-slug>", permanent: true }
--- Dřív ne: přesměrování nasazené před změnou slugu rozbije živý článek.
+-- KONTROLA — po doběhnutí má vrátit jen bloky článku
+-- `komunita-fit-bez-casu-jak-funguje`, který řeší 03-clanek-podpora.sql.
+select a.slug, b.position, b.block_type
+  from public.blog_article_blocks b
+  join public.blog_articles a on a.id = b.article_id
+ where b.content::text ilike '%komunit%'
+ order by a.slug, b.position;
 
 commit;
