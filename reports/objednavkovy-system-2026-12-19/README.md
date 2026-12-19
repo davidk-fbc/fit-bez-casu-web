@@ -283,3 +283,99 @@ Ve složce `snimky/`. Objednávkové stránky `objednavka-<služba>-1280/390.png
 děkovací `dekujeme-<služba>-<stav>.png`, záchranný odkaz
 `objednavka-zachranny-odkaz.png`. Pořízené z lokálního produkčního sestavení,
 ne z produkce — na produkci zatím nic nasazeno není.
+
+---
+
+# Ověření na produkci (19. 12. 2026, po nasazení `4a3d5fc`)
+
+Nasazení trvalo ~30 s. Snímky z produkce jsou v `snimky-produkce/`.
+
+## Adresy
+
+Všech šest vrací `200`, `/objednavka/neexistuje` i `/dekujeme/neexistuje`
+vracejí `404`.
+
+## Objednávkové stránky
+
+| Služba | iframe @1280 | @390 | formulář v iframe | přetékání |
+| --- | --- | --- | --- | --- |
+| Vánoční kuchařka | 1152 px | 1253 px | `LrpNl` | ne |
+| Osobní rozbor | 946 px | 1015 px | `yXnNB` | ne |
+| 4týdenní podpora | 946 px | 995 px | `KbKeK` | ne |
+
+U všech: `noindex, nofollow`, **žádné menu ani patička webu**, nastavení
+cookies i Kontakt a podpora přítomné, záchranný odkaz skrytý (formulář se
+načetl). Název služby v nadpisu sedí s katalogem, u podpory nově
+„4týdenní podpora" i uvnitř formuláře.
+
+## Objednávková tlačítka
+
+Na obou prodejních stránkách **3 tlačítka**, všechna vedou na vlastní
+stránku, **ve stejné záložce**, a v HTML nezůstal **žádný** přímý odkaz na
+`form.simpleshop.cz`:
+
+| Stránka | `data-cta-id` |
+| --- | --- |
+| `/nabidka-podpory/osobni-rozbor-jidelnicku` | `support_hero_diet_review`, `support_purchase_diet_review`, `support_final_diet_review` |
+| `/nabidka-podpory/emailova-konzultace` | `support_hero_four_week`, `support_purchase_four_week`, `support_final_four_week` |
+
+## begin_checkout
+
+Měřeno se **zablokovaným GTM**, takže do GA4 ani Meta Pixelu nic neodešlo;
+události čtené z vlastního zapisovače:
+
+| Stránka | value | item_id | item_name | item_category |
+| --- | --- | --- | --- | --- |
+| kuchařka | 197 CZK | `vanocni-kucharka` | Vánoční kuchařka Fit bez času | `kucharky` |
+| rozbor | 490 CZK | `osobni-rozbor-jidelnicku` | Osobní rozbor jídelníčku | `osobni-podpora` |
+| podpora | 990 CZK | `4tydenni-podpora` | 4týdenní podpora | `osobni-podpora` |
+
+Právě jedna událost na stránku, až po vykreslení formuláře.
+
+## Děkovací stránky
+
+Všechny tři, s dokladem i bez něj: správný název služby, `noindex, nofollow`,
+e-mail podpory, tlačítko zpět, cookies, kontakt, bez menu a patičky webu,
+bez přetékání. Kroků „Co bude dál": 3 u rozboru, 2 u podpory i kuchařky.
+
+**`purchase` nevznikl ani jednou** (0 událostí na všech šesti odečtech).
+
+### Cizí doklad nic neprozradí — ověřeno na produkci
+
+Otevření `/dekujeme/<služba>?doklad=13523743` (skutečné číslo testovacího
+dokladu ze 4. 12.) u **všech tří** služeb skončilo stavem „nic netvrdí" —
+žádné „Platba je potvrzená", žádný údaj o cizí objednávce. Prohlížeč bez
+cookie nákupního procesu se nedozví nic.
+
+## Vánoční kuchařka zůstala funkční
+
+- prodejní stránka `/kucharky/vanocni-kucharka`: **6 odkazů** na
+  `/objednavka/vanocni-kucharka`, **žádný** přímý odkaz do SimpleShopu,
+  cena **197 Kč** beze změny;
+- objednávková i děkovací adresa stejné jako dřív, formulář `LrpNl`
+  se vykresluje, `begin_checkout` 197 CZK;
+- ve SimpleShopu se u kuchařky nic neměnilo.
+
+## SEO
+
+V `sitemap.xml` je 56 adres a **ani jedna** objednávková či děkovací.
+`robots.txt` beze změny.
+
+## Čím si naopak jistý nejsem
+
+**Webhooky nových služeb nejsou ověřené „nadoraz".** Volání bez tokenu
+vrací `404` u všech tří produktů — podle dokumentace je to správná odpověď
+a důkaz, že se globální konfigurace načetla. Jenže `404` vrací i
+`neexistujici-produkt`, protože kontrola tokenu běží **dřív** než
+rozpoznání produktu. Z venku tedy nejde odlišit „produkt je nastavený" od
+„produkt neznám" a **nejde takhle potvrdit, že obě nové proměnné s ID
+skutečně dorazily do běžícího nasazení**.
+
+Potvrdí to až **první skutečná objednávka**: v logu Vercelu musí být
+`outcome` jiný než `not_configured` a v `conversion_events` jeden řádek.
+Kdyby proměnné chyběly, webhook odpoví `503 not_configured` — objednávka
+ani platba tím netrpí, jen se nevykáže konverze a dá se doslat.
+
+Dál neověřeno: doručení konverzí do GA4 a Mety pro nové služby (payload je
+ověřený, cesta kontejnerem se musí potvrdit v Tag Assistantu) a chování na
+fyzických zařízeních a v jiném prohlížeči než Chromium.
