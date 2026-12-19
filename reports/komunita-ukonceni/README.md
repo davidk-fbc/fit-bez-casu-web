@@ -1,6 +1,6 @@
 # Ukončení propagace placené komunity Fit bez času
 
-Stav k 19. 12. 2026 (aktualizováno po doběhnutí databázových úprav). Web už placenou komunitu (197 Kč/měsíc) nikde nenabízí.
+**Dokončeno 19. 12. 2026.** Web ani blog placenou komunitu nikde nenabízejí. Web už placenou komunitu (197 Kč/měsíc) nikde nenabízí.
 Obsah blogu uložený v Supabase je ale **jen pro čtení** z tohohle prostředí,
 takže se rozdělil na dvě části: co šlo udělat v kódu, a co čeká na zápis do
 databáze.
@@ -29,7 +29,7 @@ spustit přiložené SQL ručně v Supabase SQL Editoru.
 | `01-obsah-blogu.sql` | 12 CTA bloků + 6 textových bloků. Idempotentní, podmíněné na dosavadní obsah. |
 | `02-navrh-clanku-podpora.md` | Návrh přepsaného článku k odsouhlasení: co se mění, co zůstává a proč. |
 | `03-clanek-podpora.sql` | Přepis článku `komunita-fit-bez-casu-jak-funguje` (4 bloky + metadata a slug). **Hotovo**, slug zatím ponechán. |
-| `04-zmena-slugu.sql` | Zbývá jediné: změna adresy článku. Pořadí vůči nasazení je libovolné, viz níž. |
+| `04-zmena-slugu.sql` | Změna adresy článku. **Hotovo.** |
 
 **Pozn. ke klíčům:** nadpis i odstavec nesou text v `content->>'text'`,
 nikoli v `title`. Podmínky v obou skriptech jsou proti živým datům ověřené —
@@ -59,7 +59,30 @@ ještě neexistuje.
 Hlídá to pět testů v `lib/blog/renamed-articles.test.ts`, mimo jiné že se
 mapa čte až po neúspěšném dohledání a že jde o 308, ne 307.
 
-## Co zůstává otevřené
+## Závěrečná kontrola produkce (19. 12. 2026)
 
-1. **Spustit `04-zmena-slugu.sql`** — jediný zbývající krok.
-2. Po něm ověřit, že stará adresa vrací 308 na novou (dělá se při závěrečné kontrole webu).
+| Kontrola | Výsledek |
+| --- | --- |
+| Stará adresa článku | **308** → `/blog/podpora-pri-zmene-zivotniho-stylu`, jeden skok |
+| Nová adresa | **200** |
+| Sitemap | nová adresa 1×, stará 0× (z 55 URL) |
+| Kanonická URL, `og:url` | nová adresa |
+| JSON-LD `BlogPosting` + `BreadcrumbList` | nová adresa, `dateModified` 19. 12. 2026 |
+| Starý slug kdekoli ve zdroji stránky | 0 výskytů |
+| Odkazy z jiných stránek na starou adresu | žádné (generují se ze slugů v databázi) |
+| Slovo „komunit*" ve viditelném textu | nikde na žádné kontrolované stránce |
+| Odkaz na prodejní stránku komunity | nikde |
+| Obsah článku a CTA | všech 12 kontrolovaných pasáží, CTA → `/nabidka-podpory` |
+| Mobil 320 a 390 px | ze staré adresy přistane na nové, bez vodorovného přetékání |
+| Databáze | starý slug 0×, nový 1× (`published`) |
+
+Testy 393, lint 0 chyb, `tsc` a produkční build čisté.
+
+## Co zůstalo v kódu natrvalo
+
+`lib/blog/renamed-articles.ts` — mapa starých adres. Záznam tu má zůstat:
+je to jediná paměť o tom, že článek měl dřív jinou adresu, a odkazy zvenčí
+na starou adresu nezmizí. Hlídá ji pět testů v `renamed-articles.test.ts`.
+
+Dočasná náhrada komunitních CTA za běhu (`retired-community-cta.ts`) je
+naopak smazaná — po přepisu bloků v databázi neměla co nahrazovat.
