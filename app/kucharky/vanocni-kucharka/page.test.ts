@@ -82,15 +82,16 @@ test("KUCHARKA 1: the page lives at /kucharky/vanocni-kucharka and is the one pa
   assert.match(SITEMAP, /\$\{SITE_URL\}\$\{CHRISTMAS_COOKBOOK_PATH\}/);
 });
 
-test("KUCHARKA 2: Kuchařky is a main-menu entry again, beside Jídelníček", () => {
+test("KUCHARKA 2: Kuchařky is a main-menu entry, second after Fit Talíř", () => {
   // It spent a few hours in the footer while the community was retired and
-  // went back to the menu on 19. 12. 2026. Its place is defined by its
-  // neighbour rather than by an index: Jídelníček and Kuchařky are the two
-  // things she buys to cook from, so they stay adjacent and in that order.
+  // went back to the menu on 19. 12. 2026. It sat beside Jídelníček until
+  // that entry was removed the same day - the header CTA sells the meal
+  // plan - so Kuchařky moved up to second and is pinned there, right
+  // behind the app.
   const labels = NAV_LINKS.map((link) => link.label);
   const cookbooks = labels.indexOf("Kuchařky");
   assert.ok(cookbooks !== -1, "Kuchařky is a main-menu entry");
-  assert.equal(labels[cookbooks - 1], "Jídelníček", "and sits directly after Jídelníček");
+  assert.equal(labels[cookbooks - 1], "Fit Talíř", "and sits directly after Fit Talíř");
   assert.equal(NAV_LINKS[cookbooks]?.href, CHRISTMAS_COOKBOOK_PATH);
   // The footer slot it used to occupy now carries Kontakt a podpora, and
   // the footer prints no address of its own - the contact page does that.
@@ -371,7 +372,7 @@ test("KUCHARKA 9: both checkout states work off one switch - live links, or inac
   assert.equal(CHRISTMAS_COOKBOOK_CHECKOUT_URL, CHRISTMAS_COOKBOOK_ORDER_PATH);
   assert.equal(CHRISTMAS_COOKBOOK_ORDER_PATH, "/objednavka/vanocni-kucharka");
   assert.ok(
-    existsSync(fileURLToPath(new URL("../../objednavka/vanocni-kucharka/page.tsx", import.meta.url))),
+    existsSync(fileURLToPath(new URL("../../objednavka/[sluzba]/page.tsx", import.meta.url))),
     "the order page the buttons point at has to exist",
   );
   const configured = resolveCookbookCheckout();

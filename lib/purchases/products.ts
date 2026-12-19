@@ -57,6 +57,40 @@ export const PRODUCT_RULES: readonly ProductRule[] = [
       quantity: 1,
     },
   },
+  {
+    // Osobní rozbor jídelníčku, 490 Kč. Prodejní stránka
+    // /nabidka-podpory/osobni-rozbor-jidelnicku, objednávka
+    // /objednavka/osobni-rozbor-jidelnicku.
+    productKey: "osobni-rozbor-jidelnicku",
+    externalProductIdEnvVar: "SIMPLESHOP_PRODUCT_OSOBNI_ROZBOR_ID",
+    formKey: "yXnNB",
+    expectedValue: 490,
+    expectedCurrency: "CZK",
+    item: {
+      item_id: "osobni-rozbor-jidelnicku",
+      item_name: "Osobní rozbor jídelníčku",
+      item_category: "osobni-podpora",
+      price: 490,
+      quantity: 1,
+    },
+  },
+  {
+    // 4týdenní podpora, 990 Kč. Prodejní stránka
+    // /nabidka-podpory/emailova-konzultace (slug zůstal, jak byl),
+    // objednávka /objednavka/4tydenni-podpora.
+    productKey: "4tydenni-podpora",
+    externalProductIdEnvVar: "SIMPLESHOP_PRODUCT_4TYDENNI_PODPORA_ID",
+    formKey: "KbKeK",
+    expectedValue: 990,
+    expectedCurrency: "CZK",
+    item: {
+      item_id: "4tydenni-podpora",
+      item_name: "4týdenní podpora",
+      item_category: "osobni-podpora",
+      price: 990,
+      quantity: 1,
+    },
+  },
 ];
 
 export function findProductRuleByKey(productKey: string): ProductRule | null {

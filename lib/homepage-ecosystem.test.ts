@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { EXTERNAL_LINKS } from "./links";
-import { NAV_LINKS } from "./navigation";
+import { HEADER_CTA, NAV_LINKS } from "./navigation";
 
 function readSource(relativePath: string): string {
   return readFileSync(fileURLToPath(new URL(`../${relativePath}`, import.meta.url)), "utf8");
@@ -132,16 +132,20 @@ test("ECOSYSTEM 8: 'Můj Talíř' is not a product name, in any form", () => {
 
 test("ECOSYSTEM 9: the navigation leads with the products, in priority order", () => {
   // The products first, in the order they are offered, then the three
-  // entries that are pages rather than offers. Kuchařky sits next to
-  // Jídelníček - the two things she buys to cook from - which is where it
-  // was before the community was retired and where it went back on
-  // 19. 12. 2026 after a spell in the footer.
+  // entries that are pages rather than offers.
+  //
+  // Jídelníček is NOT a menu entry (odebráno 19. 12. 2026) and that is not
+  // a demotion: the header CTA beside this list sells it, which the
+  // assertion below pins. Deleting the entry without that button would be
+  // dropping the product, so the two belong in one test.
   assert.deepEqual(
     NAV_LINKS.map((link) => link.label),
-    ["Fit Talíř", "Jídelníček", "Kuchařky", "21denní výzva", "Osobní program", "Zdarma", "Blog", "O nás"]
+    ["Fit Talíř", "Kuchařky", "21denní výzva", "Osobní program", "Zdarma", "Blog", "O nás"]
   );
+  assert.ok(!NAV_LINKS.some((link) => link.label === "Jídelníček"), "Jídelníček is the CTA's job, not the menu's");
+  assert.equal(HEADER_CTA.href, EXTERNAL_LINKS.mealPlan, "and the header CTA is what still sells it");
+  assert.equal(HEADER_CTA.label, "Chci jídelníček");
   assert.equal(NAV_LINKS.find((link) => link.label === "Fit Talíř")?.href, EXTERNAL_LINKS.app);
-  assert.equal(NAV_LINKS.find((link) => link.label === "Jídelníček")?.href, EXTERNAL_LINKS.mealPlan);
   assert.equal(NAV_LINKS.find((link) => link.label === "21denní výzva")?.href, EXTERNAL_LINKS.challenge);
   // In preparation, so it points at the page describing it, never a checkout.
   assert.equal(NAV_LINKS.find((link) => link.label === "Osobní program")?.href, "/nabidka-podpory");

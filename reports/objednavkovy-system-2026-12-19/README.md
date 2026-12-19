@@ -1,0 +1,285 @@
+# Jednotný objednávkový systém Fit bez času
+
+**Nasazeno na produkci 19. 12. 2026.** Schváleno majitelem; obě proměnné
+s interními ID produktů byly ve Vercelu nastavené před nasazením.
+
+Objednávka osobní podpory se dosud odehrávala na `form.simpleshop.cz` a
+neměřila se vůbec. Teď má každá služba vlastní objednávkovou i děkovací
+stránku na `web.fitbezcasu.cz`, postavenou na jedné sdílené šabloně —
+a na té samé šabloně běží i Vánoční kuchařka.
+
+## Co vzniklo
+
+| Soubor | K čemu |
+| --- | --- |
+| `lib/orders/catalog.ts` | **Jediný seznam objednatelných produktů.** Nový produkt = jedna položka, obě adresy vzniknou samy. |
+| `app/objednavka/[sluzba]/page.tsx` | Objednávková stránka pro všechny produkty |
+| `app/dekujeme/[sluzba]/page.tsx` | Děkovací stránka pro všechny produkty |
+| `components/orders/OrderShell.tsx` | Společné rozložení: logo, nadpis, název služby, poznámka, obsah, patička |
+| `components/orders/OrderFooter.tsx` | Minimalistická patička: podmínky, ochrana údajů, nastavení cookies, Kontakt a podpora |
+| `components/orders/SimpleShopForm.tsx` | Vložení jejich formuláře + **záchranný odkaz** (přesunuto z `cookbooks/`) |
+| `components/orders/OrderReturn.tsx` | Stav platby podle API SimpleShopu (přesunuto z `cookbooks/`) |
+
+Zrušeny: `app/objednavka/vanocni-kucharka/page.tsx` a
+`app/dekujeme/vanocni-kucharka/page.tsx`. **Adresy zůstaly tytéž**, jen je
+obsluhuje sdílená routa — objednávkový proces kuchařky, cena, formulář ani
+měření se nezměnily.
+
+## Finální adresy
+
+| Služba | Cena | Objednávka | Poděkování |
+| --- | --- | --- | --- |
+| Vánoční kuchařka Fit bez času | 197 Kč | `/objednavka/vanocni-kucharka` | `/dekujeme/vanocni-kucharka` |
+| Osobní rozbor jídelníčku | 490 Kč | `/objednavka/osobni-rozbor-jidelnicku` | `/dekujeme/osobni-rozbor-jidelnicku` |
+| 4týdenní podpora | 990 Kč | `/objednavka/4tydenni-podpora` | `/dekujeme/4tydenni-podpora` |
+
+Prodejní stránka 4týdenní podpory zůstává na `/nabidka-podpory/emailova-konzultace`
+— ten slug jsem nesahal.
+
+Neznámý slug vrací **404**, ne prázdnou stránku (`dynamicParams = false`).
+
+## Jak se tlačítka přesměrovala, aniž se sáhlo do databáze
+
+Adresy objednávkových tlačítek osobní podpory **nejsou v repozitáři** — jsou
+v Supabase v poli `salesLinks` té které stránky a tenhle web má k blogu
+i privátním stránkám jen čtecí klíč. Přepis proto dělá kód: `resolveOrderUrl()`
+v katalogu zná klíče formulářů a co se v datech tváří jako formulář produktu,
+který umíme objednat u sebe, vykreslí jako odkaz na naši stránku.
+
+Důsledky, všechny záměrné:
+
+- **Žádný zásah do produkční databáze.** Tvoje data zůstala, jak jsou.
+- **Neznámý formulář projde beze změny.** Nový produkt bez položky v katalogu
+  bude dál mířit do SimpleShopu — mířit nikam by bylo horší.
+- **Stejná záložka.** Komponenty počítají `external` z toho, jestli adresa
+  začíná `https://`. Po přepisu je to naše cesta, takže `target="_blank"`
+  odpadne samo. Ověřeno v testu.
+
+Všech **6 tlačítek** (3 na každou službu) prochází přepisem. Hlídka
+`OBJEDNAVKA 11` porovnává počet čtení `salesLinks` s počtem volání
+`resolveOrderUrl` — kdyby někdo přidal sedmé a zapomněl ho přepsat, test spadne.
+
+## Měření
+
+Doplněno `cta_click` na všech šest tlačítek, která ho dosud neměla:
+
+| Plocha | `cta_location` | `cta_target` |
+| --- | --- | --- |
+| Tlačítko v úvodu stránky | `support_hero` | `personal_diet_review` / `four_week_support` |
+| Tlačítko u ceny | `support_purchase` | totéž |
+| Závěrečné tlačítko | `support_final` | totéž |
+
+Tři plochy schválně odděleně: na dlouhé prodejní stránce je právě tohle ta
+informace — kolik toho musela přečíst, než se rozhodla.
+
+`begin_checkout` se pošle, **až se formulář opravdu vykreslí** (jejich zpráva
+`SimpleShop-setHeight`), ne při otevření stránky. Formulář, který se nenačetl,
+není začatá objednávka.
+
+`purchase` **nevzniká otevřením ani obnovením děkovací stránky**. Vykazuje ho
+výhradně webhook „po uhrazení", který si stav dokladu ověří v API SimpleShopu.
+Ochrana proti duplicitám, odložená atribuce i respektování souhlasu zůstaly
+beze změny — jen přibyly dva produkty do `lib/purchases/products.ts`.
+
+### Stav odesílání purchase
+
+**Není pozastavené.** Dřívější poznámka byla zastaralá. Podle
+[docs/mereni-nakupu-simpleshop.md](../../docs/mereni-nakupu-simpleshop.md)
+je od 4. 12. 2026 v ostrém provozu GA4 Purchase přes Measurement Protocol
+i Meta Purchase přes Conversions API, TEST režim je vypnutý. Globální
+nastavení měření jsem nesahal.
+
+## Bezpečnost děkovací stránky
+
+Požadavek „nesmí jít zobrazit cizí objednávku změnou ID v adrese" je splněný
+a byl splněný už předtím. Server stav platby prozradí jedině prohlížeči, který
+doklad prokazatelně vlastní — musí nést HttpOnly cookie nákupního procesu, ke
+kterému je doklad přihlášený. Kdo přijde s cizím číslem, dostane `state: null`
+a nedozví se ani, že takový doklad existuje.
+
+Přihlásit doklad k procesu navíc vyžaduje všechny čtyři podmínky naráz: důkaz
+o objednání ze `sessionStorage`, doklad vzniklý až po založení procesu,
+ověření v API SimpleShopu (produkt, čerstvost, nestornováno, dosud
+nepřihlášeno) a strop na počet pokusů. Detaily v
+`lib/purchases/attribution-handler.ts`.
+
+## Co musíš nastavit ve SimpleShopu
+
+**Do administrace jsem nezasahoval.** U **každé ze dvou nových služeb**,
+v detailu produktu, záložka **Ostatní**:
+
+**Osobní rozbor jídelníčku** (formulář `yXnNB`)
+
+```
+URL po objednání:
+https://web.fitbezcasu.cz/dekujeme/osobni-rozbor-jidelnicku?doklad={id}
+
+Webhook po uhrazení:
+https://web.fitbezcasu.cz/api/webhooks/simpleshop/osobni-rozbor-jidelnicku?token=TOKEN&id={id}&id_product={id_product}
+```
+
+**4týdenní podpora** (formulář `KbKeK`)
+
+```
+URL po objednání:
+https://web.fitbezcasu.cz/dekujeme/4tydenni-podpora?doklad={id}
+
+Webhook po uhrazení:
+https://web.fitbezcasu.cz/api/webhooks/simpleshop/4tydenni-podpora?token=TOKEN&id={id}&id_product={id_product}
+```
+
+Za `token=` patří hodnota `SIMPLESHOP_WEBHOOK_TOKEN` — tatáž, kterou už má
+kuchařka. Složené závorky `{id}` a `{id_product}` se píšou doslova, SimpleShop
+si je dosadí sám.
+
+⚠️ Musí to být webhook **u produktu**, ne globální v Nastavení → API a webhook.
+Globálního se nedotýkej.
+
+Nastavení kuchařky neměň — zůstává, jak je.
+
+## Interní ID produktů ✅ ZJIŠTĚNO 19. 12. 2026
+
+Do administrace nebylo potřeba. Stejně jako u kuchařky (krok 2
+v `docs/mereni-nakupu-simpleshop.md`) nese ID veřejné HTML prodejního
+formuláře v atributu `data-productids`.
+
+| Produkt | Formulář | **Interní ID** | `data-price-CZK` | TEST režim |
+| --- | --- | --- | --- | --- |
+| Vánoční kuchařka *(kontrola)* | `LrpNl` | `164538` | 197.00 | ne |
+| Osobní rozbor jídelníčku | `yXnNB` | **`153110`** | 490.00 | ne |
+| 4týdenní podpora | `KbKeK` | **`153111`** | 990.00 | ne |
+
+Kuchařka je kontrolní vzorek: vrátila `164538`, což se shoduje s hodnotou
+ověřenou 4. 12. 2026 proti skutečnému dokladu. Metoda tedy dává správná
+čísla. Ceny ve formulářích sedí s katalogem (490 / 990 Kč) a ani jeden
+formulář není v TEST režimu ani vyprodaný.
+
+ID se přesto doporučuje potvrdit z druhé strany po první ostré objednávce —
+export „Kdo koupil" pro daný produkt, jak se to dělalo u kuchařky.
+
+### Nesrovnalost v názvu 4týdenní podpory ✅ VYŘEŠENO
+
+Produkt se ve SimpleShopu jmenoval **„4 týdenní e-mailová konzultace"**,
+zatímco web mu všude říká **„4týdenní podpora"** — na objednávkové stránce
+tak nad sebou stály dva různé názvy téže služby.
+
+Majitel produkt 19. 12. 2026 ve SimpleShopu přejmenoval. Ověřeno ve veřejném
+HTML formuláře `KbKeK`: titulek je nově `4týdenní podpora`, interní ID
+(`153111`) ani cena (990,00 Kč) se změnou nepohnuly.
+
+Kuchařky a osobního rozboru se to netýkalo, tam se názvy shodovaly.
+
+## Co ještě potřebuju od tebe
+
+1. **Nastavit dvě proměnné ve Vercelu** (hodnoty výš) — viz níž.
+2. **Rozhodnout o názvu 4týdenní podpory.**
+3. **Schválení grafické podoby** podle přiložených snímků.
+
+Bez bodu 1 webhook pro tyto dvě služby odpoví `503 not_configured` a konverze
+se nevykáže. Objednávka ani platba tím ale nijak netrpí — ty jedou přes
+SimpleShop bez ohledu na naše měření.
+
+## Konfigurace Vercelu
+
+Projekt **`fit-bez-casu-web`** → Settings → Environment Variables → Add New.
+Obě jsou **Config/Plain**, ne Secret — nejsou tajné, stejně jako
+`SIMPLESHOP_PRODUCT_VANOCNI_KUCHARKA_ID`.
+
+| Name | Value | Environments |
+| --- | --- | --- |
+| `SIMPLESHOP_PRODUCT_OSOBNI_ROZBOR_ID` | `153110` | Production *(klidně i Preview)* |
+| `SIMPLESHOP_PRODUCT_4TYDENNI_PODPORA_ID` | `153111` | Production |
+
+⚠️ **Proměnná se projeví až při dalším sestavení.** Běžící nasazení je
+neměnné, takže je nutné je přidat **před** nasazením — jinak se po nasazení
+musí sestavení spustit znovu.
+
+Vercel CLI na tomhle serveru nainstalované není a tvoje uložené přihlášení
+k zápisu produkčních proměnných používat nebudu. Tenhle krok je na tobě.
+
+## Bezpečný postup nasazení
+
+Pořadí je zvolené tak, aby v žádném okamžiku nebyla objednávka rozbitá.
+
+1. **Doplnit do Vercelu obě proměnné s ID produktů.** Samy o sobě nic nemění
+   — jen připraví webhook. Proměnné se projeví až při dalším nasazení.
+2. **Nasadit web** (push na `main`). Od té chvíle vedou tlačítka osobní
+   podpory na vlastní stránky a objednávat jde. Děkovací stránky zatím nikdo
+   nevidí, protože SimpleShop na ně ještě neposílá — kupující skončí na
+   výchozí stránce SimpleShopu jako dosud. **Nic se nerozbije.**
+3. **Teprve pak nastavit ve SimpleShopu „URL po objednání" a webhook.**
+   Tenhle krok je poslední schválně: kdyby se nastavil dřív, posílal by
+   kupující na adresu, která ještě neexistuje.
+4. **Ověřit** jednou objednávkou na každou službu (viz níž).
+
+**Zpětný krok:** stačí vrátit nasazení ve Vercelu. Tlačítka se vrátí na
+`form.simpleshop.cz`, protože přepis žije v kódu, ne v datech — v databázi
+nezůstane nic, co by se muselo uklízet.
+
+Kuchařka přechodem neprojde vůbec: její adresy, formulář, cena i nastavení ve
+SimpleShopu zůstávají beze změny.
+
+## Výsledky kontrol
+
+| Kontrola | Výsledek |
+| --- | --- |
+| `npm run typecheck` | 0 |
+| `npm run lint` | 0 chyb, 3 dlouhodobá varování |
+| `npm test` | **398 prošlo, 0 spadlo** (předtím 394) |
+| `npm run build` | 0, všech **6** stránek staticky vygenerovaných |
+
+Přibyla hlídka `app/objednavka/objednavky.test.ts` — **12 testů**, které
+kontrolují **každý produkt v katalogu**, ne jen kuchařku. Nový produkt tím
+pádem nejde přidat tak, aby se na něj zapomnělo: katalog musí sedět
+s `PRODUCT_RULES` v ceně, měně, formuláři i názvu, jinak sada spadne.
+
+### Změřeno v prohlížeči na lokálním produkčním sestavení
+
+Všech šest stránek: žádné menu webu, žádná patička webu, žádné druhé
+objednávkové tlačítko, nastavení cookies i Kontakt a podpora přítomné, **nic
+nikde nepřetéká** na 1280 ani 390 px.
+
+Objednávkové stránky — vložený formulář se vykreslil u všech tří a ukazuje
+správnou službu i cenu (197 / 490 / 990 Kč):
+
+| Služba | iframe @1280 | iframe @390 |
+| --- | --- | --- |
+| Vánoční kuchařka | 1152 px | 1253 px |
+| Osobní rozbor | 946 px | 1015 px |
+| 4týdenní podpora | 946 px | 1015 px |
+
+Děkovací stránky ve všech třech stavech (stav platby je v prohlížeči
+podvržená odpověď serveru — **žádná skutečná objednávka ani platba
+neproběhla**): „Platba je potvrzená", „Platbu ještě čekáme" a stav bez čísla
+dokladu, kdy se o platbě netvrdí nic.
+
+Záchranný odkaz ověřen tím, že se `form.simpleshop.cz` na síti skutečně
+zablokoval: po 10 vteřinách se objevil, a když formulář dorazí, nezobrazí
+se vůbec.
+
+## Chyba, kterou jsem při tom našel a opravil
+
+Rámeček se stavem platby měl **natvrdo napsanou kuchařku** („Kuchařku ti
+pošleme e-mailem"). Dokud byla kuchařka jediný produkt, bylo to v pořádku.
+Jakmile šablonu převzaly obě služby, slibovala ta věta kuchařku i tomu, kdo
+si koupil rozbor jídelníčku. Rámeček teď mluví **jen o platbě**; co se komu
+doručuje, říká sekce „Co bude dál", a ta to bere z katalogu. Hlídka
+`OBJEDNAVKA 9` to pohlídá do budoucna.
+
+## Co ověřené není
+
+- **Skutečná objednávka ani platba.** Žádnou jsem nevytvářel. Že webhook
+  u nových služeb opravdu dorazí, se pozná až na první ostré objednávce.
+- **Doručení `cta_click`, `begin_checkout` a `purchase` do GA4 a Mety** pro
+  nové služby. Payload je ověřený v kódu a testech; cesta kontejnerem se musí
+  potvrdit v Tag Assistantu.
+- **Nastavení SimpleShopu** — do administrace nemám přístup a nezasahoval jsem
+  do ní. Cesty k polím vycházejí z dokumentace k nastavení kuchařky.
+- **Chování na fyzických zařízeních a v jiném prohlížeči než Chromium.**
+
+## Snímky
+
+Ve složce `snimky/`. Objednávkové stránky `objednavka-<služba>-1280/390.png`,
+děkovací `dekujeme-<služba>-<stav>.png`, záchranný odkaz
+`objednavka-zachranny-odkaz.png`. Pořízené z lokálního produkčního sestavení,
+ne z produkce — na produkci zatím nic nasazeno není.

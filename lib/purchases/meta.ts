@@ -17,7 +17,7 @@ import type { PurchaseItem } from "@/lib/purchases/products";
  * webu poslat `fbq('track','Purchase')` s vlastním event_id (jejich UUID) a
  * dělá to v okamžiku VYTVOŘENÍ objednávky, tedy ještě před platbou. Takovou
  * událost by Meta s naší nespárovala a nezaplacená objednávka by vykázala
- * nákup. Proto ji components/cookbooks/SimpleShopForm.tsx zastaví ještě
+ * nákup. Proto ji components/orders/SimpleShopForm.tsx zastaví ještě
  * předtím, než se k ní jejich obsluha dostane - viz komentář tam.
  */
 

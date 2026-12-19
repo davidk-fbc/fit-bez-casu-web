@@ -27,6 +27,15 @@ import { CheckIcon, MailIcon } from "@/components/icons";
  * chybí (jiná záložka, zavřený prohlížeč), nespojí se nic a o platbě se
  * nic netvrdí.
  *
+ * MLUVÍ JEN O PLATBĚ, NE O PRODUKTU
+ * -----------------------------------
+ * Do 19. 12. 2026 tu stálo "Kuchařku ti pošleme e-mailem" - natvrdo, protože
+ * kuchařka byla jediný produkt. Jakmile šablonu převzal osobní rozbor
+ * a 4týdenní podpora, slibovala tahle věta kuchařku i těm, kdo si koupili
+ * něco úplně jiného. Co se komu doručuje, proto říká jedině sekce
+ * "Co bude dál" na děkovací stránce, a ta to bere z lib/orders/catalog.ts.
+ * Tady zůstal stav platby, který je pro všechny produkty týž.
+ *
  * CO SE TU NEMĚŘÍ
  * ---------------
  * Žádný purchase. Tahle stránka se dá načíst znovu, dá se poslat známé a
@@ -175,7 +184,7 @@ export function OrderReturn() {
           Platba je potvrzená
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-green-900">
-          Kuchařku ti posíláme e-mailem na adresu, kterou jsi zadala v objednávce.
+          Objednávka je zaplacená. Co bude následovat, najdeš hned pod tímhle rámečkem.
         </p>
       </div>
     );
@@ -195,8 +204,8 @@ export function OrderReturn() {
           Platbu ještě čekáme
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
-          Pokyny k platbě máš v e-mailu. Kuchařku ti pošleme hned, jak platba dorazí - u karty to bývá otázka
-          chvilky, u převodu až po připsání na účet.
+          Pokyny k platbě máš v e-mailu. U karty to bývá otázka chvilky, u převodu až po připsání na účet.
+          Jakmile platba dorazí, pokračujeme krokem níž.
         </p>
       </div>
     );
@@ -209,8 +218,8 @@ export function OrderReturn() {
       aria-live="polite"
     >
       <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
-        Kuchařku ti pošleme e-mailem na adresu z objednávky. U platby kartou to bývá otázka chvilky, u převodu až
-        po připsání platby na účet.
+        U platby kartou bývá potvrzení otázkou chvilky, u převodu až po připsání částky na účet. Co bude
+        následovat, najdeš hned pod tímhle rámečkem.
       </p>
     </div>
   );

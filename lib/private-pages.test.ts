@@ -207,8 +207,8 @@ test("personal diet review has the approved purchase, FAQ and final CTA blocks",
 });
 
 test("all personal diet review purchase CTAs reuse the existing resolved sales link", () => {
-  assert.match(renderer, /personalDietReviewCtaUrl = personalDietReview\?\.cta\.active \? page\.salesLinks\[personalDietReview\.cta\.salesLinkKey\]/);
-  assert.match(renderer, /const ctaUrl = content\.cta\.active \? page\.salesLinks\[content\.cta\.salesLinkKey\]/);
+  assert.match(renderer, /personalDietReviewCtaUrl = personalDietReview\?\.cta\.active \? resolveOrderUrl\(page\.salesLinks\[personalDietReview\.cta\.salesLinkKey\]/);
+  assert.match(renderer, /const ctaUrl = content\.cta\.active \? resolveOrderUrl\(page\.salesLinks\[content\.cta\.salesLinkKey\]/);
   assert.match(renderer, /<PersonalDietReviewCta href=\{personalDietReviewCtaUrl\}/);
   assert.equal((renderer.match(/<PersonalDietReviewCta href=\{ctaUrl\}/g) ?? []).length, 2);
   assert.match(renderer, /Chci svůj osobní rozbor/);
@@ -333,7 +333,7 @@ test("four-week support includes continuation, final CTA and health disclaimer c
 
 test("all four-week purchase CTAs reuse the existing resolved sales link and slug", () => {
   assert.match(supportCopy, /FOUR_WEEK_SUPPORT_SLUG = "nabidka-podpory\/emailova-konzultace"/);
-  assert.match(renderer, /fourWeekSupportCtaUrl = fourWeekSupport\?\.cta\.active \? page\.salesLinks\[fourWeekSupport\.cta\.salesLinkKey\]/);
+  assert.match(renderer, /fourWeekSupportCtaUrl = fourWeekSupport\?\.cta\.active \? resolveOrderUrl\(page\.salesLinks\[fourWeekSupport\.cta\.salesLinkKey\]/);
   assert.match(renderer, /<FourWeekSupportCta href=\{fourWeekSupportCtaUrl\}/);
   assert.equal((renderer.match(/<FourWeekSupportCta href=\{ctaUrl\}/g) ?? []).length, 2);
   assert.match(renderer, /Chci 4týdenní podporu/);
@@ -440,7 +440,7 @@ test("cards preserve source order, hide inactive cards and tolerate missing pric
 
 test("service detail supports all fixed sections and only resolves active CTA URLs", () => {
   for (const label of ["Pro koho služba je", "Co získáš", "Jak služba probíhá", "Co služba obsahuje"]) assert.match(renderer, new RegExp(label));
-  assert.match(renderer, /content\.cta\.active \? page\.salesLinks/);
+  assert.match(renderer, /content\.cta\.active \? resolveOrderUrl\(page\.salesLinks/);
 });
 
 test("expanded service copy uses CMS headings and renders titled result and process items", () => {
@@ -647,8 +647,8 @@ test("diet review: the hero and the untouched sections are unchanged", () => {
 });
 
 test("diet review: every CTA still resolves through the page's own sales link", () => {
-  assert.match(renderer, /personalDietReviewCtaUrl = personalDietReview\?\.cta\.active \? page\.salesLinks\[personalDietReview\.cta\.salesLinkKey\]/);
-  assert.match(renderer, /const ctaUrl = content\.cta\.active \? page\.salesLinks\[content\.cta\.salesLinkKey\]/);
+  assert.match(renderer, /personalDietReviewCtaUrl = personalDietReview\?\.cta\.active \? resolveOrderUrl\(page\.salesLinks\[personalDietReview\.cta\.salesLinkKey\]/);
+  assert.match(renderer, /const ctaUrl = content\.cta\.active \? resolveOrderUrl\(page\.salesLinks\[content\.cta\.salesLinkKey\]/);
   assert.equal((renderer.match(/<PersonalDietReviewCta href=\{ctaUrl\}/g) ?? []).length, 2);
 });
 

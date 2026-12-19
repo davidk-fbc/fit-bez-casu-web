@@ -151,7 +151,7 @@ test("ZAPOJENÍ: skript jde do stránky před GTM a jako beforeInteractive", () 
 });
 
 test("ZAPOJENÍ: návratová stránka čte doklad přes sdílenou funkci, ne přímo z adresy", () => {
-  const orderReturn = cti("../../components/cookbooks/OrderReturn.tsx");
+  const orderReturn = cti("../../components/orders/OrderReturn.tsx");
   assert.match(orderReturn, /readDocumentId\(/);
   const kod = orderReturn.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   assert.ok(

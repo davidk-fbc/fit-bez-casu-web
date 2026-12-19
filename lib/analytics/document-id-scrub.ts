@@ -5,7 +5,7 @@
  * -------------
  * SimpleShop vrací kupující na `/dekujeme/vanocni-kucharka?doklad={id}` a
  * návratová stránka to číslo potřebuje - je to jediný okamžik, kdy se dá
- * prohlížeč spojit s konkrétním dokladem (components/cookbooks/OrderReturn.tsx).
+ * prohlížeč spojit s konkrétním dokladem (components/orders/OrderReturn.tsx).
  *
  * Jenže co je v adrese, to odejde ven. GA4 posílá `page_location` z
  * `document.location`, serverový kontejner dostává celou adresu a číslo

@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { pushBeginCheckout } from "@/lib/analytics/checkout";
 import type { BeginCheckout } from "@/lib/analytics/checkout";
 
@@ -75,6 +75,15 @@ const SERVICE_ORIGIN = "https://form.simpleshop.cz";
 const FORM_RENDERED_ACTION = "SimpleShop-setHeight";
 
 /**
+ * Jak dlouho se čeká, než se formulář prohlásí za nenačtený.
+ *
+ * Deset vteřin je dost na pomalou mobilní síť i na jejich skript, a pořád
+ * méně, než kolik člověk vydrží koukat na prázdné místo. Kratší lhůta by
+ * záchranný odkaz ukazovala lidem, kterým se formulář za chvíli načte.
+ */
+const RESCUE_AFTER_MS = 10_000;
+
+/**
  * The inside of the container, kept word for word from SimpleShop's embed
  * code, for two reasons: their `createForm` hashes the link in it, and
  * until the form arrives this sentence is the only thing standing in its
@@ -92,6 +101,11 @@ const CONTAINER_HTML = {
 type SimpleShopFormProps = {
   formKey: string;
   /**
+   * Adresa formuláře u SimpleShopu. Nabídne se jako záchrana, když se
+   * vložený formulář nevykreslí - viz RESCUE_AFTER_MS níž.
+   */
+  fallbackUrl?: string;
+  /**
    * Reported to GA4 as `begin_checkout` once the form has rendered. Plain
    * data, so the page passing it stays a server component. Leave it out and
    * the embed measures nothing.
@@ -99,7 +113,7 @@ type SimpleShopFormProps = {
   beginCheckout?: BeginCheckout;
 };
 
-export function SimpleShopForm({ formKey, beginCheckout }: SimpleShopFormProps) {
+export function SimpleShopForm({ formKey, fallbackUrl, beginCheckout }: SimpleShopFormProps) {
   // One form per mount. Their createForm is already safe to call twice, but
   // relying on somebody else's implementation for that is not, and this
   // also covers the double effect run in Strict Mode.
@@ -137,6 +151,25 @@ export function SimpleShopForm({ formKey, beginCheckout }: SimpleShopFormProps) 
   */
   const reported = useRef(false);
 
+  /**
+   * Záchranný odkaz, když se vložený formulář nevykreslí.
+   *
+   * KDY SE UKÁŽE
+   * ------------
+   * Teprve když po RESCUE_AFTER_MS nepřišla od SimpleShopu zpráva, že
+   * formulář stojí. Ne dřív a ne nikdy jako druhé objednávkové tlačítko:
+   * dokud formulář funguje, nemá kupující co vybírat a nabídnutá "druhá
+   * cesta" by ji jen posílala pryč z naší domény.
+   *
+   * MĚŘÍ SE TOTÉŽ TICHO
+   * -------------------
+   * Řídí ho tentýž signál jako `begin_checkout` - zpráva o vykreslení.
+   * Když dorazí, checkout se nahlásí a odkaz se neukáže; když nedorazí,
+   * nenahlásí se nic a odkaz se ukáže. Dva stavy, jeden důkaz, takže si
+   * nemůžou protiřečit.
+   */
+  const [rescue, setRescue] = useState(false);
+
   useEffect(() => {
     // Captured once, so the listener below keeps the payload it was created
     // with even if the prop is handed a new object on a re-render.
@@ -165,10 +198,61 @@ export function SimpleShopForm({ formKey, beginCheckout }: SimpleShopFormProps) 
     return () => window.removeEventListener("message", handleMessage);
   }, [beginCheckout, formKey]);
 
+  useEffect(() => {
+    if (!fallbackUrl) return;
+
+    // `done` a ne stav: posluchač i časovač se musí dohodnout hned, ne až
+    // po dalším vykreslení.
+    let done = false;
+    const timer = window.setTimeout(() => {
+      if (!done) setRescue(true);
+    }, RESCUE_AFTER_MS);
+
+    const handleRendered = (event: MessageEvent) => {
+      if (event.origin !== SERVICE_ORIGIN) return;
+      const data = event.data as { action?: unknown; iframeID?: unknown } | null;
+      if (!data || typeof data !== "object") return;
+      if (data.action !== FORM_RENDERED_ACTION) return;
+      if (typeof data.iframeID !== "string" || !data.iframeID.startsWith(`${formKey}.`)) return;
+      done = true;
+      window.clearTimeout(timer);
+      // Formulář dorazil pozdě, ale dorazil: odkaz zmizí, ať kupující
+      // nevybírá mezi dvěma cestami k témuž.
+      setRescue(false);
+    };
+
+    window.addEventListener("message", handleRendered);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("message", handleRendered);
+    };
+  }, [fallbackUrl, formKey]);
+
   return (
     <>
       {/* What SimpleShop inserts the form into. */}
       <div data-SimpleShopForm={formKey} dangerouslySetInnerHTML={CONTAINER_HTML} />
+
+      {/* Jen když se formulář opravdu nevykreslil. Není to objednávkové
+          tlačítko - je to východisko z rozbité stránky, a tak i vypadá. */}
+      {rescue && fallbackUrl ? (
+        <div
+          role="status"
+          className="mt-6 rounded-2xl border border-[var(--color-border-light)] bg-white p-5 text-center text-sm leading-relaxed text-[var(--color-text-muted)]"
+        >
+          <p className="font-semibold text-[var(--color-text)]">Objednávkový formulář se nenačetl.</p>
+          <p className="mt-2">
+            Může za to pomalé připojení nebo blokování skriptů v prohlížeči. Zkus stránku načíst znovu, nebo
+            objednávku dokonči přímo u našeho obchodního systému.
+          </p>
+          <a
+            href={fallbackUrl}
+            className="mt-4 inline-block font-semibold text-[var(--color-accent-purple)] underline underline-offset-4 transition hover:text-[var(--color-text)]"
+          >
+            Otevřít objednávkový formulář
+          </a>
+        </div>
+      ) : null}
 
       {/* After the container, so there is something to insert into by the
           time createForm runs. */}

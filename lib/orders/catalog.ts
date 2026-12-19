@@ -1,0 +1,196 @@
+import type { BeginCheckout } from "@/lib/analytics/checkout";
+import { COOKBOOK_PRICE_AMOUNT, COOKBOOK_PRICE_CURRENCY } from "@/lib/cookbooks/vanocni-kucharka";
+
+/**
+ * Každý produkt, který se dá na tomhle webu objednat - na jednom místě.
+ *
+ * PROČ TABULKA A NE TŘI STRÁNKY
+ * -----------------------------
+ * Objednávka a děkovací stránka vypadají u všech produktů stejně a liší se
+ * jen tím, co se objednává. Dokud to byly tři soubory, znamenal nový
+ * produkt tři kopie - a tři místa, kde se dá zapomenout na noindex nebo na
+ * patičku. Teď je nový produkt jedna položka v tomhle poli: obě routy ho
+ * samy vygenerují (viz generateStaticParams) a obě stránky si odsud vezmou
+ * všechno, co říkají.
+ *
+ * CO SEM PATŘÍ A CO UŽ NE
+ * -----------------------
+ * Sem patří jen to, co o produktu ví NÁŠ web: jak se jmenuje, co stojí,
+ * kterým formulářem se objednává a co se stane po objednání. Nepatří sem
+ * interní ID produktu ve SimpleShopu - to je tajemství v proměnné
+ * prostředí a žije v lib/purchases/products.ts, protože se o něj opírá
+ * ověřování plateb, ne vzhled stránky.
+ *
+ * PRAVDIVOST JE TU PODMÍNKA, NE STYL
+ * ----------------------------------
+ * `thankYou` popisuje, co se SKUTEČNĚ stane - věty jsou převzaté z prodejní
+ * stránky té které služby, ne vymyšlené. Žádný termín, který nemáme
+ * potvrzený: "ozveme se do 24 hodin" tu nenajdeš, protože to nikdo
+ * neslíbil. Když se proces změní, mění se text tady, ne v šabloně.
+ */
+
+export type OrderableProduct = {
+  /** Poslední část adresy: /objednavka/<slug> i /dekujeme/<slug>. */
+  slug: string;
+  /**
+   * Náš stabilní klíč produktu. Jde do GA4 jako `item_id`, do databáze
+   * měření a do cesty webhooku. Musí se shodovat s `productKey`
+   * v lib/purchases/products.ts - jedna objednávka, jeden název všude.
+   */
+  productKey: string;
+  /**
+   * Klíč prodejního formuláře SimpleShopu, přesně jak ho píše jeho vlastní
+   * adresa (https://form.simpleshop.cz/<klíč>/buy/) - velikost písmen
+   * rozhoduje. Jiný klíč tu znamená, že se objedná jiný produkt, proto je
+   * zapsaný jednou, tady.
+   */
+  formKey: string;
+  /** Jak se produkt jmenuje na objednávce a v měření. */
+  name: string;
+  price: number;
+  currency: string;
+  /** Skupina produktu v GA4. */
+  category: string;
+  /**
+   * Jedna věta pod názvem na objednávkové stránce. Krátká a věcná: sem
+   * dorazila rozhodnutá, takže se tu už neprodává.
+   */
+  orderNote: string;
+  /** Kam vedou prodejní stránky tohohle produktu - jen pro dohledání. */
+  salesPath: string;
+  thankYou: {
+    /** Co se bude dít dál. Převzaté ze skutečného procesu služby. */
+    nextSteps: readonly string[];
+    /**
+     * Co přijde e-mailem - a jen tehdy, když to proces opravdu posílá.
+     * `null` znamená, že se o žádném e-mailu nic netvrdí.
+     */
+    emailNote: string | null;
+  };
+};
+
+export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
+  {
+    slug: "vanocni-kucharka",
+    productKey: "vanocni-kucharka",
+    formKey: "LrpNl",
+    name: "Vánoční kuchařka Fit bez času",
+    price: COOKBOOK_PRICE_AMOUNT,
+    currency: COOKBOOK_PRICE_CURRENCY,
+    category: "kucharky",
+    orderNote: "Kuchařku i oba bonusy dostaneš e-mailem hned po zaplacení.",
+    salesPath: "/kucharky/vanocni-kucharka",
+    thankYou: {
+      nextSteps: [
+        "Kuchařku a oba bonusy ti pošleme e-mailem ve formátu PDF.",
+        "Stáhni si je do telefonu nebo do počítače, ať je máš po ruce i bez internetu.",
+      ],
+      emailNote: "E-mail s kuchařkou chodí automaticky na adresu, kterou jsi zadala v objednávce.",
+    },
+  },
+  {
+    slug: "osobni-rozbor-jidelnicku",
+    productKey: "osobni-rozbor-jidelnicku",
+    formKey: "yXnNB",
+    name: "Osobní rozbor jídelníčku",
+    price: 490,
+    currency: "CZK",
+    category: "osobni-podpora",
+    orderNote: "Po objednávce ti pošleme vstupní dotazník a přesný postup.",
+    salesPath: "/nabidka-podpory/osobni-rozbor-jidelnicku",
+    thankYou: {
+      nextSteps: [
+        "Pošleme ti vstupní dotazník a přesné instrukce, jak zapsat pět běžných dní.",
+        "Dostaneš 30 dní přístupu do základního Fit Talíře, kam jídlo zapíšeš.",
+        "Z těch pěti dní pak připravíme tvůj osobní rozbor.",
+      ],
+      emailNote: "Vstupní dotazník a postup ti přijdou e-mailem na adresu z objednávky.",
+    },
+  },
+  {
+    slug: "4tydenni-podpora",
+    productKey: "4tydenni-podpora",
+    formKey: "KbKeK",
+    name: "4týdenní podpora",
+    price: 990,
+    currency: "CZK",
+    category: "osobni-podpora",
+    orderNote: "Po objednávce ti pošleme informace k zahájení spolupráce.",
+    salesPath: "/nabidka-podpory/emailova-konzultace",
+    thankYou: {
+      nextSteps: [
+        "Pošleme ti informace k zahájení spolupráce.",
+        "Po dobu čtyř týdnů pak budeš mít pravidelnou týdenní zpětnou vazbu e-mailem.",
+      ],
+      emailNote: "Informace k zahájení ti přijdou e-mailem na adresu z objednávky.",
+    },
+  },
+] as const;
+
+export function findOrderableProduct(slug: string): OrderableProduct | null {
+  return ORDERABLE_PRODUCTS.find((product) => product.slug === slug) ?? null;
+}
+
+/**
+ * Co se nahlásí do GA4 ve chvíli, kdy se formulář SKUTEČNĚ vykreslí - viz
+ * components/orders/SimpleShopForm.tsx. Cena se bere z téhle tabulky,
+ * takže se report a prodejní stránka nemůžou rozejít v tom, co produkt
+ * stojí. Kolik si SimpleShop opravdu řekne, zůstává jeho věc: kdyby se ta
+ * dvě čísla rozešla, je špatně měření, ne objednávka.
+ */
+export function beginCheckoutFor(product: OrderableProduct): BeginCheckout {
+  return {
+    currency: product.currency,
+    value: product.price,
+    items: [
+      {
+        item_id: product.productKey,
+        item_name: product.name,
+        item_category: product.category,
+        price: product.price,
+        quantity: 1,
+      },
+    ],
+  };
+}
+
+/** Adresa, kde formulář tohohle produktu žije u SimpleShopu. */
+export function simpleShopFormUrl(product: OrderableProduct): string {
+  return `https://form.simpleshop.cz/${product.formKey}/buy/`;
+}
+
+/**
+ * Přepis odkazu "rovnou do SimpleShopu" na naši vlastní objednávkovou
+ * stránku.
+ *
+ * PROČ TO NENÍ ZMĚNA V DATABÁZI
+ * -----------------------------
+ * Adresy objednávkových tlačítek u osobní podpory nejsou v repozitáři -
+ * jsou v Supabase, v poli `salesLinks` té které stránky, a tenhle web k nim
+ * má jen čtecí klíč. Kdyby se přesměrování řešilo přepisem těch řádků,
+ * znamenalo by to zásah do produkční databáze a nedalo by se otestovat.
+ * Takhle rozhoduje kód: co se v datech tváří jako formulář produktu, který
+ * umíme objednat u sebe, se vykreslí jako odkaz na naši stránku.
+ *
+ * Neznámý formulář projde beze změny. To je schválně: když někdo založí
+ * nový produkt a do katalogu ho nepřidá, tlačítko bude dál fungovat po
+ * staru - mířit jinam nebo nikam by bylo horší než chybějící vlastní
+ * stránka.
+ */
+const SIMPLESHOP_FORM_URL = /^https:\/\/form\.simpleshop\.cz\/([A-Za-z0-9]+)\/buy\/?$/;
+
+export function resolveOrderUrl(url: string | undefined): string | undefined {
+  if (!url) return url;
+  const match = SIMPLESHOP_FORM_URL.exec(url.trim());
+  if (!match) return url;
+  const product = ORDERABLE_PRODUCTS.find((candidate) => candidate.formKey === match[1]);
+  return product ? orderPath(product) : url;
+}
+
+export function orderPath(product: OrderableProduct): string {
+  return `/objednavka/${product.slug}`;
+}
+
+export function thankYouPath(product: OrderableProduct): string {
+  return `/dekujeme/${product.slug}`;
+}

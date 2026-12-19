@@ -1,74 +1,31 @@
 /**
- * The order page for the Vánoční kuchařka (197 Kč).
+ * Most mezi Vánoční kuchařkou a společným katalogem objednávek.
  *
- * The cookbook is sold through SimpleShop, but the order itself happens on
- * our own domain: every buy button on the sales page leads to the path
- * below, and that page embeds SimpleShop's own form. The address bar stays
- * on web.fitbezcasu.cz while she fills it in; the payment gateway takes
- * over only once she submits, which is SimpleShop's part.
+ * Objednávková stránka, formulář, cena i měření kuchařky dnes žijí
+ * v lib/orders/catalog.ts spolu s ostatními produkty - jedna šablona, jedna
+ * tabulka, jedna routa. Tenhle modul zůstal proto, že na jeho jména se
+ * odkazuje prodejní stránka kuchařky a lib/links.ts, a protože by přejmenování
+ * sedmi tlačítek kvůli přestěhování konstanty bylo riziko bez užitku.
  *
- * Deliberately a module of its own: lib/links.ts reads the path from here to
- * point the buy buttons at it, and what it pulls in is the cookbook's own
- * copy module (plain constants) and two types, which compile away - so
- * lib/links.ts stays importable from everywhere without dragging anything
- * runtime-heavy in.
+ * Nic tu nemá vlastní hodnotu. Všechno se odvozuje z katalogu, takže se obě
+ * místa nemůžou rozejít v tom, kde se kuchařka objednává ani za kolik.
  */
-import type { BeginCheckout } from "@/lib/analytics/checkout";
-import {
-  COOKBOOK_PRICE_AMOUNT,
-  COOKBOOK_PRICE_CURRENCY,
-} from "@/lib/cookbooks/vanocni-kucharka";
+import { findOrderableProduct, orderPath } from "@/lib/orders/catalog";
 
-/** Where every buy button leads. Must match the route folder below /app. */
-export const CHRISTMAS_COOKBOOK_ORDER_PATH = "/objednavka/vanocni-kucharka";
+const COOKBOOK = findOrderableProduct("vanocni-kucharka");
 
-/**
- * The SimpleShop form for this one product, as the form's own URL spells it
- * (https://form.simpleshop.cz/LrpNl/buy/) - case-sensitive, and checked
- * against the form's page: it sells "Vánoční kuchařka Fit bez času" for
- * 197 Kč. Another key here would take the order for another product, so it
- * is written once, here, and nowhere else.
- */
-export const CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY = "LrpNl";
+if (!COOKBOOK) {
+  // Spadne při sestavení, ne až v prohlížeči kupující: kuchařka vypadlá
+  // z katalogu by znamenala prodejní stránku se sedmi tlačítky, která
+  // nevedou nikam.
+  throw new Error("Vánoční kuchařka chybí v lib/orders/catalog.ts");
+}
 
-/**
- * Jak se tenhle produkt jmenuje v měření. Je to týž řetězec jako GA4
- * `item_id` níž a jako klíč v lib/purchases/products.ts, protože jedna
- * objednávka, jedna položka v reportu a jedno pravidlo na serveru musí
- * mluvit o tomtéž produktu.
- */
-export const COOKBOOK_PRODUCT_KEY = "vanocni-kucharka";
+/** Kam vede každé tlačítko "koupit" na prodejní stránce. */
+export const CHRISTMAS_COOKBOOK_ORDER_PATH = orderPath(COOKBOOK);
 
-/**
- * Everything the order page says in its own words. It is three lines: she
- * arrived having already decided, so the page has nothing left to sell and
- * the form should start as high up the screen as it can.
- */
-export const COOKBOOK_ORDER_PAGE = {
-  heading: "Dokonči objednávku",
-  product: "Vánoční kuchařka Fit bez času",
-} as const;
+/** Klíč prodejního formuláře SimpleShopu. Pravda o něm je v katalogu. */
+export const CHRISTMAS_COOKBOOK_SIMPLESHOP_FORM_KEY = COOKBOOK.formKey;
 
-/**
- * What the order page reports to GA4 the moment SimpleShop's form really is
- * in front of her - see lib/analytics/checkout.ts for the event itself, and
- * components/cookbooks/SimpleShopForm.tsx for what counts as "really".
- *
- * The price is the page's own constant, not a number typed again here, so
- * the report and the sales page can never disagree about what the cookbook
- * costs. What SimpleShop charges is still SimpleShop's to say: if the two
- * ever part ways, this is measurement being wrong, not the order.
- */
-export const COOKBOOK_BEGIN_CHECKOUT = {
-  currency: COOKBOOK_PRICE_CURRENCY,
-  value: COOKBOOK_PRICE_AMOUNT,
-  items: [
-    {
-      item_id: COOKBOOK_PRODUCT_KEY,
-      item_name: COOKBOOK_ORDER_PAGE.product,
-      item_category: "kucharky",
-      price: COOKBOOK_PRICE_AMOUNT,
-      quantity: 1,
-    },
-  ],
-} as const satisfies BeginCheckout;
+/** Jméno produktu v měření. Totéž jako `item_id` a klíč v products.ts. */
+export const COOKBOOK_PRODUCT_KEY = COOKBOOK.productKey;

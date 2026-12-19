@@ -44,7 +44,15 @@ export type CtaLocation =
   | "cookbook_audience"
   | "cookbook_final_cta"
   | "cookbook_sticky"
-  | "cookbook_preview";
+  | "cookbook_preview"
+  // Prodejní stránky osobní podpory. Tři plochy na každou službu, odlišené
+  // schválně: tlačítko v úvodu patří těm, kdo přišli rozhodnutí, tlačítko
+  // u ceny těm, kdo si přečetli, co služba obsahuje, a závěrečné těm, kdo
+  // došli na konec stránky. Na dlouhé stránce je právě tohle ta informace -
+  // kolik toho musela přečíst, než se rozhodla.
+  | "support_hero"
+  | "support_purchase"
+  | "support_final";
 
 /** Which offer the click is heading for - not the URL, which may change. */
 export type CtaTarget =
@@ -52,7 +60,12 @@ export type CtaTarget =
   | "personal_support"
   | "fit_talir"
   | "challenge_21_day"
-  | "christmas_cookbook";
+  | "christmas_cookbook"
+  // Dvě placené služby osobní podpory. Vlastní cíle, a ne společné
+  // `personal_support`, protože se liší cenou i procesem - jeden report pro
+  // obě by neřekl, která z nich se vlastně prodává.
+  | "personal_diet_review"
+  | "four_week_support";
 
 export type CtaMark = {
   /** Stable id for this element, e.g. "header_meal_plan". Never generated. */

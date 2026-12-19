@@ -43,14 +43,18 @@ export const HEADER_CTA = {
   cta: { id: "header_meal_plan", target: "meal_plan" } satisfies Omit<CtaMark, "location">,
 };
 
-// The four products the site promotes, in the order they are offered, then
-// the three pages that are not an offer. Kuchařky sits next to Jídelníček,
-// its place before the community was retired - the two things she buys to
-// cook from. It briefly lived in the footer instead; the owner asked for it
-// back in the menu on 19. 12. 2026.
+// The products the site promotes, in the order they are offered, then the
+// three pages that are not an offer.
+//
+// Jídelníček is deliberately NOT here (odebráno 19. 12. 2026). It is the one
+// product the header already sells twice over: HEADER_CTA right beside this
+// list points at the same URL with the same target. Two controls, one
+// destination, a hand's width apart - the menu entry only diluted the
+// button. Removing the entry and keeping the button is what keeps the
+// product promoted; the measurement ids differ (nav_meal_plan vs
+// header_meal_plan), so the button's own history is untouched.
 export const NAV_LINKS: NavLink[] = [
   { label: "Fit Talíř", href: EXTERNAL_LINKS.app, cta: { id: "nav_fit_talir", target: "fit_talir" } },
-  { label: "Jídelníček", href: EXTERNAL_LINKS.mealPlan, cta: { id: "nav_meal_plan", target: "meal_plan" } },
   { label: "Kuchařky", href: CHRISTMAS_COOKBOOK_PATH, cta: { id: "nav_cookbooks", target: "christmas_cookbook" } },
   { label: "21denní výzva", href: EXTERNAL_LINKS.challenge, cta: { id: "nav_challenge", target: "challenge_21_day" } },
   // Being prepared, so this leads to the page that describes it and says

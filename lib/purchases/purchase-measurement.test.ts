@@ -1452,8 +1452,8 @@ test("PURCHASE 38: purchase vzniká na jediném místě a jen jedna property a j
     "./webhook-handler.ts",
     "../../components/analytics/checkout-attribution.tsx",
     "../../components/analytics/simpleshop-purchase-guard.tsx",
-    "../../components/cookbooks/OrderReturn.tsx",
-    "../../app/dekujeme/vanocni-kucharka/page.tsx",
+    "../../components/orders/OrderReturn.tsx",
+    "../../app/dekujeme/[sluzba]/page.tsx",
   ].map((path) => code(readSource(path)));
 
   for (const source of sources) {
@@ -1467,8 +1467,8 @@ test("PURCHASE 38: purchase vzniká na jediném místě a jen jedna property a j
   // Klient nikdy nesahá na pixel ani na gtag: o tom rozhoduje GTM.
   for (const path of [
     "../../components/analytics/checkout-attribution.tsx",
-    "../../components/cookbooks/OrderReturn.tsx",
-    "../../app/dekujeme/vanocni-kucharka/page.tsx",
+    "../../components/orders/OrderReturn.tsx",
+    "../../app/dekujeme/[sluzba]/page.tsx",
   ]) {
     const source = code(readSource(path));
     assert.ok(!source.includes("fbq("), `${path} nesmí volat pixel`);
@@ -1502,8 +1502,8 @@ test("PURCHASE 39: předčasný Purchase ze SimpleShopu se zastaví, a nic jiné
 });
 
 test("PURCHASE 40: návratová stránka nic neměří a nedá se indexovat", () => {
-  const page = readSource("../../app/dekujeme/vanocni-kucharka/page.tsx");
-  const client = readSource("../../components/cookbooks/OrderReturn.tsx");
+  const page = readSource("../../app/dekujeme/[sluzba]/page.tsx");
+  const client = readSource("../../components/orders/OrderReturn.tsx");
 
   assert.match(page, /robots: \{ index: false, follow: false \}/);
   // Nic na téhle stránce nevykazuje nákup: dá se načíst znovu a při platbě
@@ -1780,8 +1780,8 @@ test("PURCHASE 51: webhook a návratová stránka současně neodešlou konverzi
 });
 
 test("PURCHASE 52: děkovací stránka tvrdí zaplaceno jedině podle odpovědi serveru", () => {
-  const component = code(readSource("../../components/cookbooks/OrderReturn.tsx"));
-  const page = code(readSource("../../app/dekujeme/vanocni-kucharka/page.tsx"));
+  const component = code(readSource("../../components/orders/OrderReturn.tsx"));
+  const page = code(readSource("../../app/dekujeme/[sluzba]/page.tsx"));
 
   // Věta o potvrzené platbě je v komponentě právě jednou a až za
   // podmínkou na stav, který přišel ze serveru.
