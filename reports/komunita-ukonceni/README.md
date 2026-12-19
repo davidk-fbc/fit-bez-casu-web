@@ -1,6 +1,6 @@
 # Ukončení propagace placené komunity Fit bez času
 
-Stav k 19. 12. 2026. Web už placenou komunitu (197 Kč/měsíc) nikde nenabízí.
+Stav k 19. 12. 2026 (aktualizováno po doběhnutí databázových úprav). Web už placenou komunitu (197 Kč/měsíc) nikde nenabízí.
 Obsah blogu uložený v Supabase je ale **jen pro čtení** z tohohle prostředí,
 takže se rozdělil na dvě části: co šlo udělat v kódu, a co čeká na zápis do
 databáze.
@@ -28,33 +28,38 @@ spustit přiložené SQL ručně v Supabase SQL Editoru.
 | `zaloha-clanek-komunita-jak-funguje.json` | Celý článek `komunita-fit-bez-casu-jak-funguje` včetně všech 20 bloků. |
 | `01-obsah-blogu.sql` | 12 CTA bloků + 6 textových bloků. Idempotentní, podmíněné na dosavadní obsah. |
 | `02-navrh-clanku-podpora.md` | Návrh přepsaného článku k odsouhlasení: co se mění, co zůstává a proč. |
-| `03-clanek-podpora.sql` | Přepis článku `komunita-fit-bez-casu-jak-funguje` (4 bloky + metadata a slug). |
+| `03-clanek-podpora.sql` | Přepis článku `komunita-fit-bez-casu-jak-funguje` (4 bloky + metadata a slug). **Hotovo**, slug zatím ponechán. |
+| `04-zmena-slugu.sql` | Zbývá jediné: změna adresy článku. Pořadí vůči nasazení je libovolné, viz níž. |
 
 **Pozn. ke klíčům:** nadpis i odstavec nesou text v `content->>'text'`,
 nikoli v `title`. Podmínky v obou skriptech jsou proti živým datům ověřené —
 všech 23 sedí, takže žádný `update` neproběhne naprázdno.
 
-## Co je hotové v kódu (nasazeno)
+## Hotovo
 
-12 CTA bloků, které v databázi pořád odkazují na prodejní stránku komunity,
-se **při vykreslení nahradí** produktem podle tématu článku —
-`lib/blog/retired-community-cta.ts`. Nikdo tak nevidí odkaz na produkt, který
-se neprodává, ani dřív než se databáze opraví.
+Databázové úpravy proběhly (`01` a `03`). Ověřeno čtením produkční databáze:
+**0 bloků s mrtvou komunitní URL a 0 bloků se slovem „komunit"** z původních 22.
 
-Ta náhrada se **sama vyřadí**: je klíčovaná starou komunitní URL, takže jakmile
-`01-obsah-blogu.sql` tyhle bloky přepíše, přestane se na ně vztahovat a článek
-se vykreslí z vlastního obsahu. Po úspěšném spuštění SQL je možné soubor
-`lib/blog/retired-community-cta.ts` i jeho napojení v `ArticleContent.tsx`
-smazat.
+Dočasná náhrada komunitních CTA za běhu (`lib/blog/retired-community-cta.ts`)
+tím ztratila smysl a je **smazaná** — neměla zůstat ležet jako mrtvý kód.
+
+## Změna adresy článku
+
+Zbývá spustit `04-zmena-slugu.sql`. Přesměrování je už nasazené v kódu jako
+`lib/blog/renamed-articles.ts` a **leží nečinně**, dokud databáze drží starý
+slug: článek se najde a na mapu se vůbec nedojde. Jakmile skript proběhne,
+stará adresa propadne na přesměrování a odpoví **308** na novou.
+
+Proto se na pořadí nemusí dávat pozor a neexistuje okno, ve kterém by byla
+rozbitá jedna nebo druhá adresa. Staticky zapsané přesměrování
+v `next.config.ts` by tohle neumělo — platí bezpodmínečně, takže nasazené
+před změnou databáze by posílalo čtenářky funkčního článku na adresu, která
+ještě neexistuje.
+
+Hlídá to pět testů v `lib/blog/renamed-articles.test.ts`, mimo jiné že se
+mapa čte až po neúspěšném dohledání a že jde o 308, ne 307.
 
 ## Co zůstává otevřené
 
-1. **Spustit `01-obsah-blogu.sql`** (12 CTA + 6 textových bloků).
-2. **Přepsat článek `komunita-fit-bez-casu-jak-funguje`** — návrh je
-   v `02-navrh-clanku-podpora.md`, hotové SQL v `03-clanek-podpora.sql`.
-   Z 20 bloků se mění jen čtyři (14, 17, 18, 19); zbytek je už dnes
-   nadčasový a přepisovat ho by zahodilo SEO hodnotu článku.
-   Mění-li se slug, musí ve **stejném** nasazení přibýt přesměrování
-   v `next.config.ts`. Dřív ne — přesměrování nasazené před změnou slugu
-   rozbije živý článek.
-3. Po obojím smazat `lib/blog/retired-community-cta.ts` (viz výše).
+1. **Spustit `04-zmena-slugu.sql`** — jediný zbývající krok.
+2. Po něm ověřit, že stará adresa vrací 308 na novou (dělá se při závěrečné kontrole webu).

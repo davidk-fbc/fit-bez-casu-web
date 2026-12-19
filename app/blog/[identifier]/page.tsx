@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -7,6 +7,7 @@ import { ArticleContent } from "@/components/blog/ArticleContent";
 import { CategoryContent } from "@/components/blog/CategoryContent";
 import { JsonLd } from "@/components/JsonLd";
 import { getAllCategories, getArticleBySlug, getArticlesByCategory, getCategoryBySlug } from "@/lib/blog/articles";
+import { renamedArticleSlug } from "@/lib/blog/renamed-articles";
 import { DEFAULT_OG_IMAGE, SITE_URL } from "@/lib/seo";
 import { getBlogPostingSchema, getBreadcrumbListSchema, getPageSchema } from "@/lib/structured-data";
 
@@ -21,7 +22,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: `${category.name} | Blog Fit bez času`, description: category.description, alternates: { canonical: canonicalPath }, openGraph: { title: `${category.name} | Blog Fit bez času`, description: category.description, url: canonicalPath, locale: "cs_CZ", type: "website", images: [DEFAULT_OG_IMAGE] } };
   }
   const article = await getArticleBySlug(identifier);
-  if (!article) notFound();
+  if (!article) {
+    const renamed = renamedArticleSlug(identifier);
+    if (renamed) permanentRedirect(`/blog/${renamed}`);
+    notFound();
+  }
   const canonical = article.canonicalUrl ?? `${SITE_URL}/blog/${article.slug}`;
   const images = article.socialImageUrl ? [{ url: article.socialImageUrl, alt: article.featuredImageAlt }] : [DEFAULT_OG_IMAGE];
   return {
@@ -47,7 +52,13 @@ export default async function BlogIdentifierPage({ params }: PageProps) {
     return <><JsonLd data={categorySchema} /><JsonLd data={categoryBreadcrumb} /><Header /><main className="flex-1"><CategoryContent category={category} articles={articles} categories={categories} /></main><Footer /></>;
   }
   const article = await getArticleBySlug(identifier);
-  if (!article) notFound();
+  if (!article) {
+    // Slug changed in the database -> answer 308 instead of 404. See
+    // lib/blog/renamed-articles.ts for why this is not a next.config entry.
+    const renamed = renamedArticleSlug(identifier);
+    if (renamed) permanentRedirect(`/blog/${renamed}`);
+    notFound();
+  }
   const canonical = article.canonicalUrl ?? `${SITE_URL}/blog/${article.slug}`;
   const articlePath = `/blog/${article.slug}`;
   const hasReliableCategory = article.categorySlug !== "" && article.categoryName !== "Blog";
