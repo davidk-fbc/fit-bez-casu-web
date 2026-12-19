@@ -27,20 +27,31 @@ export const PERSONAL_PROGRAM_PATH = SUPPORT_OFFER_PATH;
 // next.config.ts) - when a second cookbook arrives, that redirect becomes a
 // real index page and this constant is the only thing the nav needs.
 export const CHRISTMAS_COOKBOOK_PATH = "/kucharky/vanocni-kucharka";
+// Kontakt a podpora. The footer's last structural entry points here, and the
+// page itself is the only place on the site that prints a contact address -
+// deliberately not the footer, which carries the link and nothing more.
+export const CONTACT_PATH = "/kontakt";
+// Restored 19. 12. 2026 to what it was before the community was retired:
+// "Chci jídelníček" pointing at the meal plan, measured as header_meal_plan.
+// It had been changed to Fit Talíř while the community was being removed;
+// the owner asked for the original back, so id and target go back too -
+// changing the label alone would have split the history of one button
+// across two names in GA4.
 export const HEADER_CTA = {
-  label: "Vyzkoušet Fit Talíř zdarma",
-  href: EXTERNAL_LINKS.app,
-  cta: { id: "header_fit_talir", target: "fit_talir" } satisfies Omit<CtaMark, "location">,
+  label: "Chci jídelníček",
+  href: EXTERNAL_LINKS.mealPlan,
+  cta: { id: "header_meal_plan", target: "meal_plan" } satisfies Omit<CtaMark, "location">,
 };
 
 // The four products the site promotes, in the order they are offered, then
-// the three pages that are not an offer. Kuchařky moved out of the main
-// navigation and into the footer: the sales page and its order flow are
-// untouched and still reachable, it just no longer competes for a slot with
-// the four main products.
+// the three pages that are not an offer. Kuchařky sits next to Jídelníček,
+// its place before the community was retired - the two things she buys to
+// cook from. It briefly lived in the footer instead; the owner asked for it
+// back in the menu on 19. 12. 2026.
 export const NAV_LINKS: NavLink[] = [
   { label: "Fit Talíř", href: EXTERNAL_LINKS.app, cta: { id: "nav_fit_talir", target: "fit_talir" } },
   { label: "Jídelníček", href: EXTERNAL_LINKS.mealPlan, cta: { id: "nav_meal_plan", target: "meal_plan" } },
+  { label: "Kuchařky", href: CHRISTMAS_COOKBOOK_PATH, cta: { id: "nav_cookbooks", target: "christmas_cookbook" } },
   { label: "21denní výzva", href: EXTERNAL_LINKS.challenge, cta: { id: "nav_challenge", target: "challenge_21_day" } },
   // Being prepared, so this leads to the page that describes it and says
   // when it starts, not to a checkout.

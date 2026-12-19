@@ -3,7 +3,7 @@ import { Container } from "./Container";
 import { Logo } from "./Logo";
 import { FacebookIcon, InstagramIcon, TiktokIcon, YoutubeIcon } from "./icons";
 import { EXTERNAL_LINKS } from "@/lib/links";
-import { CHRISTMAS_COOKBOOK_PATH } from "@/lib/navigation";
+import { CONTACT_PATH } from "@/lib/navigation";
 import { ctaAttrs } from "@/lib/analytics/cta";
 import { ConsentSettingsButton } from "@/components/consent/consent-settings-button";
 
@@ -92,11 +92,13 @@ export function Footer() {
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-[var(--color-text-on-dark-muted)]">
             <span>© {year} Fit bez času</span>
             <span aria-hidden="true">·</span>
-            {/* Kuchařky moved out of the main navigation, so this is now the
-                only way in from the site chrome. The sales page and its
-                order flow are unchanged. */}
-            <a href={CHRISTMAS_COOKBOOK_PATH} className="underline-offset-2 transition hover:text-white hover:underline">
-              Kuchařky
+            {/* Kuchařky went back to the main menu on 19. 12. 2026, so this
+                slot carries Kontakt a podpora instead. The contact address
+                itself lives on that page and deliberately not here: one
+                clickable address in the chrome of every page is exactly what
+                address harvesters collect. */}
+            <a href={CONTACT_PATH} className="underline-offset-2 transition hover:text-white hover:underline">
+              Kontakt a podpora
             </a>
             <span aria-hidden="true">·</span>
             <a

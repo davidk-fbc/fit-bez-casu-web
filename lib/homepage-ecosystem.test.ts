@@ -130,14 +130,15 @@ test("ECOSYSTEM 8: 'Můj Talíř' is not a product name, in any form", () => {
   }
 });
 
-test("ECOSYSTEM 9: the navigation leads with the four products, in priority order", () => {
-  // The four products first, in the order they are offered, then the three
-  // entries that are pages rather than offers. Kuchařky left the main menu
-  // and lives in the footer now - its sales page and order flow are
-  // untouched, it just no longer competes with the four main products.
+test("ECOSYSTEM 9: the navigation leads with the products, in priority order", () => {
+  // The products first, in the order they are offered, then the three
+  // entries that are pages rather than offers. Kuchařky sits next to
+  // Jídelníček - the two things she buys to cook from - which is where it
+  // was before the community was retired and where it went back on
+  // 19. 12. 2026 after a spell in the footer.
   assert.deepEqual(
     NAV_LINKS.map((link) => link.label),
-    ["Fit Talíř", "Jídelníček", "21denní výzva", "Osobní program", "Zdarma", "Blog", "O nás"]
+    ["Fit Talíř", "Jídelníček", "Kuchařky", "21denní výzva", "Osobní program", "Zdarma", "Blog", "O nás"]
   );
   assert.equal(NAV_LINKS.find((link) => link.label === "Fit Talíř")?.href, EXTERNAL_LINKS.app);
   assert.equal(NAV_LINKS.find((link) => link.label === "Jídelníček")?.href, EXTERNAL_LINKS.mealPlan);
@@ -145,7 +146,9 @@ test("ECOSYSTEM 9: the navigation leads with the four products, in priority orde
   // In preparation, so it points at the page describing it, never a checkout.
   assert.equal(NAV_LINKS.find((link) => link.label === "Osobní program")?.href, "/nabidka-podpory");
 
-  for (const absent of ["Kuchařky", "Komunita", "Fit Talíř Plus", "Osobní rozbor", "4týdenní podpora", "Osobní podpora"]) {
+  assert.equal(NAV_LINKS.find((link) => link.label === "Kuchařky")?.href, "/kucharky/vanocni-kucharka");
+
+  for (const absent of ["Komunita", "Fit Talíř Plus", "Osobní rozbor", "4týdenní podpora", "Osobní podpora"]) {
     assert.ok(!NAV_LINKS.some((link) => link.label === absent), `${absent} does not belong in the menu`);
   }
 });

@@ -28,7 +28,11 @@ export function MobileNavigation() {
   }, [open]);
 
   return (
-    <div className="lg:hidden">
+    // Matches the header's xl breakpoint, not lg: the desktop row only
+    // fits from 1280px up, so the phone menu has to stay in charge right
+    // up to that width. Split the two and one width shows both menus or
+    // neither.
+    <div className="xl:hidden">
       <button
         type="button"
         aria-expanded={open}

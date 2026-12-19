@@ -111,7 +111,7 @@ function breadcrumbRef(pagePath: string) {
   return { "@id": breadcrumbId(pagePath) };
 }
 
-type PageSchemaType = "WebPage" | "AboutPage" | "CollectionPage";
+type PageSchemaType = "WebPage" | "AboutPage" | "CollectionPage" | "ContactPage";
 
 type PageSchemaInput = {
   type: PageSchemaType;

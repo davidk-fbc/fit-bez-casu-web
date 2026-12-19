@@ -82,21 +82,47 @@ test("KUCHARKA 1: the page lives at /kucharky/vanocni-kucharka and is the one pa
   assert.match(SITEMAP, /\$\{SITE_URL\}\$\{CHRISTMAS_COOKBOOK_PATH\}/);
 });
 
-test("KUCHARKA 2: Kuchařky left the main menu but stays reachable from the footer", () => {
-  // The main navigation now carries the four products the site promotes, so
-  // Kuchařky moved to the footer. The sales page and its order flow are
-  // unchanged - only the way in from the site chrome moved.
+test("KUCHARKA 2: Kuchařky is a main-menu entry again, beside Jídelníček", () => {
+  // It spent a few hours in the footer while the community was retired and
+  // went back to the menu on 19. 12. 2026. Its place is defined by its
+  // neighbour rather than by an index: Jídelníček and Kuchařky are the two
+  // things she buys to cook from, so they stay adjacent and in that order.
   const labels = NAV_LINKS.map((link) => link.label);
-  assert.ok(!labels.includes("Kuchařky"), "Kuchařky is no longer a main-menu entry");
+  const cookbooks = labels.indexOf("Kuchařky");
+  assert.ok(cookbooks !== -1, "Kuchařky is a main-menu entry");
+  assert.equal(labels[cookbooks - 1], "Jídelníček", "and sits directly after Jídelníček");
+  assert.equal(NAV_LINKS[cookbooks]?.href, CHRISTMAS_COOKBOOK_PATH);
+  // The footer slot it used to occupy now carries Kontakt a podpora, and
+  // the footer prints no address of its own - the contact page does that.
   const footer = readFileSync(fileURLToPath(new URL("../../../components/Footer.tsx", import.meta.url)), "utf8");
-  assert.ok(footer.includes("CHRISTMAS_COOKBOOK_PATH"), "the footer links the cookbook page");
-  assert.ok(footer.includes(">\n              Kuchařky\n            </a>"), "and labels that link Kuchařky");
+  assert.ok(footer.includes("Kontakt a podpora"), "the footer links the contact page");
+  assert.ok(!code(footer).includes("mailto:"), "and never prints a clickable address itself");
   // Desktop and mobile both map the same single source, so one entry shows
   // up in both - which is what makes the test above cover the phone too.
   assert.match(HEADER, /NAV_LINKS\.map/);
   assert.match(MOBILE_NAV, /NAV_LINKS\.map/);
   assert.match(HEADER, /location:\s*"desktop_nav"/);
   assert.match(MOBILE_NAV, /location:\s*"mobile_nav"/);
+});
+
+
+test("KUCHARKA 25: the header row keeps a gap and switches to the phone menu in step", () => {
+  // Both halves of the navigation bug fixed on 19. 12. 2026.
+  //
+  // justify-between only shares out space that is LEFT OVER, so once the
+  // row was full the logo ran into the first entry and the last entry into
+  // the button - measured as 0px where there had been 30px. gap-x is the
+  // floor that cannot be eaten into.
+  assert.match(HEADER, /justify-between[^"]*gap-x-\d/, "the header row declares a minimum gap");
+
+  // The desktop row used to appear at lg (1024px) while needing ~1140px, so
+  // the CTA hung 75px off the right edge. Desktop nav, desktop CTA and the
+  // phone menu must all name the SAME breakpoint, or some width shows two
+  // menus or none.
+  assert.match(HEADER, /hidden items-center [^"]*\bxl:flex\b/, "desktop nav appears at xl");
+  assert.match(HEADER, /className="hidden xl:block"/, "and so does the header CTA");
+  assert.match(MOBILE_NAV, /className="xl:hidden"/, "and the phone menu hands over at the same width");
+  assert.ok(!/\blg:(flex|block)\b/.test(code(HEADER)), "nothing in the header still switches at lg");
 });
 
 test("KUCHARKA 3: the first screen sells the result, names the bonuses, and carries the price only in the button", () => {
