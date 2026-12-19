@@ -22,5 +22,5 @@ export const DEFAULT_OG_IMAGE = {
   url: "/og-fit-bez-casu.png",
   width: 1200,
   height: 630,
-  alt: "Fit bez času – jídelníček, cvičení a komunita pro zaneprázdněné ženy",
+  alt: "Fit bez času – jídelníček, cvičení a aplikace Fit Talíř pro zaneprázdněné ženy",
 };

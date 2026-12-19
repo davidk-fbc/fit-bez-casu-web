@@ -2,7 +2,9 @@ import { Button } from "./Button";
 import { Container } from "./Container";
 import { Logo } from "./Logo";
 import { FacebookIcon, InstagramIcon, TiktokIcon, YoutubeIcon } from "./icons";
-import { COMMUNITY_URL } from "@/lib/navigation";
+import { EXTERNAL_LINKS } from "@/lib/links";
+import { CHRISTMAS_COOKBOOK_PATH } from "@/lib/navigation";
+import { ctaAttrs } from "@/lib/analytics/cta";
 import { ConsentSettingsButton } from "@/components/consent/consent-settings-button";
 
 const SOCIAL_LINKS = [
@@ -66,13 +68,22 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col items-center gap-4 text-center">
-          <h3 className="text-lg font-bold leading-snug text-white">Přidej se do komunity Fit bez času</h3>
+          <h3 className="text-lg font-bold leading-snug text-white">Zjednoduš si každodenní stravování s Fit Talířem</h3>
           <p className="max-w-sm text-sm leading-relaxed text-[var(--color-text-on-dark-muted)]">
-            Krátká cvičení, praktické tipy k jídlu a podpora, díky které na změnu nebudeš sama.
+            Získávej inspiraci na jídlo, objevuj nové recepty a měj přehled o svém stravování. Jednoduše, i když máš nabitý den.
           </p>
-          <Button href={COMMUNITY_URL} variant="gradient" withArrow={false} className="w-fit px-6 py-3">
-            Přidat se ke komunitě
+          <Button
+            href={EXTERNAL_LINKS.app}
+            {...ctaAttrs({ id: "footer_fit_talir", location: "footer", target: "fit_talir" })}
+            variant="gradient"
+            withArrow={false}
+            className="w-fit px-6 py-3"
+          >
+            Vyzkoušet Fit Talíř na 5 dní zdarma
           </Button>
+          <p className="text-xs leading-relaxed text-[var(--color-text-on-dark-muted)]">
+            Bez platební karty a bez závazků.
+          </p>
         </div>
       </Container>
 
@@ -80,6 +91,13 @@ export function Footer() {
         <Container>
           <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-[var(--color-text-on-dark-muted)]">
             <span>© {year} Fit bez času</span>
+            <span aria-hidden="true">·</span>
+            {/* Kuchařky moved out of the main navigation, so this is now the
+                only way in from the site chrome. The sales page and its
+                order flow are unchanged. */}
+            <a href={CHRISTMAS_COOKBOOK_PATH} className="underline-offset-2 transition hover:text-white hover:underline">
+              Kuchařky
+            </a>
             <span aria-hidden="true">·</span>
             <a
               href="https://fittalir.fitbezcasu.cz/obchodni-podminky"

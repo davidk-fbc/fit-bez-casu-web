@@ -72,10 +72,9 @@ export function HowWeHelp() {
           />
           {/* Four situations, not seven products. Somebody landing here is
               asking "co potřebuji právě já", so each card is named after her
-              situation and the product sits inside it. Komunita is
-              deliberately absent - it already has CommunityCta at the foot of
-              the page, and a second entry here would only split the same
-              click between two places. */}
+              situation and the product sits inside it. These are exactly
+              the four products the site promotes - see lib/products.ts for
+              the names and for which of them is still in preparation. */}
           <div className="grid gap-6 sm:grid-cols-2">
             <PathCard
               number="01"
@@ -114,7 +113,7 @@ export function HowWeHelp() {
               number="04"
               icon={<ChatBubblesIcon className="h-full w-full" />}
               title="Chci osobní pomoc"
-              description="Když chceš, aby se na tvoji situaci někdo podíval osobně nebo tě provázel delší dobu, vybereš si mezi jednorázovým rozborem a průběžnou podporou."
+              description="Jednorázový rozbor jídelníčku, průběžná podpora, nebo tříměsíční osobní program, který teprve připravujeme. Na stránce uvidíš, co která varianta obsahuje a kdy začíná."
               ctaLabel="Vybrat si podporu"
               ctaHref="/nabidka-podpory"
               cta={{ id: "home_path_support", location: "home_paths", target: "personal_support" }}

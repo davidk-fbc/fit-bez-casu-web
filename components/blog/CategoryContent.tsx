@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Container } from "../Container";
 import { SectionHeading } from "../SectionHeading";
-import { CommunityCta } from "../CommunityCta";
+import { ProductCta } from "../ProductCta";
 import { DarkSectionGlow } from "../DarkSectionGlow";
 import { EmailSignupPlaceholder } from "../EmailSignupPlaceholder";
 import { LatestArticleCard } from "./LatestArticleCard";
@@ -15,7 +15,7 @@ type CategoryContentProps = {
 };
 
 // Obsah stránky kategorie blogu: menší tmavý hero s breadcrumbem, přehled
-// všech článků dané kategorie, blok pro budoucí e-mail a CTA do komunity.
+// všech článků dané kategorie, blok pro budoucí e-mail a produktové CTA.
 export function CategoryContent({ category, articles, categories }: CategoryContentProps) {
   const otherCategories = categories.filter((item) => item.slug !== category.slug);
   // category.longDescription is already normalized to null when missing,
@@ -81,10 +81,7 @@ export function CategoryContent({ category, articles, categories }: CategoryCont
       </section>
 
       <section className="bg-[var(--color-surface)] pb-[var(--space-section)] pt-4 sm:pt-6">
-        <CommunityCta
-          title="Nechceš na změnu zůstávat sama?"
-          description="Přidej se ke komunitě Fit bez času a získej podporu, motivaci a praktické tipy pro běžný život."
-        />
+        <ProductCta note="Bez platební karty a bez závazků." />
       </section>
     </>
   );

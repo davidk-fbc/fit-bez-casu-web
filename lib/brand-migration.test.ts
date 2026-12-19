@@ -65,10 +65,13 @@ test("the rejected typo brand 'Můj Talíř' appears nowhere in customer-facing 
   }
 });
 
-test("parent brand 'Fit bez času' is retained where it refers to the company/community/copyright, not the application", () => {
+test("parent brand 'Fit bez času' is retained where it refers to the company/copyright, not the application", () => {
   const footerSource = readSource("components/Footer.tsx");
   assert.match(footerSource, /© \{year\} Fit bez času/);
-  assert.ok(footerSource.includes("Přidej se do komunity Fit bez času"));
+  // The footer used to close with the paid community. It now promotes Fit
+  // Talíř, so the parent brand has to survive on the copyright line alone.
+  assert.ok(footerSource.includes("Zjednoduš si každodenní stravování s Fit Talířem"));
+  assert.ok(!/komunit/i.test(footerSource), "the footer must not sell the discontinued community");
   assert.ok(footerSource.includes("Fit bez času") && !footerSource.includes("platforma.fitbezcasu.cz"));
 });
 

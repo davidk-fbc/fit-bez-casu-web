@@ -11,7 +11,7 @@ const introCardsSource = readFileSync(
 
 const PAGE_TITLE = "Fit bez času | Hubnutí, jídelníček a cvičení pro ženy";
 const PAGE_DESCRIPTION =
-  "Pomáháme ženám, které mají málo času, zhubnout bez diet a extrémů. Najdeš tu jídelníček, krátká cvičení, praktické tipy a podporu komunity Fit bez času.";
+  "Pomáháme ženám, které mají málo času, zhubnout bez diet a extrémů. Najdeš tu aplikaci Fit Talíř, jídelníček, krátká cvičení a praktické tipy do běžného dne.";
 
 test("homepage has a specific, non-generic title with no duplicated brand suffix", () => {
   assert.match(source, /const PAGE_TITLE = "Fit bez času \| Hubnutí, jídelníček a cvičení pro ženy";/);
@@ -23,7 +23,7 @@ test("homepage has a specific, non-generic title with no duplicated brand suffix
 });
 
 test("homepage has its own specific meta description of a reasonable length", () => {
-  assert.match(source, /const PAGE_DESCRIPTION =\s*\n?\s*"Pomáháme ženám, které mají málo času, zhubnout bez diet a extrémů\. Najdeš tu jídelníček, krátká cvičení, praktické tipy a podporu komunity Fit bez času\.";/);
+  assert.match(source, /const PAGE_DESCRIPTION =\s*\n?\s*"Pomáháme ženám, které mají málo času, zhubnout bez diet a extrémů\. Najdeš tu aplikaci Fit Talíř, jídelníček, krátká cvičení a praktické tipy do běžného dne\.";/);
   assert.ok(PAGE_DESCRIPTION.length >= 140 && PAGE_DESCRIPTION.length <= 160, `expected 140-160 chars, got ${PAGE_DESCRIPTION.length}`);
   assert.doesNotMatch(source, /description:\s*SITE_DESCRIPTION/);
 });

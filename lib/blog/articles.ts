@@ -8,7 +8,6 @@ import { SITE_NAME } from "../seo.ts";
 import { FOUR_WEEK_SUPPORT_SLUG, PERSONAL_DIET_REVIEW_SLUG, SUPPORT_OFFER_SLUG } from "../support-offer-copy.ts";
 
 export type CategorySlug = string;
-export type ArticleCtaType = "challenge" | "meal-plan" | "community";
 export type BlogCategory = { id: string; slug: string; name: string; description: string; longDescription: string | null; active: boolean; sortOrder: number };
 export type BlogAuthor = { id: string; displayName: string; bio: string; avatarPath: string | null };
 export type BlogBlock = { id: string; type: string; position: number; content: Record<string, unknown> };

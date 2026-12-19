@@ -82,11 +82,15 @@ test("KUCHARKA 1: the page lives at /kucharky/vanocni-kucharka and is the one pa
   assert.match(SITEMAP, /\$\{SITE_URL\}\$\{CHRISTMAS_COOKBOOK_PATH\}/);
 });
 
-test("KUCHARKA 2: Kuchařky is in the navigation, right next to Jídelníček, and both menus render it", () => {
+test("KUCHARKA 2: Kuchařky left the main menu but stays reachable from the footer", () => {
+  // The main navigation now carries the four products the site promotes, so
+  // Kuchařky moved to the footer. The sales page and its order flow are
+  // unchanged - only the way in from the site chrome moved.
   const labels = NAV_LINKS.map((link) => link.label);
-  assert.ok(labels.includes("Kuchařky"));
-  assert.equal(labels.indexOf("Kuchařky"), labels.indexOf("Jídelníček") + 1);
-  assert.equal(NAV_LINKS.find((link) => link.label === "Kuchařky")?.href, CHRISTMAS_COOKBOOK_PATH);
+  assert.ok(!labels.includes("Kuchařky"), "Kuchařky is no longer a main-menu entry");
+  const footer = readFileSync(fileURLToPath(new URL("../../../components/Footer.tsx", import.meta.url)), "utf8");
+  assert.ok(footer.includes("CHRISTMAS_COOKBOOK_PATH"), "the footer links the cookbook page");
+  assert.ok(footer.includes(">\n              Kuchařky\n            </a>"), "and labels that link Kuchařky");
   // Desktop and mobile both map the same single source, so one entry shows
   // up in both - which is what makes the test above cover the phone too.
   assert.match(HEADER, /NAV_LINKS\.map/);

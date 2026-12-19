@@ -1,0 +1,218 @@
+{
+  "clanek": {
+    "id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+    "title": "Komunita Fit bez času: podpora pro zdravější režim bez tlaku",
+    "slug": "komunita-fit-bez-casu-jak-funguje",
+    "status": "published",
+    "published_at": "2026-08-13T11:59:43.862317+00:00",
+    "seo_title": "Komunita Fit bez času: jak funguje",
+    "seo_description": "Zjisti, co nabízí Komunita Fit bez času: krátká cvičení, jednoduché recepty, pravidelnou inspiraci a podporu pro ženy s plným diářem.",
+    "excerpt": "Podívej se, jak Komunita Fit bez času spojuje krátké domácí cvičení, jednoduché recepty a pravidelnou podporu, ze které si vybíráš podle svého týdne."
+  },
+  "bloky": [
+    {
+      "id": "8ba9fb3b-d1b3-4fcc-a642-9d7fd247b075",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 1,
+      "content": {
+        "text": "Pravděpodobně už víš, že by ses měla více hýbat, jíst pravidelněji a nezapomínat na odpočinek. Možná máš uložené desítky receptů a videí na cvičení. Informací máš dost. Přesto se po několika dnech nebo týdnech můžeš vrátit ke starému režimu."
+      }
+    },
+    {
+      "id": "a311af9e-b05f-4c45-85b5-1ecdde082eb0",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 2,
+      "content": {
+        "text": "Ne proto, že bys nevěděla, co dělat. Ale protože vědět a opravdu to dlouhodobě dělat jsou dvě různé věci. Pokud teď řešíš hlavně kolísající odhodlání, začni článkem [jak se motivovat k hubnutí](/blog/jak-se-motivovat-k-hubnuti)."
+      }
+    },
+    {
+      "id": "093ded71-da21-4cad-a67c-bcb6c40e2506",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 3,
+      "content": {
+        "text": "Začátek bývá jednodušší než pokračování",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "id": "178f0a13-7a90-44c8-b2dd-8a8ae99ae133",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 4,
+      "content": {
+        "text": "Když se pro změnu nadchneš, první dny mohou jít snadno. Naplánuješ si jídlo, zacvičíš si a máš radost, že ses konečně pohnula správným směrem. Potom ale přijde týden, kdy je toho moc."
+      }
+    },
+    {
+      "id": "e14d577f-02eb-45b6-a9f3-18fead0547ee",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 5,
+      "content": {
+        "text": "Nestihneš nakoupit. Jeden den necvičíš. Druhý den sáhneš po rychlé večeři. O víkendu se režim rozpadne a v pondělí už máš pocit, že musíš začít od začátku."
+      }
+    },
+    {
+      "id": "dde8a992-29fb-41bb-9a8e-5ba613e57a22",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 6,
+      "content": {
+        "text": "Proč nestačí jednorázová motivace",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "id": "32c5ea64-a97f-4b38-b1f0-80cd6f57dde6",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 7,
+      "content": {
+        "text": "Motivace se mění podle únavy, stresu i toho, co se právě děje doma a v práci. Proto je užitečné mít zdravější režim pravidelně na očích. Nový podnět, krátké cvičení, rychlý recept nebo zkušenost jiné ženy ti může pomoci udělat další malý krok."
+      }
+    },
+    {
+      "id": "8328ae94-12dc-4235-88e0-b6f1f98c2977",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 8,
+      "content": {
+        "text": "Někdy nepotřebuješ velkou proměnu. Stačí deset minut pohybu, připravená svačina, jednoduchá večeře nebo krátké protažení. Právě malé kroky rozhodují o tom, jestli budeš pokračovat i za měsíc."
+      }
+    },
+    {
+      "id": "155f6ee2-e4e2-4a00-bfcc-b74f0671abdd",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 9,
+      "content": {
+        "text": "Nemusíš dělat všechno najednou",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "id": "956cd55d-d7e0-490f-845f-ae8180369d01",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 10,
+      "content": {
+        "text": "Zdravější životní styl se často prezentuje jako dlouhý seznam povinností. Cvičení, vaření, nákup, plánování, pitný režim, spánek a odpočinek. Když se snažíš změnit vše současně, vzniká další tlak."
+      }
+    },
+    {
+      "id": "c8d86c81-44ec-42f2-a0ac-a3f4c22243fc",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 11,
+      "content": {
+        "text": "Lepší je vybrat si podle aktuální situace. Máš více energie? Dej si domácí trénink. Jsi po dlouhém dni ztuhlá? Vyber si krátké protažení. Nevíš, co připravit k večeři? Sáhni po jednoduchém receptu."
+      }
+    },
+    {
+      "id": "46266f48-a5cb-48e8-ad34-88932386fbeb",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 12,
+      "content": {
+        "text": "Proč je podpora tak důležitá",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "id": "181ce995-d706-4f1b-9dc3-177d75cc5ed2",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 13,
+      "content": {
+        "text": "Když se snažíš něco změnit sama, snadno získáš pocit, že ostatním jde všechno lépe. Na sociálních sítích vidíš připravené jídlo, dlouhé tréninky a výsledky. Nevidíš obyčejné dny, kdy se někomu nechce, nestíhá nebo musí plán upravit."
+      }
+    },
+    {
+      "id": "c63a879f-b494-4c5d-88b3-31cb292e67dc",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 14,
+      "content": {
+        "text": "Komunita ti připomene, že změna nemusí být perfektní. Vidíš ženy, které také hledají cestu mezi prací, rodinou a péčí o sebe. A každý výpadek nemusíš brát jako konec."
+      }
+    },
+    {
+      "id": "bb786b2a-7c9f-4767-8e18-b7a565f85813",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 15,
+      "content": {
+        "text": "Co ti může pomoci vydržet",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "id": "63569afb-ea61-4f6e-9713-3d891b95351d",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "bullet_list",
+      "position": 16,
+      "content": {
+        "items": [
+          "jedno místo s praktickými materiály",
+          "pravidelná inspirace, která ti připomene tvůj cíl",
+          "možnost vybrat si podle času a energie",
+          "krátká cvičení a jednoduché recepty",
+          "prostředí žen s podobným cílem",
+          "možnost pokračovat bez tlaku na dokonalost"
+        ]
+      }
+    },
+    {
+      "id": "18999d76-8f75-4f68-b7dd-7ca5bae85d89",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 17,
+      "content": {
+        "text": "Komunita Fit bez času je místo pro dlouhodobé pokračování",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "id": "26a7227c-9035-4352-8093-ffe2cc12eb8c",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 18,
+      "content": {
+        "text": "Komunita je určená ženám, které nechtějí další krátkodobý pokus, ale místo, kam se mohou pravidelně vracet. Najdeš v ní krátká domácí cvičení, protažení, recepty, ukázkové jídelníčky, návody, praktické materiály a podporu dalších žen."
+      }
+    },
+    {
+      "id": "3f7ea2b5-ea1e-4084-834b-0dddc87e626f",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 19,
+      "content": {
+        "text": "Obsah si vybíráš podle toho, co zrovna potřebuješ. Nemusíš plnit pevně stanovený plán ani dohánět vše, co jsi nestihla. Komunita ti nebude slibovat dokonalý režim. Pomůže ti ale neztratit směr pokaždé, když přijde náročnější období."
+      }
+    },
+    {
+      "id": "42d12ec7-a292-40d8-849e-fcdea301bffe",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "cta",
+      "position": 20,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/komunita-fit-bez-casu",
+        "text": "V Komunitě Fit bez času najdeš krátká cvičení, jednoduché recepty a podporu pro zdravější režim bez tlaku na dokonalost.",
+        "title": "Hodila by se ti pravidelná inspirace a podpora?",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Poznat Komunitu Fit bez času"
+      }
+    }
+  ]
+}

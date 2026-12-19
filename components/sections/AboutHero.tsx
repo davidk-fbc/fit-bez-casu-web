@@ -15,7 +15,7 @@ export function AboutHero() {
           Fit bez času
         </h1>
         <p className="max-w-2xl text-lg leading-relaxed text-[var(--color-text-on-dark-muted)]">
-          Komunita pro lidi, kteří se chtějí hýbat, zlepšit svůj život a ocení jednoduchý pohyb, který se dá zvládnout i v náročném dni.
+          Pomáháme ženám, které se chtějí hýbat, zlepšit svůj život a ocení jednoduché jídlo a pohyb, které se dají zvládnout i v náročném dni.
         </p>
       </Container>
     </section>

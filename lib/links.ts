@@ -4,9 +4,14 @@ import { CHRISTMAS_COOKBOOK_ORDER_PATH } from "./cookbooks/order";
 export const EXTERNAL_LINKS = {
   app: "https://fittalir.fitbezcasu.cz/",
   mealPlan: "https://www.fitbezcasu.cz/jidelnicek-pro-zdrave-hubnuti",
-  community: "https://www.fitbezcasu.cz/komunita-fit-bez-casu",
   challenge: "https://www.fitbezcasu.cz/21dennivyzva",
 } as const;
+
+// The paid Komunita Fit bez času (197 Kč/month) is no longer sold, so the
+// site must not link to its sales page from anywhere. The constant is gone
+// rather than emptied, so a new reference fails to compile instead of
+// quietly shipping a link to a product that cannot be bought. Existing
+// members keep their access - that lives in the product, not in this file.
 
 /**
  * THE one configuration place for where the Vánoční kuchařka (197 Kč) is

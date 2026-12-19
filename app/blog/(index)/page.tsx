@@ -3,7 +3,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Container } from "@/components/Container";
 import { SectionHeading } from "@/components/SectionHeading";
-import { CommunityCta } from "@/components/CommunityCta";
+import { ProductCta } from "@/components/ProductCta";
 import { EmailSignupPlaceholder } from "@/components/EmailSignupPlaceholder";
 import { BlogHero } from "@/components/sections/BlogHero";
 import { CategoryBadges } from "@/components/blog/CategoryBadges";
@@ -115,10 +115,7 @@ export default async function BlogPage() {
         )}
 
         <section className="bg-[var(--color-surface)] pb-[var(--space-section)] pt-4 sm:pt-6">
-          <CommunityCta
-            title="Nechceš na změnu zůstávat sama?"
-            description="Přidej se ke komunitě Fit bez času a získej podporu, motivaci a praktické tipy pro běžný život."
-          />
+          <ProductCta note="Bez platební karty a bez závazků." />
         </section>
       </main>
       <Footer />

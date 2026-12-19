@@ -20,6 +20,10 @@ export type CtaLocation =
   | "home_paths"
   | "home_app"
   | "home_final_cta"
+  // The shared ProductCta block, wherever a page drops it in (blog index,
+  // category pages, an article with no CTA of its own).
+  | "shared_product_cta"
+  | "footer"
   // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Eight surfaces
   // kept apart deliberately: the hero button at the top, the one right
   // after she has read a whole real page of the book, the one under the

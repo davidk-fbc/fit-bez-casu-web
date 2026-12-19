@@ -3,12 +3,13 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Container } from "@/components/Container";
 import { SectionHeading } from "@/components/SectionHeading";
-import { CommunityCta } from "@/components/CommunityCta";
+import { ProductCta } from "@/components/ProductCta";
 import { AboutHero } from "@/components/sections/AboutHero";
 import { AboutStoryBlock } from "@/components/AboutStoryBlock";
 import { JsonLd } from "@/components/JsonLd";
 import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 import { getBreadcrumbListSchema, getPageSchema } from "@/lib/structured-data";
+import { PRODUCTS } from "@/lib/products";
 
 const PAGE_TITLE = "O nás | Fit bez času";
 const PAGE_DESCRIPTION =
@@ -58,25 +59,12 @@ const MISSION_AREAS = [
     text: "Začít je snadné. Vydržet dlouhodobě je ta těžší část. Proto u nás nejde jen o tréninky, ale o jednoduchý systém, který ti pomůže vracet se k pohybu i ve dnech, kdy se ti nechce nebo nestíháš. Malé kroky, realistické cíle a podpora, díky které se z cvičení nestane další povinnost, ale přirozená součást dne.",
   },
   {
-    title: "Podpůrná komunita žen, které to mají podobně",
-    text: "Ve Fit bez času nejsi sama. Komunita spojuje ženy, které řeší stejné věci: málo času, kolísající motivaci, návraty k pohybu po pauzách. Místo srovnávání a tlaku tu najdeš podporu, pochopení a prostředí, kde je v pořádku nebýt dokonalá. Právě pocit, že v tom nejsi sama, často rozhoduje o tom, jestli u sebe dokážeš dlouhodobě zůstat.",
+    title: "Podpora pro ženy, které to mají podobně",
+    text: "Ve Fit bez času na to nejsi sama. Řešíme stejné věci: málo času, kolísající motivaci, návraty k pohybu po pauzách. Místo srovnávání a tlaku u nás najdeš podporu, pochopení a prostředí, kde je v pořádku nebýt dokonalá. Právě pocit, že v tom nejsi sama, často rozhoduje o tom, jestli u sebe dokážeš dlouhodobě zůstat.",
   },
 ];
 
-const COMMUNITY_PILLARS = [
-  {
-    title: "Jídelníček na míru",
-    text: "Získáš jídelníček sestavený podle tvého cíle, denního režimu a toho, co ti vyhovuje. Součástí jsou konkrétní porce, ukázkové recepty a jasný plán, díky kterému budeš přesně vědět, co jíst bez každodenního vymýšlení receptů.",
-  },
-  {
-    title: "Krátká cvičení",
-    text: "Získáš krátká cvičení, která zvládneš doma i v nabitém dni. Bez složitého vybavení a dlouhých tréninků, abys mohla pravidelně cvičit, zpevnit tělo a mít více energie.",
-  },
-  {
-    title: "Podpora, když ji potřebuješ",
-    text: "Na změnu nebudeš sama. Získáš pravidelnou motivaci, podporu komunity a prostor zeptat se, když si nebudeš vědět rady s jídelníčkem, cvičením nebo návratem po výpadku.",
-  },
-];
+
 
 export default function AboutPage() {
   return (
@@ -199,23 +187,37 @@ export default function AboutPage() {
           </Container>
         </section>
 
-        {/* Komunita */}
+        {/* Co u nás najdeš - čtyři produkty, pojmenované stejně jako všude jinde. */}
         <section className="bg-[var(--color-surface-muted)] py-[var(--space-section)]">
           <Container className="flex flex-col gap-12">
             <SectionHeading
-              eyebrow="Komunita"
-              title="Co od nás získáš v komunitě Fit bez času"
+              eyebrow="Co u nás najdeš"
+              title="Čtyři způsoby, jak ti umíme pomoct"
               align="center"
               className="mx-auto items-center text-center"
             />
-            <div className="grid gap-6 sm:grid-cols-3">
-              {COMMUNITY_PILLARS.map((pillar) => (
+            <div className="grid gap-6 sm:grid-cols-2">
+              {PRODUCTS.map((product) => (
                 <div
-                  key={pillar.title}
+                  key={product.name}
                   className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-[var(--color-surface)] p-7 shadow-[var(--shadow-card)]"
                 >
-                  <h3 className="text-lg font-bold text-[var(--color-text)]">{pillar.title}</h3>
-                  <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{pillar.text}</p>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-accent-purple)]">
+                    {product.tagline}
+                  </span>
+                  <h3 className="text-lg font-bold text-[var(--color-text)]">{product.name}</h3>
+                  <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">{product.benefit}</p>
+                  {product.availabilityNote && (
+                    <p className="text-sm font-medium leading-relaxed text-[var(--color-text)]">
+                      {product.availabilityNote}
+                    </p>
+                  )}
+                  <a
+                    href={product.href}
+                    className="mt-auto w-fit text-sm font-semibold text-[var(--color-accent-purple)] underline-offset-4 hover:underline"
+                  >
+                    {product.availability === "in-preparation" ? "Zjistit, jak program probíhá" : `Prohlédnout ${product.name}`}
+                  </a>
                 </div>
               ))}
             </div>
@@ -223,7 +225,7 @@ export default function AboutPage() {
         </section>
 
         <section className="bg-[var(--color-surface)] pb-[var(--space-section)]">
-          <CommunityCta buttonLabel="Ano, chci také vstoupit do komunity!" />
+          <ProductCta note="Bez platební karty a bez závazků." />
         </section>
       </main>
       <Footer />

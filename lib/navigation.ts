@@ -17,6 +17,10 @@ export type NavLink = {
 // na externí produktové URL (viz lib/links.ts), ostatní položky na veřejné
 // stránky tohoto webu.
 export const SUPPORT_OFFER_PATH = "/nabidka-podpory";
+// The three-month personal programme is being prepared and is not on sale
+// yet, so the navigation points at the offer page that describes it and
+// names its start - never at a checkout.
+export const PERSONAL_PROGRAM_PATH = SUPPORT_OFFER_PATH;
 // The cookbooks section currently holds exactly one cookbook, so "Kuchařky"
 // in the navigation leads straight to it rather than to a one-item index.
 // /kucharky itself was a free path and now redirects here (see
@@ -24,27 +28,27 @@ export const SUPPORT_OFFER_PATH = "/nabidka-podpory";
 // real index page and this constant is the only thing the nav needs.
 export const CHRISTMAS_COOKBOOK_PATH = "/kucharky/vanocni-kucharka";
 export const HEADER_CTA = {
-  label: "Chci jídelníček",
-  href: EXTERNAL_LINKS.mealPlan,
-  cta: { id: "header_meal_plan", target: "meal_plan" } satisfies Omit<CtaMark, "location">,
+  label: "Vyzkoušet Fit Talíř zdarma",
+  href: EXTERNAL_LINKS.app,
+  cta: { id: "header_fit_talir", target: "fit_talir" } satisfies Omit<CtaMark, "location">,
 };
 
+// The four products the site promotes, in the order they are offered, then
+// the three pages that are not an offer. Kuchařky moved out of the main
+// navigation and into the footer: the sales page and its order flow are
+// untouched and still reachable, it just no longer competes for a slot with
+// the four main products.
 export const NAV_LINKS: NavLink[] = [
-  { label: "Jídelníček", href: EXTERNAL_LINKS.mealPlan, cta: { id: "nav_meal_plan", target: "meal_plan" } },
-  // Next to Jídelníček, as the two things she buys to cook from.
-  { label: "Kuchařky", href: CHRISTMAS_COOKBOOK_PATH, cta: { id: "nav_cookbooks", target: "christmas_cookbook" } },
   { label: "Fit Talíř", href: EXTERNAL_LINKS.app, cta: { id: "nav_fit_talir", target: "fit_talir" } },
-  // The support offer page existed with no way in from anywhere on the site.
-  // One entry, not one per service - the page itself is the chooser.
-  { label: "Osobní podpora", href: SUPPORT_OFFER_PATH, cta: { id: "nav_support", target: "personal_support" } },
+  { label: "Jídelníček", href: EXTERNAL_LINKS.mealPlan, cta: { id: "nav_meal_plan", target: "meal_plan" } },
+  { label: "21denní výzva", href: EXTERNAL_LINKS.challenge, cta: { id: "nav_challenge", target: "challenge_21_day" } },
+  // Being prepared, so this leads to the page that describes it and says
+  // when it starts, not to a checkout.
+  { label: "Osobní program", href: PERSONAL_PROGRAM_PATH, cta: { id: "nav_personal_program", target: "personal_support" } },
   { label: "Zdarma", href: "/zdarma" },
   { label: "Blog", href: "/blog" },
   { label: "O nás", href: "/o-nas" },
 ];
-
-// Odvozeno z jediného centrálního zdroje (lib/links.ts), žádná URL se
-// nezadává ručně na dvou místech.
-export const COMMUNITY_URL = EXTERNAL_LINKS.community;
 
 export const HERO_PRIMARY_CTA = { label: "Mrknout na jídelníček", href: EXTERNAL_LINKS.mealPlan };
 export const HERO_SECONDARY_CTA = { label: "Poznat Fit Talíř", href: EXTERNAL_LINKS.app };

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { SUPPORT_OFFER_PATH } from "@/lib/navigation";
-import { CommunityCta } from "@/components/CommunityCta";
+import { ProductCta } from "@/components/ProductCta";
 import { Hero } from "@/components/sections/Hero";
 import { IntroCards } from "@/components/sections/IntroCards";
 import { HowWeHelp } from "@/components/sections/HowWeHelp";
@@ -18,13 +18,13 @@ import { absoluteUrl, getPageSchema } from "@/lib/structured-data";
 // the same "X | Fit bez času" convention), so this is assigned as a plain
 // string, never title.absolute - there is no template to override.
 const PAGE_TITLE = "Fit bez času | Hubnutí, jídelníček a cvičení pro ženy";
-// Kept in sync with what the homepage actually offers. The Hero's own
-// promise now reads "jasný systém pro jídlo, krátká cvičení a osobní
-// podporu"; this description keeps "podporu komunity" deliberately - the
-// community is still what the footer CTA sells, and the exact sentence is
-// pinned by app/page.test.ts. Change the two together, never just one.
+// Kept in sync with what the homepage actually offers: the four products
+// named in lib/products.ts. The paid community used to be the last item in
+// this sentence and is gone from it, because it is no longer sold. The
+// exact sentence is pinned by app/page.test.ts - change the two together,
+// never just one.
 const PAGE_DESCRIPTION =
-  "Pomáháme ženám, které mají málo času, zhubnout bez diet a extrémů. Najdeš tu jídelníček, krátká cvičení, praktické tipy a podporu komunity Fit bez času.";
+  "Pomáháme ženám, které mají málo času, zhubnout bez diet a extrémů. Najdeš tu aplikaci Fit Talíř, jídelníček, krátká cvičení a praktické tipy do běžného dne.";
 // Same absolute URL reused for canonical, openGraph.url and the WebPage
 // JSON-LD below, so all three always agree. Note: Next.js's own metadata
 // resolver (resolveAbsoluteUrlWithPathname in next/dist/lib/metadata/
@@ -85,7 +85,7 @@ export default function Home() {
         <AboutUs />
         <LatestArticles />
         <section className="bg-[var(--color-surface-muted)] pb-[var(--space-section)]">
-          <CommunityCta
+          <ProductCta
             title="Tříměsíční program hubnutí s osobní podporou"
             description="Začínáme v lednu v malé skupině žen. Budeme s tebou pravidelně probírat, jak se ti daří s jídlem a pohybem, a pomůžeme ti upravit plán podle toho, co právě řešíš."
             buttonLabel="Zjistit, jak program probíhá"

@@ -21,10 +21,10 @@ function readSource(relativePath: string): string {
 const PAGE = readSource("app/page.tsx");
 const PATHS = readSource("components/sections/HowWeHelp.tsx");
 const APP_SHOWCASE = readSource("components/sections/AppShowcase.tsx");
-const COMMUNITY_CTA = readSource("components/CommunityCta.tsx");
+const PRODUCT_CTA = readSource("components/ProductCta.tsx");
 
 /** The sections the homepage actually mounts - a link in an unmounted file reaches nobody. */
-const HOMEPAGE_SECTIONS = ["<Hero />", "<IntroCards />", "<HowWeHelp />", "<AppShowcase />", "<CommunityCta"];
+const HOMEPAGE_SECTIONS = ["<Hero />", "<IntroCards />", "<HowWeHelp />", "<AppShowcase />", "<ProductCta"];
 
 test("ECOSYSTEM 1: the homepage still mounts every section these tests rely on", () => {
   // Asserted first: everything below reads a component's source, which only
@@ -40,8 +40,7 @@ test("ECOSYSTEM 2: every product currently sold has a path from the homepage", (
     "Jídelníček": PATHS.includes("EXTERNAL_LINKS.mealPlan"),
     "Fit Talíř": PATHS.includes("EXTERNAL_LINKS.app"),
     "21denní výzva": PATHS.includes("EXTERNAL_LINKS.challenge"),
-    "Osobní rozbor + 4týdenní podpora": PATHS.includes('"/nabidka-podpory"'),
-    "Komunita": COMMUNITY_CTA.includes("COMMUNITY_URL") || COMMUNITY_CTA.includes("EXTERNAL_LINKS.community")
+    "Osobní rozbor + 4týdenní podpora": PATHS.includes('"/nabidka-podpory"')
   };
 
   const missing = Object.entries(reachable)
@@ -84,10 +83,26 @@ test("ECOSYSTEM 5: destinations come from the canonical constants, not retyped U
   assert.equal(EXTERNAL_LINKS.challenge, "https://www.fitbezcasu.cz/21dennivyzva");
 });
 
-test("ECOSYSTEM 6: Komunita stays in its own CTA and is not repeated as a fifth route", () => {
-  // It already closes the page. A second entry would split the same click.
-  assert.ok(!PATHS.includes("EXTERNAL_LINKS.community"), "Komunita belongs to CommunityCta, not the routes");
-  assert.ok(PAGE.includes("<CommunityCta"), "and CommunityCta must still be on the page");
+test("ECOSYSTEM 6: the discontinued community is sold nowhere on the site", () => {
+  // The paid Komunita Fit bez času is not sold any more, so no shipped
+  // source may carry its URL or a link constant for it. ProductCta - which
+  // used to be CommunityCta and used to sell it - must now default to
+  // Fit Talíř instead.
+  for (const [name, source] of [
+    ["app/page.tsx", PAGE],
+    ["HowWeHelp.tsx", PATHS],
+    ["AppShowcase.tsx", APP_SHOWCASE],
+    ["ProductCta.tsx", PRODUCT_CTA],
+    ["Footer.tsx", readSource("components/Footer.tsx")],
+    ["lib/navigation.ts", readSource("lib/navigation.ts")]
+  ] as const) {
+    assert.ok(!source.includes("COMMUNITY_URL"), `${name} must not reference COMMUNITY_URL`);
+    assert.ok(!source.includes("EXTERNAL_LINKS.community"), `${name} must not reference the community link`);
+    assert.ok(!source.includes("komunita-fit-bez-casu"), `${name} must not link the community sales page`);
+  }
+  assert.ok(!("community" in EXTERNAL_LINKS), "EXTERNAL_LINKS must not carry a community URL at all");
+  assert.ok(PRODUCT_CTA.includes("EXTERNAL_LINKS.app"), "ProductCta defaults to Fit Talíř");
+  assert.ok(PAGE.includes("<ProductCta"), "and ProductCta must still be on the page");
 });
 
 test("ECOSYSTEM 7: Fit Talíř Plus is named on the homepage, as the higher tier of Fit Talíř", () => {
@@ -107,7 +122,7 @@ test("ECOSYSTEM 8: 'Můj Talíř' is not a product name, in any form", () => {
     ["app/page.tsx", PAGE],
     ["HowWeHelp.tsx", PATHS],
     ["AppShowcase.tsx", APP_SHOWCASE],
-    ["CommunityCta.tsx", COMMUNITY_CTA],
+    ["ProductCta.tsx", PRODUCT_CTA],
     ["lib/navigation.ts", readSource("lib/navigation.ts")],
     ["lib/links.ts", readSource("lib/links.ts")]
   ] as const) {
@@ -115,26 +130,22 @@ test("ECOSYSTEM 8: 'Můj Talíř' is not a product name, in any form", () => {
   }
 });
 
-test("ECOSYSTEM 9: navigation gains support and cookbooks, and stays one entry per destination", () => {
-  // Kuchařky is the seventh entry, next to Jídelníček: the two things she
-  // buys to cook from. It is a section of this site, not another product
-  // link, so the rule below - one entry per destination, never one per
-  // product - is unchanged.
+test("ECOSYSTEM 9: the navigation leads with the four products, in priority order", () => {
+  // The four products first, in the order they are offered, then the three
+  // entries that are pages rather than offers. Kuchařky left the main menu
+  // and lives in the footer now - its sales page and order flow are
+  // untouched, it just no longer competes with the four main products.
   assert.deepEqual(
     NAV_LINKS.map((link) => link.label),
-    ["Jídelníček", "Kuchařky", "Fit Talíř", "Osobní podpora", "Zdarma", "Blog", "O nás"]
+    ["Fit Talíř", "Jídelníček", "21denní výzva", "Osobní program", "Zdarma", "Blog", "O nás"]
   );
-  assert.equal(NAV_LINKS.find((link) => link.label === "Osobní podpora")?.href, "/nabidka-podpory");
-  assert.equal(NAV_LINKS.find((link) => link.label === "Kuchařky")?.href, "/kucharky/vanocni-kucharka");
-  assert.equal(
-    NAV_LINKS.findIndex((link) => link.label === "Kuchařky"),
-    NAV_LINKS.findIndex((link) => link.label === "Jídelníček") + 1,
-    "Kuchařky sits directly next to Jídelníček"
-  );
+  assert.equal(NAV_LINKS.find((link) => link.label === "Fit Talíř")?.href, EXTERNAL_LINKS.app);
+  assert.equal(NAV_LINKS.find((link) => link.label === "Jídelníček")?.href, EXTERNAL_LINKS.mealPlan);
+  assert.equal(NAV_LINKS.find((link) => link.label === "21denní výzva")?.href, EXTERNAL_LINKS.challenge);
+  // In preparation, so it points at the page describing it, never a checkout.
+  assert.equal(NAV_LINKS.find((link) => link.label === "Osobní program")?.href, "/nabidka-podpory");
 
-  // One entry per destination a reader needs, not one per product - the
-  // routes section and /nabidka-podpory are the choosers.
-  for (const absent of ["21denní výzva", "Komunita", "Fit Talíř Plus", "Osobní rozbor", "4týdenní podpora"]) {
+  for (const absent of ["Kuchařky", "Komunita", "Fit Talíř Plus", "Osobní rozbor", "4týdenní podpora", "Osobní podpora"]) {
     assert.ok(!NAV_LINKS.some((link) => link.label === absent), `${absent} does not belong in the menu`);
   }
 });

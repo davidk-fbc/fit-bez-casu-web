@@ -1,0 +1,341 @@
+{
+  "porizeno": "2026-12-19T11:30:53.825741+00:00",
+  "zdroj": "blog_article_blocks (Supabase, projekt blogu) - jen ctení publishable klíčem",
+  "popis": "Záloha všech bloků, které zmiňují placenou komunitu Fit bez času, pořízená PŘED jakoukoli úpravou obsahu.",
+  "pocet_bloku": 22,
+  "pocet_clanku": 14,
+  "bloky": [
+    {
+      "article_slug": "jak-prestat-odkladat-sebe",
+      "article_title": "Jak přestat odkládat sebe: jednoduchý systém „10 minut pro mě“ každý den",
+      "article_status": "published",
+      "id": "3677ea2c-9394-4ee2-a9b7-d846a3e4427e",
+      "article_id": "365ffe7b-4912-431c-b008-9b18efd2fff0",
+      "block_type": "cta",
+      "position": 46,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "jak-se-motivovat-k-hubnuti",
+      "article_title": "Jak se motivovat k hubnutí a vydržet, i když první nadšení zmizí",
+      "article_status": "published",
+      "id": "70a0be6a-8471-4b35-9e30-90a011115efe",
+      "article_id": "36b8aa9c-b544-466d-b5ba-eb0648a1cf0a",
+      "block_type": "heading",
+      "position": 23,
+      "content": {
+        "text": "Co ti komunita může dát navíc oproti sociálním sítím",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "article_slug": "jak-se-motivovat-k-hubnuti",
+      "article_title": "Jak se motivovat k hubnutí a vydržet, i když první nadšení zmizí",
+      "article_status": "published",
+      "id": "fd9224d0-ed00-4566-a630-9a12814110a9",
+      "article_id": "36b8aa9c-b544-466d-b5ba-eb0648a1cf0a",
+      "block_type": "paragraph",
+      "position": 25,
+      "content": {
+        "text": "Komunita má výhodu v kontinuitě. Vracíš se na jedno místo, kde obsah dává dohromady pohyb, jídlo a praktické návyky. Nemusíš z každého příspěvku vytvářet nový plán."
+      }
+    },
+    {
+      "article_slug": "jak-se-motivovat-k-hubnuti",
+      "article_title": "Jak se motivovat k hubnutí a vydržet, i když první nadšení zmizí",
+      "article_status": "published",
+      "id": "e60205cc-94cd-471d-a900-0d9a865a4935",
+      "article_id": "36b8aa9c-b544-466d-b5ba-eb0648a1cf0a",
+      "block_type": "heading",
+      "position": 26,
+      "content": {
+        "text": "Komunita Fit bez času není další úkol navíc",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "article_slug": "jak-se-motivovat-k-hubnuti",
+      "article_title": "Jak se motivovat k hubnutí a vydržet, i když první nadšení zmizí",
+      "article_status": "published",
+      "id": "8abb4043-24b8-4e12-80ef-03734f53cd37",
+      "article_id": "36b8aa9c-b544-466d-b5ba-eb0648a1cf0a",
+      "block_type": "paragraph",
+      "position": 28,
+      "content": {
+        "text": "Pravidelně doplňovaný obsah ti pomůže neztratit zdravý životní styl z očí. Komunita zároveň vytváří prostor, kde vidíš, že i ostatní ženy mají práci, rodinu, výpadky a dny bez motivace."
+      }
+    },
+    {
+      "article_slug": "jak-se-motivovat-k-hubnuti",
+      "article_title": "Jak se motivovat k hubnutí a vydržet, i když první nadšení zmizí",
+      "article_status": "published",
+      "id": "42f91558-b5e6-418b-ad8f-2decf01decd5",
+      "article_id": "36b8aa9c-b544-466d-b5ba-eb0648a1cf0a",
+      "block_type": "cta",
+      "position": 31,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/komunita-fit-bez-casu",
+        "text": "V Komunitě Fit bez času najdeš krátká cvičení, jednoduché recepty a podporu pro zdravější režim bez tlaku na dokonalost.",
+        "title": "Hodila by se ti pravidelná inspirace a podpora?",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Poznat Komunitu Fit bez času"
+      }
+    },
+    {
+      "article_slug": "jak-si-nastavit-hranice",
+      "article_title": "Jak si nastavit hranice, když máš plný diář (a pořád se obětuješ)",
+      "article_status": "published",
+      "id": "d8644665-3eff-4887-8680-1ab8828167f7",
+      "article_id": "582b433a-e7f3-4d57-8c6c-c9daff1c3962",
+      "block_type": "cta",
+      "position": 49,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "jak-si-vytvorit-navyk-cviceni",
+      "article_title": "Jak si vytvořit návyk cvičení (bez motivace a bez perfekcionismu)",
+      "article_status": "published",
+      "id": "da9faabb-1b85-402e-80da-c7a82a816e35",
+      "article_id": "1bf1840f-bab2-4d0d-8a9f-f35b413b03c3",
+      "block_type": "paragraph",
+      "position": 41,
+      "content": {
+        "text": "Jestli chceš, přidej se do naší komunity — najdeš tam podporu, tipy a další ženy, které řeší úplně to samé a drží se navzájem na cestě."
+      }
+    },
+    {
+      "article_slug": "jak-zacit-cvicit-kdyz-nemas-cas",
+      "article_title": "Jak začít cvičit, když nemáš čas: první kroky pro nabitý týden",
+      "article_status": "published",
+      "id": "2bc52543-fb5e-45ad-8d23-7515f885aabf",
+      "article_id": "53feef80-04f3-4d91-a323-4c24a06c22de",
+      "block_type": "heading",
+      "position": 39,
+      "content": {
+        "text": "Jemná zmínka komunity (bez tlačení)",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "article_slug": "jak-ziskat-podporu-doma",
+      "article_title": "Jak získat podporu doma: když chceš změnu, ale okolí tě brzdí",
+      "article_status": "published",
+      "id": "49d04d87-7f58-48b8-b871-d342e049adce",
+      "article_id": "e427f7a8-e40d-4fdc-8110-7fd34fc6b127",
+      "block_type": "cta",
+      "position": 57,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "jak-zvladat-stres-a-byt-mene-unavena",
+      "article_title": "Jak zvládat stres a být méně unavená: 5 malých změn, které fungují",
+      "article_status": "published",
+      "id": "1f5e3dcd-ed23-4cb5-b6d1-934825078860",
+      "article_id": "f76f0c30-ef7d-4d30-9b80-d7a0a2d7e59d",
+      "block_type": "cta",
+      "position": 41,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "jsem-porad-unavena",
+      "article_title": "Jsem pořád unavená: 10 nejčastějších důvodů a co s tím v běžném životě",
+      "article_status": "published",
+      "id": "41eac3e4-6f08-40dd-885b-5aed7727f0ad",
+      "article_id": "c4f0c295-3a20-49b5-bfe2-5dc365ef40e9",
+      "block_type": "cta",
+      "position": 49,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "komunita-fit-bez-casu-jak-funguje",
+      "article_title": "Komunita Fit bez času: podpora pro zdravější režim bez tlaku",
+      "article_status": "published",
+      "id": "c63a879f-b494-4c5d-88b3-31cb292e67dc",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 14,
+      "content": {
+        "text": "Komunita ti připomene, že změna nemusí být perfektní. Vidíš ženy, které také hledají cestu mezi prací, rodinou a péčí o sebe. A každý výpadek nemusíš brát jako konec."
+      }
+    },
+    {
+      "article_slug": "komunita-fit-bez-casu-jak-funguje",
+      "article_title": "Komunita Fit bez času: podpora pro zdravější režim bez tlaku",
+      "article_status": "published",
+      "id": "18999d76-8f75-4f68-b7dd-7ca5bae85d89",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "heading",
+      "position": 17,
+      "content": {
+        "text": "Komunita Fit bez času je místo pro dlouhodobé pokračování",
+        "level": "h2",
+        "anchor": ""
+      }
+    },
+    {
+      "article_slug": "komunita-fit-bez-casu-jak-funguje",
+      "article_title": "Komunita Fit bez času: podpora pro zdravější režim bez tlaku",
+      "article_status": "published",
+      "id": "26a7227c-9035-4352-8093-ffe2cc12eb8c",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 18,
+      "content": {
+        "text": "Komunita je určená ženám, které nechtějí další krátkodobý pokus, ale místo, kam se mohou pravidelně vracet. Najdeš v ní krátká domácí cvičení, protažení, recepty, ukázkové jídelníčky, návody, praktické materiály a podporu dalších žen."
+      }
+    },
+    {
+      "article_slug": "komunita-fit-bez-casu-jak-funguje",
+      "article_title": "Komunita Fit bez času: podpora pro zdravější režim bez tlaku",
+      "article_status": "published",
+      "id": "3f7ea2b5-ea1e-4084-834b-0dddc87e626f",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "paragraph",
+      "position": 19,
+      "content": {
+        "text": "Obsah si vybíráš podle toho, co zrovna potřebuješ. Nemusíš plnit pevně stanovený plán ani dohánět vše, co jsi nestihla. Komunita ti nebude slibovat dokonalý režim. Pomůže ti ale neztratit směr pokaždé, když přijde náročnější období."
+      }
+    },
+    {
+      "article_slug": "komunita-fit-bez-casu-jak-funguje",
+      "article_title": "Komunita Fit bez času: podpora pro zdravější režim bez tlaku",
+      "article_status": "published",
+      "id": "42d12ec7-a292-40d8-849e-fcdea301bffe",
+      "article_id": "c9609bb3-5bad-4c25-9551-9f42668bc778",
+      "block_type": "cta",
+      "position": 20,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/komunita-fit-bez-casu",
+        "text": "V Komunitě Fit bez času najdeš krátká cvičení, jednoduché recepty a podporu pro zdravější režim bez tlaku na dokonalost.",
+        "title": "Hodila by se ti pravidelná inspirace a podpora?",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Poznat Komunitu Fit bez času"
+      }
+    },
+    {
+      "article_slug": "perfekcionismus-jak-se-ho-zbavit",
+      "article_title": "Perfekcionismus: proč tě drží na místě (a jak začít dělat věci dostatečně dobře)",
+      "article_status": "published",
+      "id": "5be9dbf8-2cda-4c19-9a11-8954d079e6a7",
+      "article_id": "ceb8ed06-99a9-47d3-8e7b-f28ce5004211",
+      "block_type": "cta",
+      "position": 45,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "proc-nevydrzis",
+      "article_title": "Proč nevydržíš u cvičení: 7 důvodů, které nejsou o disciplíně",
+      "article_status": "published",
+      "id": "405e5510-2ff8-47c3-8e4d-063666a460fc",
+      "article_id": "fc5c403b-fd46-46b9-8437-cf5c0190045b",
+      "block_type": "cta",
+      "position": 33,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "proc-se-mi-nechce-cvicit",
+      "article_title": "Proč se ti nechce cvičit: 10 nejčastějších důvodů (a co s nimi)",
+      "article_status": "published",
+      "id": "98217400-4445-447c-98ed-ad084f29a8d4",
+      "article_id": "cf5ef4b4-f805-4a39-adc1-ae851a8c3cd9",
+      "block_type": "cta",
+      "position": 40,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "stres-a-prejidani",
+      "article_title": "Stres a přejídání: proč se to děje a jak z toho ven bez extrémů",
+      "article_status": "published",
+      "id": "b52fb1b5-cc7d-4396-b30e-1fa581bac496",
+      "article_id": "446da827-6929-44aa-9bf1-9cec1c992d61",
+      "block_type": "cta",
+      "position": 50,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    },
+    {
+      "article_slug": "vycitky-z-jidla",
+      "article_title": "Výčitky z jídla a cvičení: jak je zastavit a neházet flintu do žita",
+      "article_status": "published",
+      "id": "782186f1-2bcc-4fa5-9c7a-90df3e981622",
+      "article_id": "3427f51f-a2e4-4f95-a5fe-6eaf1b94e374",
+      "block_type": "cta",
+      "position": 50,
+      "content": {
+        "url": "https://www.fitbezcasu.cz/p/komunita-fit-bez-casu",
+        "text": "Přidej se k ženám, které řeší stejné překážky jako ty. Získáš podporu, motivaci a prostředí, které ti pomůže vracet se ke svým krokům i ve dnech, kdy se ti nechce.",
+        "title": "Nemusíš to dál táhnout sama",
+        "eyebrow": "Komunita",
+        "new_window": false,
+        "button_label": "Přidat se ke komunitě"
+      }
+    }
+  ]
+}
