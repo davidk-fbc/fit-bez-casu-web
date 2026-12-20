@@ -73,7 +73,10 @@ export default async function ThankYouPage({ params }: { params: Promise<{ sluzb
 
       {/* Co se bude dít dál. Věty jsou převzaté ze skutečného procesu té
           které služby - viz lib/orders/catalog.ts - ne vymyšlené, a žádná
-          z nich neslibuje termín, který nemáme potvrzený. */}
+          z nich neslibuje termín, který nemáme potvrzený. Odstavec pod čárou
+          se vypisuje doslova; šablona k němu nepřidává ani slovo, jinak by se
+          u služby, která si radu s hromadnou poštou nese ve svém textu,
+          řekla dvakrát. */}
       <section className="mt-8 rounded-2xl border border-[var(--color-border-light)] bg-white p-6">
         <h2 className="text-base font-extrabold tracking-tight text-[var(--color-text)]">Co bude dál</h2>
         <ol className="mt-4 space-y-3">
@@ -91,7 +94,7 @@ export default async function ThankYouPage({ params }: { params: Promise<{ sluzb
         </ol>
         {product.thankYou.emailNote ? (
           <p className="mt-5 border-t border-[var(--color-border-light)] pt-4 text-sm leading-relaxed text-[var(--color-text-muted)]">
-            {product.thankYou.emailNote} Kdyby nikde nebyl, mrkni do hromadné pošty a do spamu.
+            {product.thankYou.emailNote}
           </p>
         ) : null}
       </section>

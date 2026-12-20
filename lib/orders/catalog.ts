@@ -62,8 +62,11 @@ export type OrderableProduct = {
     /** Co se bude dít dál. Převzaté ze skutečného procesu služby. */
     nextSteps: readonly string[];
     /**
-     * Co přijde e-mailem - a jen tehdy, když to proces opravdu posílá.
-     * `null` znamená, že se o žádném e-mailu nic netvrdí.
+     * Odstavec pod oddělovací čárou: co přijde e-mailem a kde ho hledat,
+     * kdyby nedorazil. Celé znění je tady, protože u každé služby chodí něco
+     * jiného - šablona k němu nepřidává ani slovo, jinak by se u jedné
+     * služby věta o spamu řekla dvakrát. `null` znamená, že se o žádném
+     * e-mailu nic netvrdí.
      */
     emailNote: string | null;
   };
@@ -85,7 +88,8 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
         "Kuchařku a oba bonusy ti pošleme e-mailem ve formátu PDF.",
         "Stáhni si je do telefonu nebo do počítače, ať je máš po ruce i bez internetu.",
       ],
-      emailNote: "E-mail s kuchařkou chodí automaticky na adresu, kterou jsi zadala v objednávce.",
+      emailNote:
+        "E-mail s kuchařkou chodí automaticky na adresu, kterou jsi zadala v objednávce. Kdyby nikde nebyl, mrkni do hromadné pošty a do spamu.",
     },
   },
   {
@@ -100,11 +104,10 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
     salesPath: "/nabidka-podpory/osobni-rozbor-jidelnicku",
     thankYou: {
       nextSteps: [
-        "Pošleme ti vstupní dotazník a přesné instrukce, jak zapsat pět běžných dní.",
-        "Dostaneš 30 dní přístupu do základního Fit Talíře, kam jídlo zapíšeš.",
-        "Z těch pěti dní pak připravíme tvůj osobní rozbor.",
+        "Po uhrazení objednávky ti pošleme e-mail se všemi potřebnými instrukcemi k osobnímu rozboru jídelníčku.",
+        "Získáš také přístup do aplikace Fit Talíř na 30 dní. Informace k aktivaci přístupu ti přijdou e-mailem.",
       ],
-      emailNote: "Vstupní dotazník a postup ti přijdou e-mailem na adresu z objednávky.",
+      emailNote: "Pokud e-mail nenajdeš v doručené poště, zkontroluj také hromadnou poštu a spam.",
     },
   },
   {
@@ -119,10 +122,12 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
     salesPath: "/nabidka-podpory/emailova-konzultace",
     thankYou: {
       nextSteps: [
-        "Pošleme ti informace k zahájení spolupráce.",
-        "Po dobu čtyř týdnů pak budeš mít pravidelnou týdenní zpětnou vazbu e-mailem.",
+        "Po uhrazení objednávky ti pošleme informace k zahájení spolupráce.",
+        "Po dobu čtyř týdnů budeš dostávat pravidelnou týdenní zpětnou vazbu e-mailem.",
+        "Budeš mít také možnost přidat se do naší skupiny na WhatsAppu.",
       ],
-      emailNote: "Informace k zahájení ti přijdou e-mailem na adresu z objednávky.",
+      emailNote:
+        "Všechny potřebné informace ti přijdou e-mailem. Pokud e-mail nenajdeš v doručené poště, zkontroluj také hromadnou poštu a spam.",
     },
   },
 ] as const;

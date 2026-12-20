@@ -259,6 +259,11 @@ test("OBJEDNAVKA 9: děkovací stránka netvrdí nic, co neví, a neprozradí ci
   // Kroky i zmínka o e-mailu jsou z katalogu, ne vymyšlené v šabloně.
   assert.match(THANKS, /product\.thankYou\.nextSteps\.map/);
   assert.match(THANKS, /product\.thankYou\.emailNote \?/, "o e-mailu se mluví jen tam, kde opravdu chodí");
+  // Odstavec pod čárou jde na stránku doslova. Do 20. 12. 2026 k němu
+  // šablona přidávala vlastní větu o spamu - jakmile si ji služba nese ve
+  // svém vlastním textu, řekla by se dvakrát.
+  assert.match(THANKS, /\{product\.thankYou\.emailNote\}\s*<\/p>/, "nic se k němu nepřipojuje");
+  assert.ok(!/spam|hromadn/i.test(code(THANKS)), "kam se kouknout pro e-mail říká katalog, ne šablona");
   // Žádný termín, který nikdo neslíbil.
   assert.ok(!/do 24 hodin|do druhého dne|obratem|do \d+ dn/i.test(THANKS), "žádné nepotvrzené termíny");
   // Sdílený rámeček se stavem platby nesmí jmenovat zboží jednoho produktu.
