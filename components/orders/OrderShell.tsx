@@ -54,7 +54,17 @@ export function OrderShell({
   );
 
   return (
-    <main className="flex-1 bg-[#fffaf4]">
+    /* POZADÍ
+       -------
+       #f6f6fb není zvolený odstín, ale odečtený: je to vypočtená
+       background-color prvku <main> na produkční objednávce Fit Talíře
+       (fittalir.fitbezcasu.cz/objednavka/app-rocne, rgb(246, 246, 251),
+       20. 12. 2026). Objednávka a poděkování jsou jediné dvě stránky
+       tohohle webu, které mají vypadat jako pokračování Fit Talíře -
+       kupující na nich přechází z jedné značky do druhé. Krémová #fffaf4,
+       která tu stála do 20. 12., patří prodejním stránkám kuchařek; tam
+       zůstává. */
+    <main className="flex-1 bg-[#f6f6fb]">
       <div
         className={`mx-auto w-full ${width === "wide" ? "max-w-2xl" : "max-w-xl"} px-6 pb-16 pt-7 sm:px-8 sm:pt-10 sm:pb-20`}
       >

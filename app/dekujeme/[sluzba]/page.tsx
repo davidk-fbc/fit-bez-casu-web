@@ -113,7 +113,8 @@ export default async function ThankYouPage({ params }: { params: Promise<{ sluzb
       <div className="mt-8 text-center">
         <Link
           href="/"
-          className="inline-flex items-center justify-center rounded-full bg-[var(--color-text)] px-7 py-3 text-sm font-bold text-white transition hover:opacity-90"
+          className="inline-flex items-center justify-center rounded-full px-7 py-3 text-sm font-bold text-white transition hover:opacity-90"
+          style={{ background: "var(--gradient-fittalir)" }}
         >
           Zpět na Fit bez času
         </Link>

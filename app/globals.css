@@ -20,6 +20,17 @@
   --gradient-brand: linear-gradient(90deg, var(--color-accent-blue), var(--color-accent-purple));
   --gradient-brand-diagonal: linear-gradient(135deg, var(--color-accent-blue), var(--color-accent-purple));
 
+  /* Přechod Fit Talíře. Není to varianta značkového přechodu výš, ale
+     odečtená hodnota: computed background-image objednávkového tlačítka na
+     fittalir.fitbezcasu.cz/objednavka/app-rocne je
+     linear-gradient(to right, rgb(47, 107, 255), rgb(155, 61, 219))
+     (20. 12. 2026). Patří jen tam, kde má stránka navazovat na Fit Talíř -
+     objednávka a poděkování. Prodejní stránky osobního rozboru a 4týdenní
+     podpory týmiž odstíny svítí už od začátku (PrivatePageRenderer), takže
+     kupující projde celou cestou v jedné paletě. Zbytek webu má dál
+     --gradient-brand. */
+  --gradient-fittalir: linear-gradient(90deg, #2f6bff, #9b3ddb);
+
   /* Borders */
   --color-border-dark: rgba(255, 255, 255, 0.12);
   --color-border-light: rgba(20, 18, 31, 0.08);

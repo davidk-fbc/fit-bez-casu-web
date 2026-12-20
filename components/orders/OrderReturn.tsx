@@ -174,16 +174,31 @@ export function OrderReturn() {
     );
   }
 
+  // ZELENÁ TU BÝVALA, A BÝT NEMÁ
+  // -----------------------------
+  // Do 20. 12. 2026 byl tenhle rámeček zelený (green-50/200/600/900).
+  // Zelená ale není barva značky - ani Fit bez času, ani Fit Talíře - a na
+  // objednávkové cestě je to jediná barevná plocha, kterou kupující uvidí,
+  // takže ji vnímá jako barvu obchodu. Potvrzení teď nese značkový přechod
+  // na kolečku s fajfkou; od stavu "čekáme na platbu" se liší právě jím
+  // (tam je tmavé kolečko s obálkou), ne barvou pozadí.
   if (state === "paid") {
     return (
-      <div className="mt-7 rounded-2xl border border-green-200 bg-green-50 p-5" role="status" aria-live="polite">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-green-900">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-600 text-white">
+      <div
+        className="mt-7 rounded-2xl border border-[var(--color-border-light)] bg-[var(--color-surface)] p-5"
+        role="status"
+        aria-live="polite"
+      >
+        <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--color-text)]">
+          <span
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white"
+            style={{ background: "var(--gradient-fittalir)" }}
+          >
             <CheckIcon className="h-3.5 w-3.5" />
           </span>
           Platba je potvrzená
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-green-900">
+        <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
           Objednávka je zaplacená. Co bude následovat, najdeš hned pod tímhle rámečkem.
         </p>
       </div>
