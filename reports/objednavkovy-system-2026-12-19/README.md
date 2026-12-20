@@ -379,3 +379,69 @@ ani platba tím netrpí, jen se nevykáže konverze a dá se doslat.
 Dál neověřeno: doručení konverzí do GA4 a Mety pro nové služby (payload je
 ověřený, cesta kontejnerem se musí potvrdit v Tag Assistantu) a chování na
 fyzických zařízeních a v jiném prohlížeči než Chromium.
+
+---
+
+## Nové texty děkovacích stránek (20. 12. 2026) ✅ NASAZENO
+
+Majitel nastavil ve SimpleShopu obě „URL po objednání" (webhooky zůstaly
+beze změny) a upřesnil, co se po objednávce doopravdy děje. Sekce
+„Co bude dál" proto u obou služeb dostala nové znění — jen texty, žádná
+změna logiky plateb, měření, webhooků, administrace ani automatizací.
+
+| Služba | Kroků | Změna oproti předchozímu znění |
+| --- | --- | --- |
+| Osobní rozbor jídelníčku | 3 → **2** | Začíná „Po uhrazení objednávky", výslovně jmenuje **aplikaci Fit Talíř** a 30 dní přístupu |
+| 4týdenní podpora | 2 → **3** | Začíná „Po uhrazení objednávky", přibyla **skupina na WhatsAppu** |
+
+Dřívější znění slibovalo odeslání už po *objednání*. Při platbě převodem to
+neplatilo: objednávka existuje, ale nic se neodesílá, dokud nedorazí platba.
+
+### Jedna věta, která by se řekla dvakrát
+
+Odstavec pod oddělovací čárou se dřív skládal ze dvou kusů: text z katalogu
+plus věta o hromadné poště napevno v šabloně. Obě nové služby si ale radu
+s hromadnou poštou nesou **ve svém vlastním znění**, takže by na stránce
+stála dvakrát. Šablona proto odstavec vypisuje doslova a celé znění je
+v katalogu. **Kuchařce se tím nezměnilo nic** — tatáž věta je teď v její
+položce katalogu a stránka vypadá stejně jako předtím (ověřeno na produkci,
+viz níž).
+
+Hlídá to nová kontrola v `OBJEDNAVKA 9`: šablona k odstavci nesmí nic
+připojovat a slovo „spam" se v ní nesmí objevit vůbec. Ověřeno i negativně
+— s vrácenou větou test spadne.
+
+### Kontroly před nasazením
+
+| Kontrola | Výsledek |
+| --- | --- |
+| `tsc --noEmit` | **0** chyb |
+| `eslint .` | **0** chyb (3 varování, všechna starší a mimo tuhle změnu) |
+| `npm test` | **398** testů, **0** selhání |
+| `next build` | přeloženo, všechny tři děkovací stránky předgenerované |
+
+### Ověření na produkci (20. 12. 2026, po nasazení `42f857f`)
+
+Nové znění bylo na `web.fitbezcasu.cz` do 40 vteřin od pushe. Odečteno
+přímo z HTML produkčních stránek:
+
+- **Osobní rozbor** — 2 kroky v pořadí ze zadání, pod čarou právě jedna
+  věta o hromadné poště;
+- **4týdenní podpora** — 3 kroky, pod čarou věta o e-mailu + věta
+  o hromadné poště, dohromady jednou;
+- **Vánoční kuchařka** — odstavec pod čarou **doslova stejný** jako před
+  nasazením;
+- všech šest objednávkových i děkovacích stránek vrací **HTTP 200**,
+  děkovací stránky mají `noindex, nofollow`, nadpis, kontakt na podporu
+  i cestu zpět beze změny;
+- jediný výskyt slova „purchase" ve zdroji děkovací stránky je **pojistka**
+  blokující zprávu SimpleShopu — žádná konverze se odsud nevykazuje.
+
+Neověřeno: vzhled na fyzických zařízeních (kontrolován zdroj HTML, ne
+snímek obrazovky). Rozložení ani třídy se ale nezměnily — jediná úprava
+v šabloně je odebrání jedné věty z existujícího odstavce.
+
+### Co z toho plyne pro finální ověření
+
+Návrh dvoufázového ověření celého řetězu je v
+[FINALNI-OVERENI.md](FINALNI-OVERENI.md).
