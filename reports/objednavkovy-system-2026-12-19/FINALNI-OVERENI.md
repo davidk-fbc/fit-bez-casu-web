@@ -1,164 +1,315 @@
-# Finální ověření objednávkového procesu — návrh
+# Finální ověření objednávkového procesu
 
-**20. 12. 2026. Jen návrh. Žádná objednávka ani platba nevznikla a nic
-v SimpleShopu, Systeme.io, GA4 ani Metě jsem neměnil.**
+**Stav k 20. 12. 2026. Žádná objednávka ani platba nevznikla a v SimpleShopu,
+Systeme.io, GA4, Metě ani v žádné produkční konfiguraci jsem nic neměnil.**
 
 Cílem je prokázat celý řetěz od kliknutí na prodejní stránce až po konverzi
-v GA4 a v Metě — u obou služeb osobní podpory, tedy *Osobního rozboru
-jídelníčku* (153110) a *4týdenní podpory* (153111).
+v GA4 a v Metě u obou služeb osobní podpory — *Osobního rozboru jídelníčku*
+(153110) a *4týdenní podpory* (153111).
 
 ---
 
-## Nejdřív tři věci, které rozhodují o tom, jak se dá testovat
+## Část 1 — Konfigurace: co je ověřené
 
-### 1. Testovací objednávka GA4 ani Metu nikdy nezasáhne
-
-Je to schválně a je to tak od spuštění prodeje kuchařky. Doklad, který má
-v API SimpleShopu `test_mode = true`, skončí v obou kanálech jako
-`skipped_test` a **neodešle se nikam** (`lib/purchases/dispatch.ts`).
-Proměnná `PURCHASE_ALLOW_TEST_DISPATCH`, která testovací doklady pouštěla
-aspoň na validační endpoint GA4, byla před ostrým provozem odstraněna.
-
-Z toho plyne jediný možný závěr: **že konverze doopravdy dorazí do GA4 a do
-Mety, prokáže výhradně jedna skutečná placená objednávka.** Testovací
-objednávka prokáže všechno ostatní — a prokáže i to, že se testovací doklad
-do statistik nedostane, což je samo o sobě hodnotná kontrola.
-
-### 2. Testovací objednávka naopak spustí zákaznickou automatizaci celou
-
-Administrace testovací doklady nijak nefiltruje
-(`lib/integrations/processor.ts`): ověří platbu, založí kontakt v
-Systeme.io, přidá štítek, a pokud je zapnutý `FITTALIR_FANOUT_ENABLED`,
-předá objednávku i Fit Talíři. Testovací objednávka tedy **opravdu rozešle
-zákaznické e-maily** na adresu, kterou v ní zadáš.
-
-Proto: testovací objednávku zadávej na vlastní e-mail, který ještě není
-kontaktem v Systeme.io, a po testu po sobě ukliď (štítek, kontakt).
-
-### 3. V TEST režimu se neplatí, ale ani nevrací
-
-SimpleShop i v TEST režimu přesměrovává na **ostrou** bránu Comgate.
-Testovací objednávku proto nech **nezaplacenou** a označ ji jako uhrazenou
-ručně v administraci SimpleShopu. Ruční označení webhook spustí, ale
-prohlížeč na „URL po objednání" **nevrátí** — děkovací stránku je pak nutné
-otevřít ručně, s číslem dokladu v adrese:
-`https://web.fitbezcasu.cz/dekujeme/osobni-rozbor-jidelnicku?doklad=<ČÍSLO>`.
-
----
-
-## Co je potřeba zkontrolovat ještě před testem
-
-| # | Co | Kde | Proč to rozhoduje |
+| # | Co | Čím je to prokázané | Výsledek |
 | --- | --- | --- | --- |
-| 1 | `PURCHASE_MEASUREMENT_ENABLED` = `true` | Vercel → administrace | Při `false` projde všechno kromě konverze. Hodnotu nejde přečíst (Secret), obě varianty jsou platné. |
-| 2 | `PURCHASE_MEASUREMENT_URL` = `https://web.fitbezcasu.cz/api/webhooks/simpleshop` | Vercel → administrace | Bez koncového slugu produktu; ten doplní administrace podle služby. |
-| 3 | `SIMPLESHOP_ADMIN_PROVISIONING_ENABLED` a `FITTALIR_FANOUT_ENABLED` | Vercel → administrace | Rozhodují, jestli se 30 dní Fit Talíře udělí samo, nebo ručně. Děkovací stránka ten přístup od 20. 12. 2026 slibuje. |
-| 4 | Interní ID obou produktů | Vercel → web | Bez nich webhook vrátí `503 not_configured`. Zvenčí to nejde poznat: token se kontroluje dřív než produkt. |
-| 5 | TEST režim produktu | SimpleShop → produkt → Ostatní | Pro fázi A zapnutý, pro fázi B vypnutý. |
+| 1 | Administrace načte **celou** konfiguraci měření | Webhook administrace odpovídá na dotaz s neplatným tokenem `401 {"status":"unauthorized"}`. Prostředí se parsuje **dřív** než se porovná token, a nové proměnné jsou povinné, jakmile je měření zapnuté — kdyby kterákoli chyběla nebo měla špatný tvar, vrátil by se `500`. | **✅ v pořádku** |
+| 2 | `PURCHASE_MEASUREMENT_ENABLED`, `…_URL`, `…_SECRET` | Vercel → *admin-fit-bez-casu*. Všechny tři existují, rozsah **Production**, přidané ~3 h před posledním produkčním sestavením administrace. | **✅ existují** |
+| 3 | `SIMPLESHOP_PRODUCT_OSOBNI_ROZBOR_ID`, `SIMPLESHOP_PRODUCT_4TYDENNI_PODPORA_ID` | Vercel → *fit-bez-casu-web*. Hledáno **přesným názvem** z kódu (`lib/purchases/products.ts`) — obě se našly, rozsah **Production**, přidané 19. 12. Dnešní produkční nasazení webu je tedy obsahuje. | **✅ existují, názvy sedí** |
+| 4 | `SIMPLESHOP_PRODUCT_DIET_REVIEW_ID` ve Fit Talíři | Vercel → *fit-bez-casu*. Existuje, Production, přidaná 23. 9. Poslední produkční nasazení Fit Talíře je z 19. 12. večer (`b66494f`), tedy mnohem novější než ta proměnná — běžící verze ji má. | **✅ existuje** |
+| 5 | Webhook Fit Talíře žije a má načtený `SIMPLESHOP_WEBHOOK_SECRET` | `GET /api/webhooks/simpleshop` bez tokenu → `401 {"status":"failed"}`; holá adresa → `400 unknown_event`. Konfigurace se načítá dřív než obojí, takže rozbitá by dala `500`. | **✅ v pořádku** |
+| 6 | `FITTALIR_FANOUT_ENABLED`, `FITTALIR_WEBHOOK_URL`, `FITTALIR_SIMPLESHOP_WEBHOOK_SECRET` | Vercel → *admin-fit-bez-casu*. Všechny tři existují, Production, 23. 9. | **✅ existují** |
+
+### Proč „existuje" není „je zapnuto"
+
+Hodnoty jsou ve Vercelu uložené jako **citlivé**: u každé je zámek a položka
+*Copy to Clipboard* je nedostupná. **Nepřečte je nikdo — ani majitel.**
+A protože `true` i `false` projdou validací stejně, z existence proměnné
+neplyne, že je příznak zapnutý.
+
+Zbývají dvě cesty:
+
+1. **Hodnotu přepsat** (Edit → napsat znovu → Save → **a nové nasazení**,
+   protože běžící nasazení je neměnné a změna proměnné se do něj nedostane).
+   To je zásah do produkční konfigurace.
+2. **Nechat to prokázat testovací objednávkou.** Nestojí nic, nic nemění
+   a odpověď je jednoznačná.
+
+Doporučuju druhou. Testovací doklad se navíc do GA4 ani do Mety nedostane,
+takže se tím statistiky nepoškodí.
 
 ---
 
-## Fáze A — testovací objednávka (bez peněz)
+## Část 2 — Co můžeš ověřit sám, hned a bez objednávky
 
-Dělá se u **jednoho** produktu, stačí *Osobní rozbor jídelníčku*. Druhý
-produkt sdílí tutéž šablonu i tutéž cestu, liší se jen slug a štítek.
+### 2.1 Token a ID produktů na webu — jedním dotazem
 
-**Před:** odečti si výchozí stav, jinak se po testu nepozná, co způsobil.
-Počet událostí v administraci (`/integrations/simpleshop-systeme`), poslední
-číslo dokladu ve SimpleShopu a to, že kontakt s testovacím e-mailem
-v Systeme.io ještě neexistuje.
+Jediný dotaz rozliší **čtyři** různé stavy. Vezmi hodnotu
+`SIMPLESHOP_WEBHOOK_TOKEN` (web) ze svých záznamů a dosaď ji za `<TOKEN>`:
 
-1. **Z prodejní stránky**, ne přes ručně napsanou adresu:
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "https://web.fitbezcasu.cz/api/webhooks/simpleshop/osobni-rozbor-jidelnicku?token=<TOKEN>&id=1&id_product=153110"
+```
+
+```bash
+curl -s "https://web.fitbezcasu.cz/api/webhooks/simpleshop/osobni-rozbor-jidelnicku?token=<TOKEN>&id=1&id_product=153110"
+```
+
+| Odpověď | Co to znamená |
+| --- | --- |
+| `404 {"ok":false}` | **Token nesedí.** |
+| `503 {"ok":false,"error":"not_configured"}` | Token sedí, ale ID produktu na webu **chybí**. |
+| `200 {"ok":false,"error":"product_mismatch"}` | Token sedí, ID produktu je nastavené, ale je **jiné** než 153110. |
+| `503 {"ok":false,"error":"document_not_found"}` | **Token i ID produktu sedí.** Doklad číslo 1 neexistuje, a přesně to je ten důkaz. |
+
+Totéž pro druhou službu — jiný slug, jiné ID:
+
+```bash
+curl -s "https://web.fitbezcasu.cz/api/webhooks/simpleshop/4tydenni-podpora?token=<TOKEN>&id=1&id_product=153111"
+```
+
+Nic se tím nevytvoří. Do `webhook_deliveries` přibude jeden diagnostický
+řádek `rejected:document_not_found` — to je záměr, podle něj se to pozná
+i zpětně. **Token nikam nekopíruj** (ani do reportu, ani do chatu) a po
+použití smaž řádek z historie shellu.
+
+### 2.2 Co tenhle dotaz neprokáže
+
+Že `PURCHASE_MEASUREMENT_SECRET` v administraci nese **tutéž** hodnotu.
+Dotaz prokáže jen to, že hodnota, kterou máš ty, webu vyhovuje. Shodu obou
+stran prokáže až první měřený webhook.
+
+---
+
+## Část 3 — Kde se čte stav měření
+
+**Administrace `measurement_status` nikde nezobrazuje.** Sloupce vznikly
+19. 12. 2026 v databázi, ale do obrazovky integrace se nepromítly. Čte se
+proto v Supabase (projekt *Admin Fit bez času*), SQL editor, jen čtení:
+
+```sql
+select
+  external_document_id            as doklad,
+  external_product_id             as produkt,
+  service_key                     as sluzba,
+  status                          as zpracovani,
+  measurement_status              as mereni,
+  measurement_attempt_count       as pokusu,
+  measurement_last_error_code     as chyba,
+  to_char(measurement_last_attempt_at, 'DD.MM HH24:MI:SS') as posledni_pokus,
+  to_char(received_at,  'DD.MM HH24:MI:SS')                as prijato
+from public.integration_webhook_events
+order by received_at desc
+limit 5;
+```
+
+### Diagnostická tabulka — tohle je ta odpověď na „je to zapnuté?"
+
+| `mereni` + `chyba` | Co se stalo |
+| --- | --- |
+| `sent` | **Všechno sedí** — příznak je `true`, adresa i token jsou správné, web konverzi převzal. |
+| `failed` + `measurement_disabled` | `PURCHASE_MEASUREMENT_ENABLED` **není** `true`. |
+| `failed` + `measurement_not_configured` | Chybí adresa nebo tajemství. |
+| `failed` + `measurement_bad_url` | Z `PURCHASE_MEASUREMENT_URL` nejde složit platná adresa. |
+| `failed` + `measurement_rejected` | Web odpověděl `404`. Buď **nesedí token**, nebo má `PURCHASE_MEASUREMENT_URL` na konci navíc slug produktu (správně je `https://web.fitbezcasu.cz/api/webhooks/simpleshop` a slug doplní administrace sama). Třetí možnost: doklad neprošel ověřením — jiná částka, jiný produkt. |
+| `failed` + `measurement_unavailable` | Web odpověděl `503` → ID produktu na webu chybí, nebo bylo API SimpleShopu dočasně nedostupné. Dosílá se. |
+| `failed` + `measurement_timeout` | Web neodpověděl do 8 vteřin. Dosílá se. |
+| `not_applicable` | Služba se neměří (všech 8 historických objednávek a obnovy 153112). |
+| `pending` | Zpracování ještě neskončilo. |
+
+**Zákaznice o tomhle nic neví.** Měření běží až po tom, co je objednávka
+vyřízená, a žádný jeho výsledek nedokáže zpracování změnit — hlídají to
+testy `nefunkční měření nijak nezmění zákaznickou automatizaci`,
+`ani výjimka z měření nezmění výsledek zpracování` a
+`rozbité doslání měření nesmí z hotové objednávky udělat 503`.
+
+---
+
+## Část 4 — Přidělení 30 dní Fit Talíře
+
+Takhle to jde za sebou, a každý článek je ověřitelný zvlášť:
+
+1. Administrace vyřídí objednávku 153110 a **nakonec** zavolá webhook Fit
+   Talíře (`event=paid&product=diet_review&document_id=…&email=…`).
+2. Fit Talíř si doklad **znovu ověří** v API SimpleShopu i proti exportu
+   „Kdo koupil" — nic z toho, co mu administrace pošle, nebere na slovo.
+3. Teprve pak založí **nárok** v `purchase_access_grants`
+   (`app_access`, perioda `bonus_30_days`, tedy přesně 30 dní).
+4. Nárok se **aktivuje až přihlášením**: `claim_purchase_access_grants()`
+   se spustí v přihlašovacím bootstrapu účtu s touž adresou.
+
+### Dvě místa, kde se to může tiše minout
+
+- **Vypnutý fan-out.** Při `FITTALIR_FANOUT_ENABLED` ≠ `true` vrátí
+  administrace `skipped_disabled`, událost **přesto skončí jako
+  „Dokončeno"** a nikde to nebude vidět. Hotová událost tedy **není**
+  důkazem, že přístup vznikl.
+- **Nepřihlášená zákaznice.** Nárok existuje, ale přístup se projeví až
+  po přihlášení pod touž adresou. Děkovací stránka to říká správně
+  („Informace k aktivaci přístupu ti přijdou e-mailem"), ale ten e-mail
+  musí opravdu chodit — viz část 5.3.
+
+### Jak to ověřit po testovací objednávce
+
+V Supabase **Fit Talíře** (jiný projekt než administrace), jen čtení:
+
+```sql
+select product_key, billing_period, status, source,
+       to_char(valid_from,  'DD.MM.YYYY') as plati_od,
+       to_char(valid_until, 'DD.MM.YYYY') as plati_do,
+       (claimed_by_user_id is not null)   as prevzato
+from public.purchase_access_grants
+where external_document_id = '<ČÍSLO TESTOVACÍHO DOKLADU>';
+```
+
+Řádek s `app_access` / `bonus_30_days` a rozdílem 30 dní mezi `plati_od`
+a `plati_do` znamená, že fan-out proběhl. `prevzato = false` je v pořádku —
+znamená jen, že se zatím nikdo pod tou adresou nepřihlásil.
+Prázdný výsledek znamená, že se přístup neudělil — nejpravděpodobněji
+proto, že je fan-out vypnutý.
+
+---
+
+## Část 5 — Fáze A: testovací objednávky obou produktů
+
+**Nejdřív to nepříjemné:** testovací objednávka vyžaduje zapnout u produktu
+**TEST režim**. Po tu dobu by i objednávka skutečné zákaznice vznikla jako
+testovací — bez měření a s testovacím dokladem. Dělej to proto v okně, kdy
+se neprodává, a hned po testu TEST režim **vypni**.
+
+### 5.1 Čím se to liší od ostrého provozu
+
+| | Testovací objednávka | Skutečná objednávka |
+| --- | --- | --- |
+| GA4 | `skipped_test` — **nedorazí** | `sent` |
+| Meta | `skipped_test` — Graph API se **nevolá** | `sent` |
+| Systeme.io, štítek, kampaň | **proběhne normálně** | proběhne |
+| Fit Talíř, 30 dní | **udělí se** | udělí se |
+| Doklad, e-maily SimpleShopu | vzniknou jako testovací | ostré |
+
+Administrace testovací doklady **nefiltruje**. Testovací objednávka tedy
+opravdu rozešle zákaznické e-maily na zadanou adresu — což je přesně to,
+co chceš ověřit, ale znamená to, že se musí po sobě uklidit.
+
+### 5.2 Testovací adresy
+
+Dvě **oddělené** adresy, jedna na produkt, obě do schránky, kam se dostaneš:
+
+- `…+rozbor1220@…` pro *Osobní rozbor jídelníčku*
+- `…+podpora1220@…` pro *4týdenní podporu*
+
+Pravidla:
+
+- **Nikdy** adresu skutečné zákaznice.
+- **Nikdy** `davidkrulich@gmail.com` — to je tvůj ostrý účet Fit Talíře.
+- Ani adresy QA účtů Fit Talíře: QA Plus už placený přístup má (30 dní by
+  se v něm ztratilo) a QA Trial se používá na testování trialu.
+- Adresa nesmí být existujícím kontaktem v Systeme.io, jinak se na ní
+  smíchá historie testu se skutečným kontaktem.
+
+### 5.3 Průběh (dělej napřed jen *Osobní rozbor jídelníčku*)
+
+**Napřed si odečti výchozí stav**, jinak se po testu nepozná, co test
+způsobil: počet událostí v administraci, poslední číslo dokladu ve
+SimpleShopu, a že kontakt s testovací adresou v Systeme.io neexistuje.
+
+1. **Z prodejní stránky**, ne z ručně napsané adresy:
    `web.fitbezcasu.cz/nabidka-podpory/osobni-rozbor-jidelnicku` → tlačítko
-   objednávky. Přijmi cookies včetně marketingových — bez souhlasu se
-   konverze neodešle nikdy a je to správně.
+   objednávky. **Přijmi cookies včetně marketingových** — bez souhlasu se
+   konverze neodesílá nikdy, a je to tak správně.
 2. Na `/objednavka/osobni-rozbor-jidelnicku` zkontroluj, že se vykreslil
-   formulář SimpleShopu a že se **neobjevil** záchranný odkaz (ten se ukáže
+   formulář SimpleShopu a že se **neobjevil** záchranný odkaz (ten přijde
    až po deseti vteřinách bez formuláře).
-3. Vyplň objednávku na vlastní e-mail. Na bránu **nepokračuj**.
-4. V administraci SimpleShopu označ doklad **ručně jako uhrazený**.
-5. Otevři děkovací stránku ručně s číslem dokladu (viz výš). Tady se
-   kontrolují i **nové texty**: dva body u rozboru, tři u podpory, a pod
-   čarou právě jedna věta o hromadné poště — ne dvě.
+3. Vyplň objednávku na testovací adresu. **Na platební bránu nepokračuj** —
+   SimpleShop i v TEST režimu přesměrovává na ostrou bránu Comgate.
+4. V administraci SimpleShopu označ doklad **ručně jako uhrazený**. Tím se
+   spustí webhook.
+5. Děkovací stránku otevři **ručně** (ruční označení prohlížeč nevrátí):
+   `https://web.fitbezcasu.cz/dekujeme/osobni-rozbor-jidelnicku?doklad=<ČÍSLO>`
 
-**Co se kontroluje potom:**
+### 5.4 Co zkontrolovat a kde
 
-| Vrstva | Kde | Co musí být vidět |
-| --- | --- | --- |
-| Nákupní proces | Supabase, dotaz „Kontrola zaplacené objednávky" z `docs/mereni-nakupu-simpleshop.md` | `test true`, `proces ano`, `souhlas a*true*-m*true*`, `ga1`, `dupl 1` |
-| Webhook o úhradě | tentýž dotaz, sloupec `webhook log` | `accepted` u prvního doručení |
-| Izolace testu | tentýž dotaz | `ga4 skipped_test`, `meta skipped_test` — **tohle je správný výsledek**, ne porucha |
-| Systeme.io | kontakt + štítek `zakaznik-osobni-rozbor` | kontakt vznikl, štítek sedí přesně |
-| Administrace | `/integrations/simpleshop-systeme` | nová událost, stav **Dokončeno** |
-| Měření | detail události | `measurement_status = sent`, `attempt_count = 1` |
-| Fit Talíř | účet s testovacím e-mailem | 30 dní přístupu, pokud je fan-out zapnutý |
-| E-maily | schránka testovacího e-mailu | co kampaň opravdu pošle |
+| # | Vrstva | Kde | Co musí být vidět |
+| --- | --- | --- | --- |
+| 1 | Děkovací stránka | prohlížeč | nové texty (2 body), **jedna** věta o hromadné poště, karta o stavu platby |
+| 2 | Nákupní proces a izolace testu | Supabase *webu*, dotaz „Kontrola zaplacené objednávky" z `docs/mereni-nakupu-simpleshop.md` | `test true`, `proces ano`, `souhlas a*true*-m*true*`, `ga1`, `dupl 1`, `ga4 skipped_test`, `meta skipped_test` |
+| 3 | Zpracování v administraci | `/integrations/simpleshop-systeme` | nová událost, stav **Dokončeno** |
+| 4 | **Měření** | Supabase *administrace*, dotaz z části 3 | `mereni = sent` → příznak, adresa i token jsou v pořádku |
+| 5 | Systeme.io | kontakt + štítek `zakaznik-osobni-rozbor` | kontakt vznikl, štítek přesně ten |
+| 6 | **Fit Talíř** | Supabase *Fit Talíře*, dotaz z části 4 | řádek `app_access` / `bonus_30_days` |
+| 7 | **E-maily** | testovací schránka | viz níž |
 
-**Úklid:** doklad ve SimpleShopu stornuj, v Systeme.io odeber štítek a smaž
-testovací kontakt, v Fit Talíři přístup zruš. V databázi webu testovací
-řádek **nech být** — `is_test` ho ze statistik i z hlídky poruch vyřazuje.
+### 5.5 E-maily: co má přijít a co v nich musí být
+
+Tohle je ta část, kterou nejde ověřit odjinud než ze schránky. Zkontroluj
+u každého e-mailu **odesílatele, předmět, čas doručení a obsah**, a hlavně
+jestli **sedí se slibem na děkovací stránce**:
+
+*Osobní rozbor jídelníčku* — stránka slibuje dvě věci:
+
+1. „e-mail se všemi potřebnými instrukcemi k osobnímu rozboru jídelníčku" —
+   musí dorazit a musí opravdu obsahovat postup (vstupní dotazník, jak
+   zapsat pět běžných dní);
+2. „Informace k aktivaci přístupu ti přijdou e-mailem" — musí dorazit
+   návod, jak si účet Fit Talíře založit/přihlásit se **toutéž adresou**,
+   jinak se nárok nikdy neaktivuje.
+
+*4týdenní podpora* — stránka slibuje tři věci: informace k zahájení
+spolupráce, týdenní zpětnou vazbu po čtyři týdny a **možnost přidat se do
+skupiny na WhatsAppu**. Ověř, že e-mail odkaz na skupinu skutečně nese.
+
+Když některý e-mail nedorazí, podívej se v Systeme.io, jestli je kampaň
+spuštěná a jednotlivé e-maily v ní **aktivní** (ne pozastavené). Vypnutý
+e-mail v kampani se nijak neohlásí — kontakt dostane štítek, kampaň se
+„spustí" a zákaznici nepřijde nic.
+
+### 5.6 Druhý produkt
+
+Totéž pro *4týdenní podporu*, zkráceně: nové texty (3 body), štítek
+`zakaznik-4-tydny-podpory`, `mereni = sent`, e-maily včetně WhatsAppu.
+Fit Talíř se u ní **nekontroluje** — e-mailové konzultace přístup do
+aplikace nedostávají a `grantAccess` je pro ně `skipped_not_applicable`.
+
+### 5.7 Úklid po testu
+
+1. **Vypni TEST režim** u obou produktů.
+2. Testovací doklady ve SimpleShopu stornuj.
+3. V Systeme.io odeber štítky a smaž oba testovací kontakty.
+4. Ve Fit Talíři zruš nárok z testovacího dokladu (pokud se claimnul,
+   i přístup).
+5. V databázi webu testovací řádky **nech být** — `is_test` je vyřazuje
+   ze statistik i z hlídky poruch.
 
 ---
 
-## Fáze B — jedna skutečná objednávka (490 Kč)
+## Část 6 — Fáze B: jedna skutečná objednávka
 
-Tohle je jediná část, která prokáže konverzi v GA4 a v Metě. Bez ní zůstane
-poslední článek řetězu neověřený.
+**Nedělat teď.** Zbývá jako poslední krok, až fáze A projde u obou produktů.
+Je to jediná věc, která prokáže konverzi v GA4 a v Metě, protože testovací
+doklad se tam z principu nedostane a Meta nemá žádný validační endpoint.
 
-**Napřed vypni TEST režim produktu.**
+Až na to dojde: TEST režim vypnutý, objednávka z prodejní stránky v jiném
+prohlížeči než fáze A, platba **kartou** (u převodu čeká celý řetěz na
+banku). Do minuty musí být `ga4 sent` a `meta sent`, v GA4 v reálném čase
+`purchase` 490 CZK a v Metě jediná událost `Purchase` z Conversions API.
+Pak zkouška duplicity: obnovit děkovací stránku a nechat doručit webhook
+znovu — `dupl` zůstane `1`, druhý nákup nikde nepřibude a administrace
+odpoví `already_processed`.
 
-1. Znovu z prodejní stránky, v **jiném prohlížeči nebo anonymním okně** než
-   fáze A (jinak se nový nákupní proces zamíchá se starými cookies).
-2. Zaplať **kartou**, ne převodem. U převodu čeká celý řetěz na banku a
-   ověření se protáhne o dny.
-3. Po platbě tě SimpleShop sám vrátí na děkovací stránku. Zkontroluj kartu
-   **„Platba je potvrzená"** — a že to tvrdí stránka, ne adresa.
-
-**Co se kontroluje potom:**
-
-| Kdy | Kde | Co musí být vidět |
-| --- | --- | --- |
-| do minuty | Supabase, tentýž dotaz | `test false`, `ga4 sent +Xs`, `meta sent +Xs`, `dupl 1` |
-| do minuty | GA4 → Přehledy → V reálném čase | `purchase`, hodnota 490 CZK |
-| do minuty | Meta → Správce událostí → dataset 709837008538034 | `Purchase` z Conversions API, 490 CZK, **jedna** událost |
-| do 5 minut | administrace | událost **Dokončeno**, `measurement_status = sent` |
-| do 5 minut | Systeme.io | kontakt + štítek |
-| za 24–48 h | GA4 → Monetizace / Akvizice | nákup přiřazený ke zdroji, ze kterého jsi přišel |
-
-**Zkouška duplicity (dělej ji):** obnov děkovací stránku a nech SimpleShop
-doručit webhook o úhradě znovu (v administraci u dokladu). Správný výsledek
-je `{"ok":true,"repeat":true}`, `dupl` zůstane `1`, v GA4 ani v Metě
-nepřibude druhý nákup a administrace odpoví `already_processed`.
-
-**Úklid a co po něm zůstane:** platbu ve SimpleShopu vrať. **Konverzi už
-z GA4 ani z Mety nikdo nesmaže** — v obou zůstane natrvalo jeden nákup za
-490 Kč k tomuhle datu. Počítej s tím v reportech a poznač si datum.
+**Vrácení platby konverzi z GA4 ani z Mety nesmaže.** V obou zůstane
+natrvalo jeden nákup k tomu datu; počítej s tím v reportech.
 
 ---
 
-## Co se tímhle ověřit nedá vůbec
+## Část 7 — Co se ověřit nedá vůbec
 
-- **Hodnotu `PURCHASE_MEASUREMENT_ENABLED`.** Je uložená jako Secret;
-  `true` i `false` projdou validací a `false` se pozná jedině podle toho,
-  že `measurement_status` zůstane `pending`.
-- **Atribuci na konkrétní kampaň Meta Ads.** Z vlastní návštěvy nevzejde
-  `fbc`, pokud nepřijdeš přes skutečný reklamní proklik. Bez něj Meta
-  událost spáruje jen podle e-mailu a IP, což je slabší spoj.
-- **Chování při platbě převodem.** Ověří ho až první skutečná taková
+- **Hodnoty citlivých proměnných.** Nepřečte je nikdo; jedinou odpovědí je
+  chování (část 3).
+- **Atribuce na konkrétní kampaň Meta Ads.** Z vlastní návštěvy nevznikne
+  `fbc`; bez skutečného reklamního prokliku páruje Meta událost jen podle
+  hashovaného e-mailu a IP, což je slabší spoj.
+- **Chování při platbě převodem.** Ověří ho až první taková skutečná
   objednávka: děkovací stránka tehdy ukáže „čeká na platbu" a konverze
   vznikne až po připsání peněz.
-
----
-
-## Pořadí, které doporučuju
-
-1. Pět kontrol konfigurace z tabulky výš — bez nich nemá test smysl.
-2. Fáze A na *Osobním rozboru jídelníčku*.
-3. Fáze A na *4týdenní podpoře*, zkráceně: stačí štítek
-   `zakaznik-4-tydny-podpory`, nové texty a `measurement_status`.
-4. Fáze B — **jedna** skutečná objednávka, levnější z obou služeb.
-5. Po 48 hodinách odečti atribuci v GA4 a doplň ji do tohohle dokumentu.
-
-Fázi B nedělej dřív, než projde fáze A. Skutečná objednávka v řetězu, který
-se ještě ladí, znamená peníze, zákaznický e-mail a konverzi ve statistikách,
-které už nejdou vzít zpět.
+- **Zařazení do kampaně v Systeme.io přes API.** Jejich API neumí
+  přihlášení ke kampani přečíst — jde to jen očima v jejich administraci.
