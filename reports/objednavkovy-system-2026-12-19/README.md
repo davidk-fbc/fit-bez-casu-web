@@ -445,3 +445,75 @@ v šabloně je odebrání jedné věty z existujícího odstavce.
 
 Návrh dvoufázového ověření celého řetězu je v
 [FINALNI-OVERENI.md](FINALNI-OVERENI.md).
+
+## Sjednocení grafiky šesti stránek (20. 12. 2026) ✅ NASAZENO
+
+Objednávka a poděkování jsou jediná dvě místa, kde kupující přechází z Fit
+bez času do Fit Talíře. Vypadaly ale jako něco třetího: krémové pozadí
+`#fffaf4` (to patří prodejním stránkám kuchařek) a zelené potvrzení platby.
+Zelená není barva ani jedné ze dvou značek.
+
+### Co se změnilo v kódu — commit `4a5ad52`
+
+| Prvek | Bylo | Je |
+| --- | --- | --- |
+| Pozadí šesti stránek (`OrderShell`) | `#fffaf4` | **`#f6f6fb`** |
+| „Platba je potvrzená" (`OrderReturn`) | `green-50/200/600/900` | bílá karta, kolečko se značkovým přechodem |
+| „Zpět na Fit bez času" | `--color-text` (téměř černá) | `--gradient-fittalir` |
+
+**Odstíny nejsou zvolené, ale odečtené z produkce Fit Talíře** —
+`fittalir.fitbezcasu.cz/objednavka/app-rocne`, 20. 12. 2026:
+`<main>` má `rgb(246, 246, 251)`, objednávkové tlačítko
+`linear-gradient(to right, rgb(47, 107, 255), rgb(155, 61, 219))`.
+Prodejní stránky osobního rozboru a 4týdenní podpory týmiž odstíny svítí už
+od začátku (`PrivatePageRenderer`), takže kupující projde celou cestou
+v jedné paletě.
+
+Rozsah: 4 soubory, 43 řádků přidaných, 6 odebraných. Webhooků, měření, cen,
+ID produktů, automatizací ani schválených textů se to nedotklo.
+
+### Obchodní podmínky patří do SimpleShopu, ne do CSS
+
+Větu „Nákupem souhlasíte s obchodními podmínkami prodejce David Krulich."
+nevykresluje náš kód — doplňuje si ji formulář SimpleShopu sám, **když
+u produktu není nastavený žádný checkbox**
+([nápověda Redbitu](https://podpora.redbit.cz/navod/checkboxy-nastaveni/)).
+Schovat ji CSS by znamenalo, že zákaznice souhlasí s něčím, co nevidí; místo
+toho ji nahradil nativní povinný checkbox typu *Obchodní podmínky*
+(úprava produktu → záložka **Ostatní** → sekce **Obchodní podmínky a jiné
+texty**). Majitel ho nastavil 20. 12. 2026.
+
+### Ověřeno na produkci po nasazení
+
+| Co | Výsledek |
+| --- | --- |
+| Pozadí všech šesti stránek | `rgb(246, 246, 251)` = `#F6F6FB` ✅ |
+| Nativní checkbox, osobní rozbor + 4týdenní podpora | `Souhlasím s {obchodními podmínkami}.` povinný, nepředzaškrtnutý ✅ |
+| Formuláře všech tří produktů | vykreslené, pole i tlačítko ✅ |
+| TEST režim | vypnutý u všech tří ✅ |
+| Desktop 1440 px i telefon 390 × 844 | snímky celých stránek ✅ |
+
+Snímky: `/home/ubuntu/prace/snimky-produkce-2026-12-20/`.
+
+### ⚠️ Vánoční kuchařka nemá ve formuláři obchodní podmínky vůbec
+
+Zjištěno při ověřování, **není to následek téhle změny**. Produkt `164538`
+má jediný checkbox — souhlas se zpřístupněním digitálního obsahu před
+uplynutím 14denní lhůty. Protože checkbox existuje, SimpleShop výchozí větu
+o obchodních podmínkách **nedoplňuje**, a vlastní odkaz na ně produkt nemá:
+řetězec „obchodn" se v HTML formuláře `LrpNl` nevyskytuje ani jednou.
+Formulář tak od zákaznice bere souhlas s jednou věcí a s podmínkami prodeje
+s ničím.
+
+Náprava je stejná jako u ostatních dvou: přidat produktu druhý checkbox typu
+*Obchodní podmínky*. Je to nastavení SimpleShopu, do kterého nezasahuju.
+
+### Co zůstalo záměrně
+
+- **Zelené tlačítko a rámeček položky uvnitř formuláře.** Kreslí je
+  SimpleShop (`primaryColor-background`), mění se v úpravě produktu,
+  záložka **Formulář**. Majitel si je upraví sám.
+- **Krémová na prodejní stránce Vánoční kuchařky.** Zadání mluví o šesti
+  objednávkových a děkovacích stránkách; prodejní stránka je jiná věc.
+- **Fialové odkazy** (podpora, záchranný odkaz). Fit Talíř má na jejich
+  místě modrou, ale fialová je barva značky Fit bez času, ne odchylka.
