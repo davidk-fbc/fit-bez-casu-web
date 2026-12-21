@@ -517,3 +517,258 @@ Náprava je stejná jako u ostatních dvou: přidat produktu druhý checkbox typ
   objednávkových a děkovacích stránkách; prodejní stránka je jiná věc.
 - **Fialové odkazy** (podpora, záchranný odkaz). Fit Talíř má na jejich
   místě modrou, ale fialová je barva značky Fit bez času, ne odchylka.
+
+---
+
+## Testovací objednávka osobního rozboru (20. 12. 2026) ✅ PROŠLA
+
+První průchod celým řetězem na ostrém provozu. Produkt 153110 byl na dobu
+vytvoření dokladu přepnutý do TEST režimu a hned po něm zase zpátky; doklad
+byl ručně označený za uhrazený, protože TEST režim ve SimpleShopu stejně
+přesměrovává na ostrou bránu Comgate a jediná povolená metoda je karta.
+
+Doklad **13642866 / TEST00001**, 490 Kč, `davidkrulisek+rozbor1220@gmail.com`.
+
+### Časová osa (pražský čas)
+
+| Čas | Co se stalo |
+| --- | --- |
+| 23:29:35 | vznikl nákupní proces na `/objednavka/osobni-rozbor-jidelnicku` |
+| 23:37:15 | děkovací stránka spojila doklad s procesem (1. pokus ze 3) |
+| 23:44:05 | administrace přijala webhook po uhrazení |
+| 23:44:11 | Fit Talíř zapsal nárok na 30 dní |
+| 23:44:13 | administrace uzavřela zpracování jako `completed` |
+| 23:44:15 | web zapsal konverzní událost |
+
+Celý řetěz tedy trvá **deset vteřin** od webhooku po zápis na webu.
+
+### Co se ověřilo
+
+| Oblast | Výsledek |
+| --- | --- |
+| Zpracování webhooku v administraci | `completed`, 1. pokus, bez chyby |
+| Systeme.io: kontakt a štítek `zakaznik-osobni-rozbor` | proběhlo — stav `completed` se nastaví až po nich |
+| Fit Talíř: nárok | `app_access` / `bonus_30_days`, zdroj `simpleshop`, produkt 153110 |
+| Platnost nároku | 20. 12. 2026 00:00 → 19. 01. 2027 00:00 Praha = přesně 30 dní |
+| Nárok ještě nepřevzatý | `claimed_by_user_id` je prázdné, stav `pending` — správně |
+| Předání měřicího webhooku | `measurement_status = sent`, 1. pokus, bez chyby |
+| Příznak `is_test` | **`true`** — načtený z API SimpleShopu, ne odvozený z čísla dokladu |
+| Částka a měna | 490 CZK, souhlasí s katalogem i s hodnotou hlášenou z formuláře |
+| Počet konverzních událostí | **1** — žádná duplicita |
+| GA4 / Meta | `skipped_no_consent` — viz omezení níž |
+
+První ostrý důkaz, že rozvětvení měření z 19. 12. (migrace
+`20261219170000_purchase_measurement_fanout.sql`, commity `9799a4a` + `c814d05`)
+funguje: administrace předala nákup webu a web ho přijal.
+
+### Omezení tohoto testu
+
+**Souhlas s cookies nebyl udělený.** V `checkout_attribution` je
+`consent_analytics = false` i `consent_marketing = false`, a s nimi se
+neuložilo ani GA4 `client_id`, ani `_fbp`, ani `_fbc`. Nejspíš proto, že
+prohlížeč měl rozhodnutí o cookies uložené z dřívějška a lišta se vůbec
+neukázala.
+
+Důsledky:
+
+1. **GA4 i Meta skončily na `skipped_no_consent`**, ne na `skipped_test`.
+   Na výsledku to nemění nic — testovací doklad se do GA4 ani do Mety
+   neodesílá tak jako tak. Mění to jen zaznamenaný důvod.
+2. **Neověřil se sběr identifikátorů** (GA4 `client_id`, `_fbp`, `_fbc`)
+   ani zápis souhlasu. To zůstává prokázané jen z 4. 12. 2026, kdy se
+   `_fbp` ověřovalo proti skutečné cookie v prohlížeči.
+3. **Zpětně to doplnit nejde.** Nákupní proces se dá doplnit o souhlas jen
+   dokud nemá přihlášený doklad (`existing.document_id === null`
+   v `lib/purchases/attribution-handler.ts`). Opětovné otevření
+   objednávkové stránky by založilo nový, prázdný proces.
+
+Skutečné odeslání do GA4 a do Mety tedy prokáže teprve fáze B — jedna ostrá
+objednávka se skutečným souhlasem.
+
+### Aktivace přístupu po registraci (ověřeno)
+
+Majitel založil účet na `davidkrulisek+rozbor1220@gmail.com`, potvrdil
+registraci a přihlásil se. Nárok se vyzvedl sám — při přihlášení běží
+kontrola přístupu, která volá `claim_purchase_access_grants`.
+
+| Co | Výsledek |
+| --- | --- |
+| `purchase_access_grants.status` | **`claimed`** |
+| `claimed_by_user_id` | vyplněné |
+| Řádek v `user_entitlements` | `app_access`, zdroj `webhook`, stav `active` |
+| Platnost oprávnění | 20. 12. 2026 00:00 → 19. 01. 2027 00:00 Praha |
+| `revoked_at` | prázdné |
+| `origin_purchase_grant_id` | vyplněné — oprávnění ukazuje zpět na svůj grant |
+| Duplicity | žádné: 1 grant, 1 oprávnění |
+| V aplikaci | „Aktuální přístup: Aplikace", platnost do 19. 1. 2027, zbývá 29 dní |
+
+„Zbývá 29 dní" není chyba o jedničku: účet vznikl 20. 12. večer a konec je
+19. 01. v 00:00, takže do konce zbývá 29 celých dní a pár hodin.
+
+**Trial se nezaložil vůbec.** Oprávnění je jediné. Účet, který má placený
+`app_access`, trial nedostává.
+
+### Skončení trialu bonusový přístup neohrozí
+
+Ověřeno v `resolveEffectiveAccess()` v `lib/supabase/entitlements.ts`:
+
+1. Každý řádek se posuzuje samostatně — `isEntitlementActive()` se ptá jen
+   na jeho vlastní `status`, `revoked_at` a interval
+   `[valid_from, valid_until)`. Vypršení jednoho řádku se nedotkne jiného.
+2. Placená oprávnění mají přednost před trialem výslovně:
+   `paidCandidates.length > 0 ? paidCandidates : candidates`. Trial se
+   bere v potaz, teprve když žádné placené oprávnění není.
+
+Konec trialu tedy může nanejvýš odebrat trialový řádek z výběru. Zkrátit,
+odvolat ani zakrýt bonusový řádek nedokáže. U tohoto účtu je to stejně
+bezpředmětné — trialový řádek neexistuje.
+
+### Stopa v administraci
+
+Zpracování nákupu není jen zápis do logu: administrace z něj udělá
+skutečnou zakázku. Po testu v ní je:
+
+| Tabulka | Řádků | Co to je |
+| --- | --- | --- |
+| `service_clients` | 1 | klient „David Test Ro…", zdroj SimpleShop |
+| `service_cases` | 1 | zakázka `diet_review`, stav **`planned`** |
+| `service_purchases` | 1 | 490,00 CZK, `paid` |
+| `diet_review_workflows` | 1 | založený automaticky k zakázce |
+| `integration_webhook_events` | 1 | záznam o zpracování |
+| `client_links`, `client_notes`, `client_tasks`, `diet_review_assessments`, `email_consultation_workflows` | 0 | nic |
+
+**Zakázka ve stavu `planned` sedí v pracovní frontě jako každá jiná.**
+Úklid tedy není kosmetika.
+
+---
+
+## Test 4týdenní podpory — 21. 12. 2026
+
+Produkt **153111**, 990 Kč, doklad **TEST00003 / 13649584**.
+
+### Výchozí stav před objednávkou
+
+Produkt 153111 má v administraci tři ostré události z 1. 8. a 23. 9. 2026,
+všechny `completed` a všechny se štítkem 2114132. Webhook po úhradě tedy
+existuje a doručuje už dávno.
+
+Všechny tři přitom nesou `measurement_status = not_applicable`. To není
+chyba: migrace `20261219170000` ten sloupec přidala právě s touto výchozí
+hodnotou a teprve pak ji změnila na `pending`. **Naše testovací objednávka
+je vůbec první měřená objednávka produktu 153111.**
+
+Testovací adresa `davidkrulisek+podpora1221@gmail.com` se před testem
+nevyskytovala v žádné ze 48 tabulek.
+
+Po návštěvě prodejní a objednávkové stránky v anonymním okně se uložil
+analytický i marketingový souhlas, GA4 `client_id`, `session_id` a Meta
+`_fbp`. `_fbc` chybí — vzniká jedině z prokliku z reklamy Mety.
+
+### TEST režim
+
+Formulář `KbKeK` jsem stáhl přímo ze SimpleShopu, ne přes náš web, aby
+kontrola sama nezaložila další nákupní proces. Po normalizaci tokenů se
+snímek před zapnutím a po zapnutí TEST režimu lišil jediným skutečným
+řádkem:
+
+```diff
+-<div class="header-main custom-h2Color">Objednávka</div>
++<div class="header-main custom-h2Color">Objednávka <span style="color: var(--c-warning, #ffd21e);">(TEST)</span>
+```
+
+Cena `990.00`, produkt `153111` i povinný checkbox obchodních podmínek
+zůstaly beze změny. Po vypnutí TEST režimu je formulář zpátky v ostrém
+stavu — nula výskytů řetězce „TEST".
+
+### Kontrola dokladu před úhradou
+
+Majitel spustil kontrolu z Terminálu na svém MacBooku, token tedy nikdy
+neopustil jeho stroj:
+
+```
+HTTP 503  {"ok":false,"error":"not_paid"}
+```
+
+Dokazuje to čtyři věci najednou: token je platný, `id_product=153111`
+souhlasí s proměnnou ve Vercelu, doklad existuje a není ani storno, ani
+dobropis. Částku to neověřuje — měna i hodnota se v `verify-payment.ts`
+kontrolují až za `not_paid`.
+
+### Propojení dokladu
+
+Děkovací stránka otevřená ve stejném anonymním okně navázala na existující
+nákupní proces, místo aby založila nový:
+
+```
+ATRIBUCE vznik=19:44:04  doklad=13649584  spojeno=22:54:35  uuid=true
+         hodnota=990 CZK  ANA=true  MKT=true  ga_client_id i _fbp zachovány
+```
+
+### Zpracování po úhradě
+
+Přijato **23:05:06**, hotovo **23:05:11** — pět sekund, jeden pokus, bez
+chyby.
+
+| Co | Výsledek |
+| --- | --- |
+| Událost webhooku | `completed`, 1 pokus, `mutation_phase = added` |
+| Systeme.io | kontakt vytvořen, štítek **2114132** přidán nově (`tag_was_present = false`) |
+| Zakázka | **1** — `email_consultation` / `planned`, 990,00 CZK, `paid`, zdroj `simpleshop` |
+| Začátek podpory | 21. 12. 2026 00:00 Europe/Prague — půlnoc dne úhrady, ne okamžik platby |
+| Workflow | **1**, rozsah 2026-12-21 → 2027-01-17, tedy začátek + 27 dní |
+| Týdny podpory | **4** |
+| Nákup | 990,00 CZK, `paid`, **`is_test = true`** |
+| Měření | `measurement_status = sent`, 1 pokus, 23:05:19 |
+
+### Měření se zastavilo tam, kde mělo
+
+Záznam o doručení na webu:
+
+```
+paid/accepted [ga4:skipped_test, meta:skipped_test]
+```
+
+A konverze samotná:
+
+```
+KONVERZE simpleshop/purchase  tx=TEST00003  990 CZK  is_test=true
+  GA4   skipped_test  pokusů=0  odesláno=NIKDY
+  META  skipped_test  pokusů=0  odesláno=NIKDY
+```
+
+Nula pokusů a prázdné `sent_at` u obou kanálů jsou tvrdý důkaz, že se
+testovací konverze do GA4 ani do Mety ani nepokusila odejít. Stav
+`skipped_test` sám o sobě by to neprokázal — ten říká jen, jak kanál
+skončil.
+
+### Žádná duplicita
+
+Zakázka 1, konverze 1, událost webhooku 1. Ochrana proti duplicitě je
+navíc vidět v praxi: platební webhook zkusil doklad propojit znovu
+a rozpoznal, že propojený už je.
+
+```
+link_by_uuid / already_linked [uuid_present]
+```
+
+### 4týdenní podpora nedává přístup do Fit Talíře
+
+Potvrzeno dvěma nezávislými odečty:
+
+1. Plošné hledání přes všech **35 tabulek** projektu Fit Talíře — na číslo
+   dokladu, testovací adresu, `TEST00003`, jméno i product id `153111`.
+   **Nic nenalezeno.**
+2. Poslední nárok ze SimpleShopu je z **17. 12. 2026 13:07**, poslední
+   oprávnění i poslední účet z 19. 12. 2026 — tedy ještě před oběma testy.
+
+Odpovídá to kódu: `FIT_TALIR_PRODUCT_BY_SERVICE` v
+`lib/integrations/fittalir.ts` mapuje jedině `diet_review`, takže
+`email_consultation` skončí na `skipped_not_applicable`.
+
+### Omezení tohoto testu
+
+GA4 ani Meta nedostaly nic — a to je žádaný výsledek, ne nedostatek.
+Zároveň to znamená, že **skutečné doručení konverze do GA4 a Meta Ads
+zůstává neověřené**. Prokáže to až jedna opravdová placená objednávka se
+souhlasem. Ověřené je všechno, co jí předchází: že se událost předá, že ji
+web přijme, rozpozná jako testovací a správně zastaví.
