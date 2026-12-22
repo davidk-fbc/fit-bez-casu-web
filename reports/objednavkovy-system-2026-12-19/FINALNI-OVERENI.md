@@ -114,7 +114,7 @@ limit 5;
 | `failed` + `measurement_rejected` | Web odpověděl `404`. Buď **nesedí token**, nebo má `PURCHASE_MEASUREMENT_URL` na konci navíc slug produktu (správně je `https://web.fitbezcasu.cz/api/webhooks/simpleshop` a slug doplní administrace sama). Třetí možnost: doklad neprošel ověřením — jiná částka, jiný produkt. |
 | `failed` + `measurement_unavailable` | Web odpověděl `503` → ID produktu na webu chybí, nebo bylo API SimpleShopu dočasně nedostupné. Dosílá se. |
 | `failed` + `measurement_timeout` | Web neodpověděl do 8 vteřin. Dosílá se. |
-| `not_applicable` | Služba se neměří (všech 8 historických objednávek a obnovy 153112). |
+| `not_applicable` | Služba se neměří. Nese ho 8 historických objednávek a tři starší objednávky obnovy 153112 — **obnova se od 22. 12. 2026 měří**, ale zpětně se nedosílá. Nový `not_applicable` by dnes znamenal službu, kterou web nezná. |
 | `pending` | Zpracování ještě neskončilo. |
 
 **Zákaznice o tomhle nic neví.** Měření běží až po tom, co je objednávka

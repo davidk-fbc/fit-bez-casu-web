@@ -59,6 +59,14 @@ export type OrderableProduct = {
   /** Kam vedou prodejní stránky tohohle produktu - jen pro dohledání. */
   salesPath: string;
   thankYou: {
+    /**
+     * Vlastní nadpis děkovací stránky. Většina produktů ho nemá a dostane
+     * výchozí "Děkujeme, objednávka je přijatá" - ta věta mluví o
+     * OBJEDNÁVCE, ne o platbě, takže platí i při převodu, kdy zaplaceno
+     * ještě není. Vlastní nadpis musí splňovat totéž: o zaplacení se smí
+     * vyjádřit jedině OrderReturn, a to podle odpovědi serveru.
+     */
+    heading?: string;
     /** Co se bude dít dál. Převzaté ze skutečného procesu služby. */
     nextSteps: readonly string[];
     /**
@@ -125,6 +133,37 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
         "Po uhrazení objednávky ti pošleme informace k zahájení spolupráce.",
         "Po dobu čtyř týdnů budeš dostávat pravidelnou týdenní zpětnou vazbu e-mailem.",
         "Budeš mít také možnost přidat se do naší skupiny na WhatsAppu.",
+      ],
+      emailNote:
+        "Všechny potřebné informace ti přijdou e-mailem. Pokud e-mail nenajdeš v doručené poště, zkontroluj také hromadnou poštu a spam.",
+    },
+  },
+  {
+    // Obnova 4týdenní podpory, 990 Kč, SimpleShop 153112. Prodejní stránka
+    // není v repozitáři: je to privátní stránka ze Supabase
+    // (nabidka-podpory/obnoveni-emailove-konzultace), kterou majitelka
+    // posílá ručně e-mailem po skončení prvních čtyř týdnů. Do navigace
+    // ani do sitemapy proto nepatří - a nemůže se tam dostat ani omylem,
+    // obě routy jsou noindex a sitemapa vypisuje adresy po jedné.
+    //
+    // Jakmile je tenhle klíč formuláře v katalogu, přepíše resolveOrderUrl
+    // tlačítko té prodejní stránky na naši objednávku samo. Řádek
+    // v produkční databázi se kvůli tomu nemění.
+    slug: "obnova-4tydenni-podpory",
+    productKey: "obnova-4tydenni-podpory",
+    formKey: "AaQ83",
+    name: "Obnova 4týdenní podpory",
+    price: 990,
+    currency: "CZK",
+    category: "osobni-podpora",
+    orderNote: "Po objednávce ti pošleme potvrzení a informace k pokračování.",
+    salesPath: "/nabidka-podpory/obnoveni-emailove-konzultace",
+    thankYou: {
+      heading: "Děkujeme, že pokračuješ s námi!",
+      nextSteps: [
+        "E-mailem ti pošleme potvrzení a informace k pokračování spolupráce.",
+        "Navážeme na tvoje dosavadní pokroky a budeme společně pokračovat další čtyři týdny.",
+        "Nadále můžeš využívat naši podporu prostřednictvím WhatsAppu.",
       ],
       emailNote:
         "Všechny potřebné informace ti přijdou e-mailem. Pokud e-mail nenajdeš v doručené poště, zkontroluj také hromadnou poštu a spam.",

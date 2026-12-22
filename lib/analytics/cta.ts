@@ -65,7 +65,12 @@ export type CtaTarget =
   // `personal_support`, protože se liší cenou i procesem - jeden report pro
   // obě by neřekl, která z nich se vlastně prodává.
   | "personal_diet_review"
-  | "four_week_support";
+  | "four_week_support"
+  // Obnova 4týdenní podpory. Vlastní cíl, ne `four_week_support`, protože
+  // jde o jiný nákup jiné zákaznice: tyhle stránky dostává e-mailem ta,
+  // která už čtyři týdny prošla. Společný cíl by smíchal první prodej
+  // s pokračováním, a to jsou dvě úplně jiné čísla.
+  | "four_week_renewal";
 
 export type CtaMark = {
   /** Stable id for this element, e.g. "header_meal_plan". Never generated. */

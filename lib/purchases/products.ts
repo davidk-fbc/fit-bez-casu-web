@@ -91,6 +91,27 @@ export const PRODUCT_RULES: readonly ProductRule[] = [
       quantity: 1,
     },
   },
+  {
+    // Obnova 4týdenní podpory, 990 Kč, SimpleShop 153112. Prodejní stránka
+    // /nabidka-podpory/obnoveni-emailove-konzultace (privátní stránka ze
+    // Supabase), objednávka /objednavka/obnova-4tydenni-podpory.
+    //
+    // Cena je stejná jako u prvních čtyř týdnů a ověřuje se stejně přísně:
+    // doklad na jinou částku konverzi nevykáže. Kdyby se obnova někdy
+    // prodávala se slevou, je to vidět jako value_mismatch, ne jako ticho.
+    productKey: "obnova-4tydenni-podpory",
+    externalProductIdEnvVar: "SIMPLESHOP_PRODUCT_OBNOVA_4TYDENNI_PODPORA_ID",
+    formKey: "AaQ83",
+    expectedValue: 990,
+    expectedCurrency: "CZK",
+    item: {
+      item_id: "obnova-4tydenni-podpory",
+      item_name: "Obnova 4týdenní podpory",
+      item_category: "osobni-podpora",
+      price: 990,
+      quantity: 1,
+    },
+  },
 ];
 
 export function findProductRuleByKey(productKey: string): ProductRule | null {

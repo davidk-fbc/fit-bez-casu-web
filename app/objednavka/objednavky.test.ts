@@ -48,6 +48,7 @@ const SALES_PAGE = readSource("../kucharky/vanocni-kucharka/page.tsx");
 const RENDERER = readSource("../../components/private-pages/PrivatePageRenderer.tsx");
 const SITEMAP = readSource("../sitemap.ts");
 const CHECKOUT = readSource("../../lib/analytics/checkout.ts");
+const CTA = readSource("../../lib/analytics/cta.ts");
 
 test("OBJEDNAVKA 1: každý produkt z katalogu má obě adresy a obě vedou k nám", () => {
   assert.ok(ORDERABLE_PRODUCTS.length >= 3, "katalog nese kuchařku i obě služby");
@@ -247,8 +248,16 @@ test("OBJEDNAVKA 8: otevření objednávky ani poděkování nevykáže purchase
 
 test("OBJEDNAVKA 9: děkovací stránka netvrdí nic, co neví, a neprozradí cizí objednávku", () => {
   // Nadpis mluví o OBJEDNÁVCE, ne o platbě: platí i při převodu, kdy
-  // zaplaceno ještě není.
-  assert.match(THANKS, /heading="Děkujeme, objednávka je přijatá"/);
+  // zaplaceno ještě není. Vlastní nadpis smí mít kterýkoli produkt - obnova
+  // podpory ho má - ale podmínka zůstává stejná pro všechny.
+  assert.match(THANKS, /heading=\{product\.thankYou\.heading \?\? "Děkujeme, objednávka je přijatá"\}/);
+  for (const product of ORDERABLE_PRODUCTS) {
+    if (!product.thankYou.heading) continue;
+    assert.ok(
+      !/zaplac|uhrazen|platb/i.test(product.thankYou.heading),
+      `${product.slug}: vlastní nadpis nesmí tvrdit nic o platbě`,
+    );
+  }
   // O platbě se vyjadřuje jedině OrderReturn, a to podle odpovědi serveru.
   assert.match(THANKS, /<OrderReturn \/>/);
   const RETURN = readSource("../../components/orders/OrderReturn.tsx");
@@ -353,4 +362,27 @@ test("OBJEDNAVKA 12: begin_checkout říká, co si objednává, jednou, a až kd
   // A hlásí se až ze zprávy o vykreslení, ne z připojení komponenty.
   assert.match(FORM, /if \(reported\.current\) return;/);
   assert.match(FORM, /reported\.current = true;\s*pushBeginCheckout\(checkout\)/);
+});
+
+test("OBJEDNAVKA 13: každá placená služba má na prodejní stránce vlastní cíl cta_click", () => {
+  // Tři placené služby, tři cíle. Obnova je jiný nákup jiné zákaznice -
+  // tu stránku dostává e-mailem ta, která už čtyři týdny prošla - takže
+  // společný cíl s prvními čtyřmi týdny by smíchal první prodej
+  // s pokračováním a report by neřekl, co se vlastně prodává.
+  const cile = code(RENDERER).match(/target: "[a-z_]+"/g) ?? [];
+  assert.deepEqual([...cile].sort(), [
+    'target: "four_week_renewal"',
+    'target: "four_week_support"',
+    'target: "personal_diet_review"',
+  ]);
+
+  // Tlačítko obnovy nese celou značku, ne jen cíl: bez `id` a `location`
+  // by se klik v reportu nedal odlišit od ostatních ploch.
+  assert.match(
+    code(RENDERER),
+    /id: "support_purchase_four_week_renewal", location: "support_purchase", target: "four_week_renewal"/,
+  );
+
+  // A ten cíl je opravdu ve výčtu CtaTarget, ne jen řetězec v komponentě.
+  assert.match(code(CTA), /\| "four_week_renewal";/);
 });

@@ -61,7 +61,7 @@ export default async function ThankYouPage({ params }: { params: Promise<{ sluzb
 
   return (
     <OrderShell
-      heading="Děkujeme, objednávka je přijatá"
+      heading={product.thankYou.heading ?? "Děkujeme, objednávka je přijatá"}
       product={product.name}
       width="narrow"
       logoHref="/"
