@@ -772,3 +772,143 @@ Zároveň to znamená, že **skutečné doručení konverze do GA4 a Meta Ads
 zůstává neověřené**. Prokáže to až jedna opravdová placená objednávka se
 souhlasem. Ověřené je všechno, co jí předchází: že se událost předá, že ji
 web přijme, rozpozná jako testovací a správně zastaví.
+
+---
+
+# Test obnovy 4týdenní podpory — 22. 12. 2026 ✅ PROŠLA A UKLIZENA
+
+Poslední chybějící dílek: že obnova naváže na předchozí období, přiřadí se
+ke stejné klientce a nevyrobí duplicitu. Testovalo se na novém testovacím
+klientovi, u kterého se nejdřív vytvořila **první** 4týdenní podpora
+(TEST00005 / 13654122, produkt 153111) a teprve pak její **obnova**
+(TEST00007 / 13654780, produkt 153112). Obě v TEST režimu, bez platby.
+
+**Prošlo bez chyby a bez jediného opakovaného pokusu.**
+
+| Období | Od | Do | Dní | Týdnů |
+| --- | --- | --- | --- | --- |
+| 1. | 22. 12. 2026 | 18. 1. 2027 | 28 | 4 |
+| 2. | **19. 1. 2027** | **15. 2. 2027** | **28** | **4** |
+
+Mezera **0 dní**, žádný překryv. `continuation_status` prvního workflow se
+překlopil na **`continued`** a ukazuje na zakázku obnovy; druhé workflow je
+`not_offered`, tedy připravené na vlastní obnovu. **Klientů nepřibylo** —
+obnova se přiřadila ke stejné klientce i ke stejnému kontaktu v Systeme.io,
+jen s druhým štítkem (2115355).
+
+Podrobnosti: **[TEST-OBNOVY-VYSLEDEK.md](TEST-OBNOVY-VYSLEDEK.md)**.
+Úklid a jeho výsledky: **[POSTUP-UKLIDU-OBNOVY.md](POSTUP-UKLIDU-OBNOVY.md)**.
+
+### Vedlejší zjištění, které stojí za zapsání
+
+`measurement_status = sent` u obou objednávek je **první tvrdý důkaz, že se
+token administrace shoduje s tokenem webu**. Do té doby to bylo ověřené jen
+nepřímo, přes `curl` s neexistujícím číslem dokladu.
+
+---
+
+# Závěrečný stav objednávkového systému (22. 12. 2026)
+
+Systém má čtyři produkty. Každý má vlastní objednávkovou a děkovací stránku
+na `web.fitbezcasu.cz`, vlastní cíl měření a vlastní kontrolu částky.
+
+| Produkt | SimpleShop | Cena | Formulář | Objednávka |
+| --- | --- | --- | --- | --- |
+| Vánoční kuchařka | 164538 | 197 Kč | `LrpNl` | `/objednavka/vanocni-kucharka` |
+| Osobní rozbor jídelníčku | 153110 | 490 Kč | `yXnNB` | `/objednavka/osobni-rozbor-jidelnicku` |
+| 4týdenní podpora | 153111 | 990 Kč | `KbKeK` | `/objednavka/4tydenni-podpora` |
+| Obnova 4týdenní podpory | 153112 | 990 Kč | `AaQ83` | `/objednavka/obnova-4tydenni-podpory` |
+
+Stránky obnovy jsou mimo navigaci i sitemapu, `noindex, nofollow` — nabídka
+chodí ručně e-mailem po skončení podpory.
+
+## Co je ověřené skutečnou objednávkou na produkci
+
+Tři produkty prošly celým řetězcem od objednávkové stránky po zpracování
+v administraci. Ověřené je u nich tohle:
+
+| Co | 153110 | 153111 | 153112 |
+| --- | --- | --- | --- |
+| objednávková a děkovací stránka na produkci | ✅ | ✅ | ✅ |
+| vložený formulář SimpleShopu, cena, povinné obchodní podmínky | ✅ | ✅ | ✅ |
+| uložení souhlasů, GA4 a Meta identifikátorů při vstupu | ✅ | ✅ | ✅ |
+| `cta_click` a `begin_checkout` | ✅ | ✅ | ✅ |
+| spárování dokladu s nákupním procesem na děkovací stránce | ✅ | ✅ | ✅ |
+| dynamické stavy platby („čekáme" → „potvrzená") | ✅ | ✅ | ✅ |
+| webhook po úhradě, `completed` na první pokus | ✅ | ✅ | ✅ |
+| založení klienta, zakázky a workflow | ✅ | ✅ | ✅ |
+| štítek a kontakt v Systeme.io | ✅ | ✅ | ✅ |
+| doručení zákaznických e-mailů | ✅ 3 | ✅ 4 | ✅ 3 |
+| rozvětvení měření (`measurement_status = sent`) | ✅ | ✅ | ✅ |
+| ochrana proti duplicitám | ✅ | ✅ | ✅ |
+| kontrola částky a měny | ✅ | ✅ | ✅ |
+| rozpoznání testovací objednávky (`is_test`) | ✅ | ✅ | ✅ |
+| správné přidělení / nepřidělení přístupu do Fit Talíře | ✅ dává | ✅ nedává | ✅ nedává |
+| navázání dalšího období bez mezery a překryvu | — | — | ✅ |
+| bezpečný úklid testovacích dat | ✅ | ✅ | ✅ |
+
+**Vánoční kuchařka (164538)** má objednávkovou i děkovací stránku ověřenou
+na produkci, ale **testovací objednávkou neprošla**. Její měření funguje
+stejnou cestou jako u ostatních, prokázané to ale není.
+
+## Co ověřené NENÍ
+
+Tohle je úplný seznam. Žádná z těchto věcí se nesmí považovat za prokázanou:
+
+### 1. Skutečná platba přes Comgate
+
+Všechny testovací doklady se označily za uhrazené **ručně v administraci
+SimpleShopu**. Platební brána se ani jednou nespustila, karta se nezadávala,
+žádné peníze neproběhly. Chování brány při zaplacení, zamítnutí, 3DS ani
+vypršení ověřené není.
+
+### 2. Automatický návrat z platební brány
+
+Děkovací stránky se ve všech testech otevíraly **ručně** vložením adresy
+s parametrem `doklad`. Že SimpleShop po skutečné platbě přesměruje na
+správnou adresu se správným parametrem, ověřené není — nastavení děkovacích
+URL v SimpleShopu je zkontrolované, ale v praxi neproběhlo.
+
+### 3. Doručení ostrých konverzí do GA4 a Meta Ads
+
+Všechny testovací objednávky mají `is_test = true`, takže obě měření
+pokaždé skončila na `skipped_test` s **nula pokusy** a prázdným `sent_at`.
+To je žádané chování, ale znamená to, že se konverze do GA4 ani do Mety
+**nikdy ani nepokusila odejít**.
+
+Ověřené je všechno, co jejímu odeslání předchází: že se událost předá z
+administrace na web, že ji web přijme, přiřadí k nákupnímu procesu, ověří
+částku a měnu, rozpozná testovací objednávku a správně se zastaví. Poslední
+krok — že ostrá konverze doopravdy dorazí do GA4 a do Meta Ads — prokáže až
+**jedna skutečná placená objednávka se souhlasem**.
+
+### 4. Praktická obnovitelnost databázové zálohy
+
+Zálohy testovacích dat jsou pořízené, úplné a ověřené **proti produkčnímu
+schématu**: každé pole se přetypovalo zpět na řádek své tabulky a porovnalo
+otiskem. **Prakticky obnovená ale žádná nebyla.** Projekt běží na Supabase
+Free, kde není kam zálohu zkusmo nahrát, a heslo k databázi není k dispozici,
+takže `pg_dump` ani Supabase CLI se nedají použít.
+
+Prokázaná je tedy shoda se schématem a s hodnotami, **ne** průchod `INSERT`
+přes cizí klíče a kontrolní omezení v okamžiku obnovy. Obnovovací skripty
+proto běží v transakci a při jakékoli chybě se celé vrátí zpět.
+
+To je zároveň **jediná skutečná provozní díra celého systému**: administrace
+nemá zálohy ani PITR. Dokud projekt zůstane na Free plánu, je pojistkou jen
+ruční cílená záloha před každým rizikovým zásahem.
+
+## Co k uzavření bodů 1–3 stačí
+
+Jediná věc: **jedna skutečná placená objednávka** s ostrou kartou, přijatými
+cookies a průchodem přes Comgate. Zavře všechny tři najednou — platbu,
+automatický návrat i doručení konverze. Zatím zadaná nebyla.
+
+Bod 4 se nezavře testem, ale rozhodnutím o tarifu Supabase.
+
+## Otevřené drobnosti
+
+| Co | Kde | Stav |
+| --- | --- | --- |
+| Vánoční kuchařka nemá ve formuláři povinné obchodní podmínky | SimpleShop 164538 | na majiteli |
+| Vánoční kuchařka neprošla testovací objednávkou | — | nerozhodnuto |
