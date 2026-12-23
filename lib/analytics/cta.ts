@@ -24,22 +24,23 @@ export type CtaLocation =
   // category pages, an article with no CTA of its own).
   | "shared_product_cta"
   | "footer"
-  // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Eight surfaces
+  // Vánoční kuchařka sales page (/kucharky/vanocni-kucharka). Seven surfaces
   // kept apart deliberately: the hero button at the top, the one right
-  // after she has read a whole real page of the book, the one under the
-  // summary of the two bonuses, the button under the contents, the one
-  // under "pro koho kuchařka je", the closing offer, and the bar that
-  // follows her up the page on a phone, and opening a preview - the last
-  // one is not a purchase intent at all, so it must stay distinguishable
-  // from the seven that are. Each location is named after the place the
-  // visitor actually clicked, so when a section moves or goes away, the
-  // name moves with it. On a long page that is the whole point: it says how
-  // far she had to read before she was convinced - and since the bonuses
-  // are what the ads promise, cookbook_bonuses is the one that says whether
-  // the ad's promise is what closed the sale.
+  // after she has read a whole real page of the book, the button under the
+  // contents, the one under "pro koho kuchařka je", the closing offer, and
+  // the bar that follows her up the page on a phone, and opening a preview
+  // - the last one is not a purchase intent at all, so it must stay
+  // distinguishable from the six that are. Each location is named after the
+  // place the visitor actually clicked, so when a section moves or goes
+  // away, the name moves with it. On a long page that is the whole point:
+  // it says how far she had to read before she was convinced.
+  //
+  // Osmá plocha, cookbook_bonuses, odešla 23. 12. 2026 se sekcí, ve které
+  // to tlačítko stálo. Jméno odešlo s ní schválně: kdyby zůstalo, hlásila
+  // by se pod ním příště jiná část stránky a staré řádky v měření by se
+  // smíchaly s novými.
   | "cookbook_hero"
   | "cookbook_after_preview"
-  | "cookbook_bonuses"
   | "cookbook_contents"
   | "cookbook_audience"
   | "cookbook_final_cta"

@@ -142,7 +142,8 @@ export const COOKBOOK_BONUSES = {
         "Všech 12 receptů připravíš bez mouky. Na svátečním tácu tak můžeš nabídnout i něco nového.",
       ],
       benefits: [
-        "Potěšíš rodinu i návštěvy novými chutěmi.",
+        // 23. 12. 2026: odrážka "Potěšíš rodinu i návštěvy novými chutěmi."
+        // je pryč - totéž říká odstavec nad ní i závěrečná věta pod ní.
         "Rozšíříš svůj repertoár vánočního cukroví.",
         "Vybereš si recept podle chuti, obtížnosti a času.",
         "Díky podrobným postupům nebudeš muset složitě přemýšlet, jak začít.",
@@ -166,7 +167,8 @@ export const COOKBOOK_BONUSES = {
         "Lépe si zorganizuješ nákup a přípravu surovin.",
         "Můžeš předejít některým běžným chybám při pečení.",
         "Usnadníš si práci s formičkami, plněním a zdobením.",
-        "Praktické rady budeš mít kdykoliv po ruce.",
+        // 23. 12. 2026: "Praktické rady budeš mít kdykoliv po ruce." je
+        // pryč - závěrečná věta o taháku na lince říká totéž konkrétněji.
         "Při pečení se budeš cítit jistější, i když některé druhy připravuješ poprvé.",
       ],
       closing:
@@ -175,42 +177,16 @@ export const COOKBOOK_BONUSES = {
   ],
 } as const;
 
-/**
- * The whole offer added up, immediately after the two bonus cards - the one
- * place on the page where the three PDFs are counted together.
+/*
+ * Pruh "Letos máš inspiraci na celé Vánoce" se čtyřmi čísly (34/52/13/79)
+ * byl tady a 23. 12. 2026 byl odstraněn: závěrečná nabídka říká totéž,
+ * a od úpravy z téhož dne dokonce týmiž zvýrazněnými čísly.
  *
- * Each figure carries the line that breaks it down, because that is what
- * stops the oldest mistake in bonus copy: counting the same recipe twice.
- * 34 says out loud that it is 22 + 12, so the reader can check the sum
- * instead of trusting it.
+ * PRAVIDLO POČÍTÁNÍ ale nezmizelo s ním. Recepty z bonusů jsou už uvnitř
+ * 52 a 34, takže se k těm číslům nikdy nesmí přičítat ještě jednou. Rozpis
+ * "22 + 12 = 34" dnes stránka říká v odpovědi "Kolik receptů na cukroví
+ * celkem dostanu?" a hlídá to KUCHARKA 23.
  */
-export const COOKBOOK_BONUS_SUMMARY = {
-  heading: "Letos máš inspiraci na celé Vánoce",
-  items: [
-    {
-      value: "34",
-      label: "druhů cukroví",
-      note: "22 v hlavní kuchařce a dalších 12 bez mouky v bonusu.",
-    },
-    {
-      value: "52",
-      label: "receptů celkem",
-      note: "Cukroví, vánočka, štědrovečerní menu i sváteční nápoje.",
-    },
-    {
-      value: "13",
-      label: "praktických rad",
-      note: "Pro lepší organizaci a jednodušší vánoční pečení.",
-    },
-    {
-      value: "79",
-      label: "stran",
-      note: "Hlavní kuchařka a oba bonusy dohromady.",
-    },
-  ],
-  priceNote: "197 Kč za kompletní nabídku.",
-  ctaNote: "Zaplatíš jednou. Recepty využiješ i každé další Vánoce.",
-} as const;
 
 /**
  * The real answer to "a recipe is free on the internet", written as a
@@ -344,11 +320,14 @@ export const COOKBOOK_MENU_SECTION = {
 } as const;
 
 /**
- * Who it is for, and who should not buy it. The second column is the point:
- * the one competitor selling Christmas cukroví to the same kind of visitor
- * does it through the fear of putting on weight over the holidays, and we
- * are not doing that - so it is better said out loud than left to be
- * assumed. It also saves refunds we would otherwise deserve.
+ * Who it is for. Schváleno 23. 12. 2026: druhá karta "Nekupuj ji, když"
+ * je pryč, sekce stojí na pozitivních argumentech.
+ *
+ * Obě věci, které ta karta říkala nahlas, se tím neztratily - čte je dál
+ * každý, kdo dojde k častým otázkám: že tohle není hubnoucí program
+ * (odpověď "Je to kuchařka na hubnutí?") a že jde o PDF, ne o tištěnou
+ * knihu (odpověď "V jaké podobě kuchařku dostanu?"). KUCHARKA 19 to hlídá
+ * tam, kde to teď stojí, takže ani jedno nemůže zmizet potichu.
  */
 export const COOKBOOK_AUDIENCE = {
   heading: "Pro koho kuchařka je",
@@ -362,20 +341,19 @@ export const COOKBOOK_AUDIENCE = {
     "oceníš praktické rady a přehledné postupy,",
     "chceš si užít vánoční přípravy bez zbytečného chaosu.",
   ],
-  againstTitle: "Nekupuj ji, když",
-  againstItems: [
-    "hledáš plán, jak přes svátky zhubnout; tohle je kuchařka, ne hubnoucí program,",
-    "chceš tištěnou knihu; všechny tři dokumenty jsou v PDF a vytisknout si můžeš jednotlivé strany,",
-    "pečeš každý rok stejné dva druhy a jsi s nimi spokojená.",
-  ],
 } as const;
 
+/** Schválené znění z 23. 12. 2026, podepsané. */
 export const COOKBOOK_AUTHORS = {
-  heading: "Kdo kuchařku psal",
+  heading: "Kdo stojí za vánoční kuchařkou?",
   paragraphs: [
-    "Jsme Klára a David. Fit bez času děláme pro ženy, které toho mají přes den dost. Vánoce k tomu patří stejně jako zbytek roku.",
-    "Kuchařku jsme sestavili tak, aby se podle ní dalo vařit i ve svátečním shonu. Suroviny seženeš v běžném obchodě, postupy zvládneš bez cukrářského vybavení a u každého receptu dopředu vidíš, kolik času si na něj máš nechat.",
+    "Jsme Klára a David, zakladatelé Fit bez času.",
+    "Věříme, že dobré jídlo, zdravý životní styl a radost ze společných chvil patří k sobě. A o Vánocích to platí dvojnásob.",
+    "Proto jsme vytvořili kuchařku plnou oblíbených vánočních klasik i nových chutí, které zvládneš připravit z běžně dostupných surovin.",
+    "Chceme, aby sis Vánoce užila nejen u svátečního stolu, ale i při samotných přípravách.",
   ],
+  signatureLead: "Krásné a pohodové Vánoce ti přejí",
+  signature: "Klára a David 💜",
   photoAlt: "Klára a David z Fit bez času",
 } as const;
 
@@ -442,8 +420,11 @@ export const COOKBOOK_FAQ = [
   },
   {
     question: "Je to kuchařka na hubnutí?",
+    // Schválené znění z 23. 12. 2026. Odmítnutí stojí až na konci, ale
+    // stojí tam natvrdo - a od chvíle, co zmizela karta "Nekupuj ji,
+    // když", je tahle odpověď jediné místo, kde to na stránce zazní.
     answer:
-      "Není, a tak ji ani neprodáváme. Je to vánoční kuchařka. Recepty píšeme po svém, takže bramborový salát je s řeckým jogurtem a jablky a rohlíčky z celozrnné špaldové mouky. Žádný plán ani jídelníček v ní ale nehledej.",
+      "Kuchařku jsme vytvořili především pro radost z vánočního vaření a pečení. Najdeš v ní tradiční i odlehčené varianty oblíbených receptů, které si můžeš vychutnat společně s celou rodinou. Nejedná se o hubnoucí program ani redukční jídelníček.",
   },
   {
     question: "Jsou v kuchařce i nealkoholické nápoje?",
@@ -493,8 +474,14 @@ export const COOKBOOK_CLOSING = {
       items: ["13 praktických rad pro vánoční pečení"],
     },
   ],
-  summary:
-    "Celkem 52 receptů včetně bonusu, 34 druhů cukroví a 79 stran inspirace i praktických rad.",
+  // Tři čísla, která si má odnést, vytažená ze souhrnné věty do vlastních
+  // dlaždic (23. 12. 2026). Jsou to součty za všechny tři dokumenty, ne za
+  // hlavní kuchařku - proto to říkají i popisky.
+  highlights: [
+    { value: "52", label: "receptů včetně bonusu" },
+    { value: "34", label: "druhů cukroví" },
+    { value: "79", label: "stran inspirace a rad" },
+  ],
   price: "197 Kč",
   formatNote: "Jednorázová platba · 3 PDF dokumenty · Ihned po zaplacení",
   // Somewhere to go other than away. The last button is the end of the

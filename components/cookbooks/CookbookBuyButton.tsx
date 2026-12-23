@@ -14,7 +14,6 @@ type CookbookBuyButtonProps = {
     CtaLocation,
     | "cookbook_hero"
     | "cookbook_after_preview"
-    | "cookbook_bonuses"
     | "cookbook_contents"
     | "cookbook_audience"
     | "cookbook_final_cta"

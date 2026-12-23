@@ -17,7 +17,6 @@ import {
   COOKBOOK_AUTHORS,
   COOKBOOK_BONUSES,
   COOKBOOK_BONUSES_ANCHOR,
-  COOKBOOK_BONUS_SUMMARY,
   COOKBOOK_CLOSING,
   COOKBOOK_CONTENTS,
   COOKBOOK_CONTENTS_HEADING,
@@ -58,6 +57,14 @@ const ASSETS = resolveCookbookAssets();
  * one-column card, and the hero simply shows the main cover alone. The
  * moment the exports land, both appear - here and on the bonus cards.
  */
+/**
+ * Závěrečná nabídka (23. 12. 2026): hlavní kuchařka v jedné široké kartě,
+ * oba bonusy pod ní jako dvě rovnocenné karty. Tři sloupce vedle sebe
+ * vycházely výškově nevyrovnané - kuchařka má šest položek, každý bonus
+ * jednu - a půlka nejdůležitější karty byla prázdná.
+ */
+const [CLOSING_MAIN, ...CLOSING_BONUSES] = COOKBOOK_CLOSING.groups;
+
 const HERO_BONUS_COVERS = COOKBOOK_BONUSES.items
   .map((bonus) => ASSETS.bonusCovers[bonus.cover])
   .filter((cover) => cover?.available);
@@ -411,64 +418,10 @@ export default function ChristmasCookbookPage() {
           </Container>
         </section>
 
-        {/* 4. The whole offer added up - the one place where the three PDFs
-            are counted together. Every figure carries the line that breaks
-            it down, so 34 says out loud that it is 22 + 12 and nothing on
-            the page can be read as counting a bonus recipe twice. */}
-        <section
-          aria-labelledby="cookbook-bonus-summary-heading"
-          className="bg-[linear-gradient(180deg,#faf2ff_0%,#fdf6ec_100%)] py-[var(--space-section)]"
-        >
-          <Container>
-            <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-[#e4d7f3] bg-white p-8 shadow-[0_26px_60px_-34px_rgba(60,30,80,0.45)] sm:p-12">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[var(--color-accent-purple)] opacity-[0.12] blur-3xl"
-              />
-              <div className="relative">
-                <h2
-                  id="cookbook-bonus-summary-heading"
-                  className="max-w-3xl text-balance text-3xl font-bold leading-[1.12] tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl lg:text-[2.6rem]"
-                >
-                  {COOKBOOK_BONUS_SUMMARY.heading}
-                </h2>
-
-                <dl className="mt-10 grid min-w-0 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-                  {COOKBOOK_BONUS_SUMMARY.items.map((item) => (
-                    <div key={item.label} className="min-w-0">
-                      <dt className="text-4xl font-bold tracking-[-0.03em] text-[var(--color-accent-purple)] sm:text-5xl">
-                        {item.value}
-                      </dt>
-                      <dd className="mt-2 min-w-0">
-                        <span className="block text-base font-bold text-[var(--color-text)] sm:text-lg">
-                          {item.label}
-                        </span>
-                        <span className="mt-1 block text-sm leading-relaxed text-[var(--color-text-muted)] sm:text-base">
-                          {item.note}
-                        </span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-
-                <p className="mt-10 border-t border-[var(--color-border-light)] pt-8 text-xl font-bold text-[var(--color-text)] sm:text-2xl">
-                  {COOKBOOK_BONUS_SUMMARY.priceNote}
-                </p>
-
-                <div className="mt-8 flex flex-col items-start gap-4">
-                  <CookbookBuyButton
-                    href={CHRISTMAS_COOKBOOK_CHECKOUT_URL}
-                    id="cookbook_bonuses_buy"
-                    location="cookbook_bonuses"
-                  />
-                  <p className="text-sm font-medium text-[var(--color-text-muted)] sm:text-base">
-                    {COOKBOOK_BONUS_SUMMARY.ctaNote}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </Container>
-        </section>
+        {/* Mezi 3. a 5. nic nechybí: sekci 4, pruh se čtyřmi čísly
+            celé nabídky, nahradila 23. 12. 2026 závěrečná nabídka, která
+            táž čísla ukazuje zvýrazněná. Číslování zůstalo, aby se dalo
+            porovnat se starší podobou stránky. */}
 
         {/* 5. Why this beats a free recipe - and every point of it is
             visible in the three previews directly above, so the section can
@@ -689,41 +642,25 @@ export default function ChristmasCookbookPage() {
               {COOKBOOK_AUDIENCE.heading}
             </h2>
 
-            <div className="mt-12 grid min-w-0 gap-6 lg:grid-cols-2">
-              <div className="min-w-0 rounded-[var(--radius-card)] border border-[#ecdfd2] bg-white p-7 shadow-[0_22px_55px_-34px_rgba(60,30,80,0.4)] sm:p-9">
-                <h3 className="text-xl font-bold tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
-                  {COOKBOOK_AUDIENCE.forTitle}
-                </h3>
-                <ul className="mt-6 space-y-4">
-                  {COOKBOOK_AUDIENCE.forItems.map((item) => (
-                    <li key={item} className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg">
-                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
-                        ✓
-                      </span>
-                      <span className="min-w-0">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="min-w-0 rounded-[var(--radius-card)] border border-[#e0d7ca] bg-[#fdf6ec] p-7 sm:p-9">
-                <h3 className="text-xl font-bold tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
-                  {COOKBOOK_AUDIENCE.againstTitle}
-                </h3>
-                <ul className="mt-6 space-y-4">
-                  {COOKBOOK_AUDIENCE.againstItems.map((item) => (
-                    <li
-                      key={item}
-                      className="flex gap-3 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
-                    >
-                      <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-text-muted)]">
-                        •
-                      </span>
-                      <span className="min-w-0">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {/* Jedna karta přes celou šířku (23. 12. 2026). Druhá karta
+                "Nekupuj ji, když" je pryč a po ní nezbyl poloprázdný
+                sloupec: výčet se na širokém displeji sází do dvou sloupců,
+                takže karta šířku skutečně zaplní a sekce je zároveň nižší
+                než dřív. Na telefonu zůstává jeden sloupec. */}
+            <div className="mt-12 min-w-0 rounded-[var(--radius-card)] border border-[#ecdfd2] bg-white p-7 shadow-[0_22px_55px_-34px_rgba(60,30,80,0.4)] sm:p-9 lg:p-11">
+              <h3 className="text-xl font-bold tracking-[-0.02em] text-[var(--color-text)] sm:text-2xl">
+                {COOKBOOK_AUDIENCE.forTitle}
+              </h3>
+              <ul className="mt-6 grid min-w-0 gap-x-10 gap-y-4 sm:grid-cols-2">
+                {COOKBOOK_AUDIENCE.forItems.map((item) => (
+                  <li key={item} className="flex gap-3 text-base leading-relaxed text-[var(--color-text)] sm:text-lg">
+                    <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                      ✓
+                    </span>
+                    <span className="min-w-0">{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div className="mt-12 flex justify-center">
@@ -764,16 +701,33 @@ export default function ChristmasCookbookPage() {
               {COOKBOOK_AUTHORS.paragraphs.map((paragraph) => (
                 <p
                   key={paragraph}
-                  className="mt-6 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
+                  className="mt-5 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg"
                 >
                   {paragraph}
                 </p>
               ))}
+              {/* Přání a podpis. Dvě řádky, ne odstavec: podpis se čte
+                  jako podpis, ne jako další argument. */}
+              <p className="mt-7 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                {COOKBOOK_AUTHORS.signatureLead}
+              </p>
+              <p className="mt-1 text-lg font-bold tracking-[-0.02em] text-[var(--color-text)] sm:text-xl">
+                {COOKBOOK_AUTHORS.signature}
+              </p>
             </div>
           </Container>
         </section>
 
-        {/* 10. FAQ - the same dl/dt/dd shape the support pages use. */}
+        {/* 10. FAQ jako rozbalovací accordion (23. 12. 2026).
+
+            Postavený na <details>/<summary>, ne na vlastním přepínači:
+            klávesnice, čtečky obrazovky i hledání v stránce ho umí samy od
+            sebe, funguje bez jediného řádku JavaScriptu a na telefonu se
+            chová stejně jako na počítači. Všech 12 otázek je ve výchozím
+            stavu zavřených - žádné `open`. Sdílené `name` dělá z bloku
+            skutečný accordion: otevřená odpověď je vždy jedna. Odpovědi
+            zůstávají v HTML, takže strukturovaná data FAQ odpovídají tomu,
+            co je na stránce. */}
         <section
           aria-labelledby="cookbook-faq-heading"
           className="bg-[linear-gradient(180deg,#fdf6ec_0%,#faf2ff_100%)] py-[var(--space-section)]"
@@ -785,16 +739,24 @@ export default function ChristmasCookbookPage() {
             >
               {COOKBOOK_FAQ_HEADING}
             </h2>
-            <dl className="mt-10 divide-y divide-[var(--color-border-light)] border-y border-[var(--color-border-light)]">
+            <div className="mt-10 divide-y divide-[var(--color-border-light)] border-y border-[var(--color-border-light)]">
               {COOKBOOK_FAQ.map((item) => (
-                <div key={item.question} className="py-7">
-                  <dt className="text-lg font-bold text-[var(--color-text)] sm:text-xl">{item.question}</dt>
-                  <dd className="mt-3 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
+                <details key={item.question} name="cookbook-faq" className="group">
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-5 py-5 text-lg font-bold text-[var(--color-text)] transition hover:text-[var(--color-accent-purple)] focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-purple)] sm:text-xl [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">{item.question}</span>
+                    <span
+                      aria-hidden="true"
+                      className="mt-1 shrink-0 text-base text-[var(--color-accent-purple)] transition-transform duration-200 group-open:rotate-180"
+                    >
+                      ▾
+                    </span>
+                  </summary>
+                  <p className="pb-6 pr-9 text-base leading-relaxed text-[var(--color-text-muted)] sm:text-lg">
                     {item.answer}
-                  </dd>
-                </div>
+                  </p>
+                </details>
               ))}
-            </dl>
+            </div>
           </Container>
         </section>
 
@@ -850,38 +812,73 @@ export default function ChristmasCookbookPage() {
                   {COOKBOOK_CLOSING.text}
                 </p>
 
-                {/* The three PDFs, each in its own column, so what is being
-                    bought is read as one offer rather than as a cookbook
-                    with two afterthoughts stapled to it. */}
-                <div className="mt-10 grid min-w-0 items-start gap-6 text-left lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
-                  {COOKBOOK_CLOSING.groups.map((group) => (
-                    <div
-                      key={group.id}
-                      className="min-w-0 rounded-[var(--radius-card)] border border-[#e7d9c8] bg-white/70 p-6 sm:p-7"
-                    >
-                      <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)]">
-                        {group.title}
-                      </h3>
-                      <ul className="mt-4 space-y-3">
-                        {group.items.map((item) => (
-                          <li
-                            key={item}
-                            className="flex gap-3 text-base leading-relaxed text-[var(--color-text)]"
-                          >
-                            <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
-                              ✓
-                            </span>
-                            <span className="min-w-0">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
+                {/* Všechny tři PDF, ale ne jako tři stejné sloupce:
+                    kuchařka má šest položek a každý bonus jednu, takže
+                    kuchařka dostane celou šířku a bonusy stojí pod ní
+                    vedle sebe jako rovnocenná dvojice. */}
+                <div className="mt-10 min-w-0 space-y-5 text-left">
+                  <div className="min-w-0 rounded-[var(--radius-card)] border border-[#e7d9c8] bg-white/80 p-6 sm:p-8">
+                    <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)]">
+                      {CLOSING_MAIN.title}
+                    </h3>
+                    <ul className="mt-4 grid min-w-0 gap-x-10 gap-y-3 sm:grid-cols-2">
+                      {CLOSING_MAIN.items.map((item) => (
+                        <li key={item} className="flex gap-3 text-base leading-relaxed text-[var(--color-text)]">
+                          <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                            ✓
+                          </span>
+                          <span className="min-w-0">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="grid min-w-0 items-stretch gap-5 sm:grid-cols-2">
+                    {CLOSING_BONUSES.map((group) => (
+                      <div
+                        key={group.id}
+                        className="min-w-0 rounded-[var(--radius-card)] border border-[#e7d9c8] bg-white/70 p-6 sm:p-7"
+                      >
+                        <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--color-accent-purple)]">
+                          {group.title}
+                        </h3>
+                        <ul className="mt-4 space-y-3">
+                          {group.items.map((item) => (
+                            <li
+                              key={item}
+                              className="flex gap-3 text-base leading-relaxed text-[var(--color-text)]"
+                            >
+                              <span aria-hidden="true" className="mt-1 shrink-0 text-[var(--color-accent-purple)]">
+                                ✓
+                              </span>
+                              <span className="min-w-0">{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                <p className="mx-auto mt-8 max-w-2xl text-base font-semibold leading-relaxed text-[var(--color-text)] sm:text-lg">
-                  {COOKBOOK_CLOSING.summary}
-                </p>
+                {/* Tři čísla za celou nabídku, vytažená ze souhrnné věty.
+                    Jsou to součty za všechny tři dokumenty, ne za hlavní
+                    kuchařku - popisky to říkají, aby se nedaly přečíst
+                    jako čísla ze strip sekce výš. */}
+                <dl className="mx-auto mt-9 grid max-w-2xl min-w-0 grid-cols-3 gap-3 sm:gap-5">
+                  {COOKBOOK_CLOSING.highlights.map((item) => (
+                    <div
+                      key={item.label}
+                      className="min-w-0 rounded-[var(--radius-card)] border border-[#e4d7f3] bg-white/70 px-2 py-5 sm:px-4"
+                    >
+                      <dt className="text-3xl font-bold tracking-[-0.03em] text-[var(--color-accent-purple)] sm:text-4xl">
+                        {item.value}
+                      </dt>
+                      <dd className="mt-1 text-xs font-medium leading-snug text-[var(--color-text-muted)] sm:text-base">
+                        {item.label}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
                 <p className="mt-6 text-3xl font-bold tracking-[-0.03em] text-[var(--color-text)] sm:text-4xl">
                   {COOKBOOK_CLOSING.price}
                 </p>

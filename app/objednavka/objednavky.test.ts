@@ -312,8 +312,20 @@ test("OBJEDNAVKA 10: objednávka ani poděkování nepatří do vyhledávání",
 });
 
 test("OBJEDNAVKA 11: prodejní stránky posílají na naši objednávku, ne do SimpleShopu", () => {
-  // Kuchařka: sedm tlačítek, všechna čtou tutéž jednu konstantu.
-  assert.equal(SALES_PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length, 7);
+  // Kuchařka: kolik má nákupních ploch, tolik má odkazů na tutéž jednu
+  // konstantu. Pravidlo, ne číslo: počet se odvozuje ze stránky samotné,
+  // takže přidaná nebo zrušená sekce ho nerozbije, ale natvrdo napsaná
+  // adresa ano. (23. 12. 2026 jedna sekce zmizela a dřívější "sedm" tenhle
+  // test shodilo, přestože na stránce nebylo nic špatně.)
+  const tlacitka = (SALES_PAGE.match(/<CookbookBuyButton/g) ?? []).length;
+  const lista = (SALES_PAGE.match(/<CookbookStickyBuyBar/g) ?? []).length;
+  assert.ok(tlacitka >= 4, "prodejní stránka si drží nákupní tlačítka v textu");
+  assert.equal(lista, 1, "a jednu lištu na telefonu");
+  assert.equal(
+    SALES_PAGE.match(/href=\{CHRISTMAS_COOKBOOK_CHECKOUT_URL\}/g)?.length,
+    tlacitka + lista,
+    "každé nákupní tlačítko i lišta čtou tutéž konstantu, žádná adresa natvrdo",
+  );
   assert.ok(!/simpleshop/i.test(SALES_PAGE), "prodejní stránka nikdy neodkazuje formulář přímo");
   assert.match(SALES_PAGE, /offerUrl: absoluteUrl\(CHRISTMAS_COOKBOOK_CHECKOUT_URL\)/);
 
