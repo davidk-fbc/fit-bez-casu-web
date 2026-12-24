@@ -4,13 +4,53 @@ export const SUPPORT_OFFER_SLUG = "nabidka-podpory";
 export const PERSONAL_DIET_REVIEW_SLUG = "nabidka-podpory/osobni-rozbor-jidelnicku";
 export const FOUR_WEEK_SUPPORT_SLUG = "nabidka-podpory/emailova-konzultace";
 export const FOUR_WEEK_RENEWAL_SLUG = "nabidka-podpory/obnoveni-emailove-konzultace";
-export const SUPPORT_OFFER_TITLE = "Potřebuješ poradit s tím, co řešíš právě teď?";
+export const SUPPORT_OFFER_TITLE = "Na cestě za zdravějším tělem nemusíš být sama.";
 export const SUPPORT_OFFER_SUBTITLE =
-  "Nemusíš na všechno přicházet sama. Vyber si podle toho, jestli chceš jednorázově zjistit, co můžeš ve svém jídelníčku zlepšit, nebo chceš průběžnou podporu během několika týdnů.";
-export const SUPPORT_OFFER_CLOSING_TITLE =
-  "Každá služba řeší jinou situaci. Vyber si podle toho, co potřebuješ právě teď.";
-export const SUPPORT_OFFER_CLOSING_TEXT =
-  "Pokud si nejsi jistá, kde začít, pomůže ti jednoduché rozdělení. Osobní rozbor jídelníčku je pro chvíli, kdy chceš zjistit, co konkrétně ve svém jídelníčku změnit. 4týdenní podpora se hodí, když chceš mít během několika týdnů pravidelnou zpětnou vazbu a prostor řešit otázky, které přicházejí v běžném životě.\n\nOsobní vedení připravujeme pro ženy, které chtějí dlouhodobější spolupráci v malé skupině a osobní přístup zaměřený na to, aby se skutečně posouvaly k výsledkům, kterých chtějí dosáhnout.";
+  "Zjisti, co ve svém stravování zlepšit, získej pravidelnou zpětnou vazbu nebo se s námi vydej na cestu dlouhodobé změny. Vyber si podporu podle toho, co právě potřebuješ.";
+export const SUPPORT_OFFER_CLOSING_TITLE = "Nevíš, kterou podporu si vybrat?";
+
+/**
+ * Věta pod tlačítkem osobního vedení.
+ *
+ * Tlačítko sousedních karet vede na prodejní stránku, tohle otevírá
+ * přihlášku - a právě to je rozdíl, který musí být vidět dřív, než na něj
+ * zákaznice klikne. Že přihlášení k ničemu nezavazuje, říkal dosud až text
+ * souhlasu uvnitř dialogu, tedy o jeden klik později.
+ *
+ * Tam, kde mřížka staví karty vedle sebe, vyhradí renderer touž větou
+ * místo i v obou sousedních kartách (skrytou, viz SupportCtaNote), takže
+ * trojice tlačítek zůstane na jedné úrovni.
+ */
+export const SUPPORT_OFFER_COACHING_CTA_NOTE =
+  "Nezávazně. Jen ti dáme vědět, až otevřeme první místa.";
+
+/**
+ * Rozhodovací řádky pod kartami.
+ *
+ * Nahradily dva odstavce, které tutéž trojici popisovaly větami - rozcestník
+ * má odpovědět na jedinou otázku ("kterou z nich?"), a tu přečte zákaznice
+ * rychleji ze tří řádků než ze souvislého textu.
+ *
+ * Řádek není odkaz. Tlačítko každé služby je na kartě přímo nad ním, takže
+ * druhý klikací cíl na totéž by jen rozdělil měření jedné cesty na dvě.
+ */
+export const SUPPORT_OFFER_DECISION_ROWS: SupportOfferDecisionRow[] = [
+  {
+    icon: "diet",
+    question: "Chceš vědět, co konkrétně změnit?",
+    answer: "Vyber si osobní rozbor jídelníčku.",
+  },
+  {
+    icon: "feedback",
+    question: "Chceš pravidelnou zpětnou vazbu a pomoc v praxi?",
+    answer: "Vyber si 4týdenní podporu.",
+  },
+  {
+    icon: "coaching",
+    question: "Chceš intenzivnější podporu a dlouhodobou spolupráci?",
+    answer: "Přihlas se mezi zájemkyně o osobní vedení.",
+  },
+];
 
 export type SupportOfferAction = {
   label: string;
@@ -24,11 +64,20 @@ export type SupportOfferCard = OverviewCard & {
   preBenefitsText: string;
   emphasisText: string;
   contactText: string;
+  /** Věta pod tlačítkem. Prázdná u karet, které nic nevysvětlují. */
+  ctaNote: string;
   contactActions: SupportOfferAction[];
+};
+
+export type SupportOfferDecisionRow = {
+  icon: "diet" | "feedback" | "coaching";
+  question: string;
+  answer: string;
 };
 
 export type SupportOfferOverviewContent = Omit<OverviewContent, "cards"> & {
   cards: SupportOfferCard[];
+  decisionRows: SupportOfferDecisionRow[];
 };
 
 export type SupportOfferPage = Omit<PrivatePage, "content" | "pageType"> & {
@@ -115,24 +164,29 @@ const CARD_COPY: Record<OverviewCard["variant"], Omit<SupportOfferCard, keyof Ov
     preBenefitsText: "",
     emphasisText: "",
     contactText: "",
+    ctaNote: "",
     contactActions: [],
   },
   gradient: {
     preBenefitsText: "",
     emphasisText: "",
     contactText: "",
+    ctaNote: "",
     contactActions: [],
   },
   dark: {
-    preBenefitsText:
-      "Nechceme zatím slibovat konkrétní podobu programu, dokud nebude celý systém spolupráce připravený. Už teď ale víme, že půjde o menší skupinu a o intenzivnější formu podpory než u našich ostatních služeb.",
+    // Odstavec "nechceme zatím slibovat konkrétní podobu programu" odešel se
+    // schválenou úpravou rozcestníku: kartu drželo nahoře vysvětlování, ne
+    // nabídka. Co program obsahuje, říká výčet pod ním.
+    preBenefitsText: "",
     emphasisText: "Osobní vedení spouštíme 1. ledna 2027.",
     // Replaced the old "napiš nám na e-mail nebo Instagram" prompt: that
     // was the manual way of collecting the same interest, and keeping both
     // would give two competing ways onto one list, only one of which is
     // findable later by a tag.
     contactText:
-      "Chceš vědět, až otevřeme první místa? Nech nám svůj e-mail a ozveme se ti mezi prvními.",
+      "Chceš být mezi prvními, kdo se dozví o otevření programu? Nech nám svůj e-mail.",
+    ctaNote: SUPPORT_OFFER_COACHING_CTA_NOTE,
     contactActions: [],
   },
 };
@@ -159,18 +213,25 @@ export function applySupportOfferCopy(page: PrivatePage): PrivatePage {
     ...CARD_COPY[card.variant],
   }));
 
+  const overviewContent: SupportOfferOverviewContent = {
+    ...content,
+    // Dlouhý text pod kartami skončil. Prázdný řetězec musí přepsat obě
+    // pole: renderer sahá po afterCards, když je closingText prázdný,
+    // takže samotné vyprázdnění closingTextu by vrátilo starý odstavec
+    // z databáze zpátky na stránku.
+    afterCards: "",
+    closingTitle: SUPPORT_OFFER_CLOSING_TITLE,
+    closingText: "",
+    decisionRows: SUPPORT_OFFER_DECISION_ROWS,
+    cards,
+  };
+
   return {
     ...page,
     pageType: "support_overview",
     title: SUPPORT_OFFER_TITLE,
     subtitle: SUPPORT_OFFER_SUBTITLE,
-    content: {
-      ...content,
-      afterCards: renameEmailConsultation(content.afterCards),
-      closingTitle: SUPPORT_OFFER_CLOSING_TITLE,
-      closingText: SUPPORT_OFFER_CLOSING_TEXT,
-      cards,
-    },
+    content: overviewContent,
   } satisfies SupportOfferPage;
 }
 
@@ -642,21 +703,29 @@ function copyForCard(card: OverviewCard): Partial<OverviewCard> {
   switch (card.variant) {
     case "light":
       return {
+        // Nadpisy výčtů jsou nově ve schváleném znění, tedy větou s
+        // dvojtečkou místo verzálek. Verzálky nesl starý text, ne styl
+        // karty: velikost, tučnost i barva zůstávají.
         eyebrow: "KDYŽ CHCEŠ KONEČNĚ VĚDĚT, KDE JE PROBLÉM",
         title: "Osobní rozbor jídelníčku",
         description:
-          "Máš pocit, že se stravuješ docela dobře, ale výsledky tomu neodpovídají? Podíváme se na 5 skutečných dní tvého jídelníčku a ukážeme ti, co už děláš správně, co tě může brzdit a co má smysl změnit jako první.",
-        benefitsHeading: "Z ROZBORU SI ODNESEŠ",
+          "Máš pocit, že se stravuješ dobře, ale výsledky tomu neodpovídají? Podíváme se na 5 skutečných dní tvého jídelníčku a ukážeme ti, co má smysl změnit.",
+        benefitsHeading: "Co získáš:",
         benefits: [
-          "Jasné zhodnocení tvého běžného jídelníčku",
-          "3 věci, které už děláš dobře",
-          "3 hlavní důvody, které mohou brzdit tvůj posun",
-          "3 konkrétní změny, na které se zaměřit",
-          "Jednoduchý plán pro další dny",
-          "Přehledný osobní výstup, ke kterému se můžeš vracet",
+          "Zhodnocení tvého současného jídelníčku.",
+          "3 věci, které už děláš dobře.",
+          "3 hlavní důvody, které mohou brzdit tvůj posun.",
+          "3 konkrétní změny a jednoduchý plán pro další dny.",
+          "Osobní výstup v PDF, ke kterému se můžeš vracet.",
         ],
-        supportingText:
-          "Nebudeme ti zakazovat jídla, která máš ráda, ani hledat chybu v každém soustu. Zaměříme se na změny, které pro tebe mohou mít největší přínos.",
+        // Karta rozcestníku je pozvánka na prodejní stránku, ne prodejní
+        // stránka sama. Co se na rozboru nestane, vysvětluje až ona.
+        supportingText: "",
+        // Karty dosud cenu neukazovaly vůbec: řádek v databázi má price
+        // i priceNote prázdné. Čte se tatáž konstanta jako na prodejní
+        // stránce, takže se obě čísla nemůžou rozejít.
+        price: PERSONAL_DIET_REVIEW_PRICE,
+        priceNote: "Jednorázová platba",
         ctaLabel: "Zjistit více o osobním rozboru",
       };
     case "gradient":
@@ -664,40 +733,45 @@ function copyForCard(card: OverviewCard): Partial<OverviewCard> {
         eyebrow: "KDYŽ NECHCEŠ VŠECHNO ŘEŠIT SAMA",
         title: "4týdenní podpora",
         description:
-          "Potřebuješ se pravidelně poradit, zkontrolovat svůj postup nebo vyřešit situace, které přijdou během běžného týdne? Po dobu 4 týdnů budeš mít prostor ptát se, získávat zpětnou vazbu a podle potřeby upravovat další kroky.",
-        benefitsHeading: "BĚHEM 4 TÝDNŮ ZÍSKÁŠ",
+          "Získej pravidelnou zpětnou vazbu, odpovědi na své otázky a pomoc s konkrétními situacemi, které přicházejí během běžného života.",
+        benefitsHeading: "Co během 4 týdnů získáš:",
         benefits: [
-          "Pravidelnou týdenní zpětnou vazbu",
-          "Odpovědi na otázky, které se objeví v praxi",
-          "Pomoc s konkrétními situacemi z tvého týdne",
-          "Doporučení upravená podle toho, co právě řešíš",
-          "Jasnou prioritu, na kterou se zaměřit dál",
-          "Možnost průběžně se ptát ve WhatsApp skupině i soukromě",
+          "Pravidelnou týdenní zpětnou vazbu.",
+          "Odpovědi na otázky a pomoc v konkrétních situacích.",
+          "Doporučení přizpůsobená tvým potřebám.",
+          "Jasné priority pro každý další týden.",
+          "Možnost průběžně se ptát ve WhatsApp skupině i soukromě.",
         ],
-        supportingText:
-          "Nebudeš tápat, jestli postupuješ správně. Každý týden budeš vědět, co si ponechat, co upravit a čemu teď věnovat největší pozornost.",
+        supportingText: "",
+        price: FOUR_WEEK_SUPPORT_PRICE,
+        priceNote: "Za celé 4 týdny",
         ctaLabel: "Zjistit více o 4týdenní podpoře",
       };
     case "dark":
       return {
-        eyebrow: "ZAČÍNÁME 1. LEDNA 2027",
+        // Datum spuštění nese zvýrazněný řádek uvnitř karty. Malý nadpis
+        // teď říká, pro kterou situaci je program - stejně jako u obou
+        // sousedních karet, aby se trojice dala porovnat jedním pohledem.
+        eyebrow: "KDYŽ CHCEŠ DLOUHODOBOU ZMĚNU",
         title: "Osobní vedení",
         description:
-          "3měsíční program v malé skupině žen, kde se budeme pravidelně věnovat i tvé konkrétní situaci.",
-        benefitsHeading: "OSOBNÍ VEDENÍ BUDE URČENÉ PRO ŽENY, KTERÉ CHTĚJÍ",
+          "Tříměsíční program v malé skupině žen, ve kterém se budeme pravidelně věnovat tvému pokroku, konkrétní situaci a dalším krokům na cestě k tvým cílům.",
+        benefitsHeading: "Pro ženy, které chtějí:",
         benefits: [
-          "Pravidelnou osobní podporu",
-          "Řešit svou konkrétní situaci více do hloubky",
-          "Mít prostor průběžně konzultovat další kroky",
-          "Dlouhodobější spolupráci během 3 měsíců",
-          "Podporu přizpůsobenou tomu, co právě řeší",
+          "Pravidelnou osobní podporu.",
+          "Intenzivnější spolupráci a individuální přístup.",
+          "Řešit svou konkrétní situaci více do hloubky.",
+          "Průběžně konzultovat své další kroky.",
+          "Dlouhodobě pracovat na svých výsledcích.",
         ],
-        supportingText: "Nezávazně. Jen ti dáme vědět, až bude možné se přihlásit.",
-        ctaLabel: "CHCI VĚDĚT, AŽ OTEVŘETE MÍSTA",
+        supportingText: "",
+        // Program ještě nemá cenu, ale má stejné místo ve kartě jako obě
+        // sousední ceny - jinak by trojice tlačítek skákala.
+        price: "Již brzy",
+        priceNote: "3měsíční program",
+        ctaLabel: "Chci vědět, až otevřete místa",
       };
   }
 }
 
-function renameEmailConsultation(value: string): string {
-  return value.replaceAll("e-mailová konzultace", "4týdenní podpora").replaceAll("E-mailová konzultace", "4týdenní podpora");
-}
+

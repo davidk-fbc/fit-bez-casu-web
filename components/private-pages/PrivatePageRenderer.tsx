@@ -5,15 +5,16 @@ import Image from "next/image";
 
 import { Button } from "@/components/Button";
 import { Container } from "@/components/Container";
-import { InstagramIcon, MailIcon } from "@/components/icons";
+import { ChatBubblesIcon, ForkKnifeIcon, InstagramIcon, MailIcon, UsersIcon } from "@/components/icons";
 import type { OverviewCard, OverviewContent, PrivatePage, PrivatePageContact, PrivatePageDetailItem, RenewalContent, ServiceDetailContent } from "@/lib/private-pages";
-import { isFourWeekRenewalPage, isFourWeekSupportPage, isPersonalDietReviewPage, isSupportOfferPage, type FourWeekSupportContent, type PersonalDietReviewContent, type SupportOfferCard } from "@/lib/support-offer-copy";
+import { isFourWeekRenewalPage, isFourWeekSupportPage, isPersonalDietReviewPage, isSupportOfferPage, SUPPORT_OFFER_COACHING_CTA_NOTE, type FourWeekSupportContent, type PersonalDietReviewContent, type SupportOfferCard, type SupportOfferDecisionRow } from "@/lib/support-offer-copy";
+import { PRIVATE_CTA_ON_DARK, PRIVATE_CTA_SHAPE } from "@/components/private-pages/cta-classes";
 import { ctaAttrs } from "@/lib/analytics/cta";
-import type { CtaLocation } from "@/lib/analytics/cta";
+import type { CtaLocation, CtaMark } from "@/lib/analytics/cta";
 import { resolveOrderUrl } from "@/lib/orders/catalog";
 
 export function PrivatePageRenderer({ page, preview = false }: { page: PrivatePage; preview?: boolean }) {
-  return <><Hero page={page} preview={preview} />{page.pageType === "support_overview" ? <Overview content={page.content as OverviewContent} emphasizeServiceNames={isSupportOfferPage(page)} /> : page.pageType === "service_detail" ? <ServiceDetail page={page} content={page.content as ServiceDetailContent} /> : <Renewal page={page} content={page.content as RenewalContent} />}</>;
+  return <><Hero page={page} preview={preview} />{page.pageType === "support_overview" ? <Overview content={page.content as OverviewContent} decisionRows={isSupportOfferPage(page) ? page.content.decisionRows : null} /> : page.pageType === "service_detail" ? <ServiceDetail page={page} content={page.content as ServiceDetailContent} /> : <Renewal page={page} content={page.content as RenewalContent} />}</>;
 }
 
 function Hero({ page, preview }: { page: PrivatePage; preview: boolean }) {
@@ -27,7 +28,7 @@ function Hero({ page, preview }: { page: PrivatePage; preview: boolean }) {
   // stejnou cestou jako u 4týdenní podpory. Typografie je táž, přibude jen
   // mezera mezi odstavci.
   const fourWeekRenewal = isFourWeekRenewalPage(page);
-  return <section className="relative overflow-hidden bg-[var(--color-dark)] py-20 text-white sm:py-24 lg:py-28"><div className="stars-layer" /><div className="noise-layer" /><div className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-80 max-w-5xl opacity-35 blur-3xl" style={{ background: "var(--gradient-brand-diagonal)" }} /><Container className="relative"><div className="mx-auto max-w-4xl text-center">{preview ? <p className="mx-auto mb-5 w-fit rounded-full border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-xs font-bold tracking-[0.16em] text-amber-100">NÁHLED KONCEPTU</p> : null}<p className="text-sm font-bold tracking-[0.18em] text-[#bba4ff]">{eyebrow}</p>{preparing ? <p className="mx-auto mt-5 w-fit rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold">Připravujeme</p> : null}<h1 className="mt-5 text-balance text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{page.title}</h1>{personalDietReview ? <PersonalDietReviewHeroCopy /> : fourWeekSupport || fourWeekRenewal ? <HeroSubtitle subtitle={page.subtitle} /> : <p className="mx-auto mt-6 max-w-3xl text-balance text-lg leading-relaxed text-[var(--color-text-on-dark-muted)] sm:text-xl">{isSupportOfferPage(page) ? <SupportOfferSubtitle /> : page.subtitle}</p>}{personalDietReview && personalDietReviewCtaUrl ? <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center"><PersonalDietReviewCta href={personalDietReviewCtaUrl} tone="on-dark" location="support_hero" className="w-full justify-center sm:w-auto sm:min-w-80" /><p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--color-text-on-dark-muted)]">{personalDietReview.heroCtaSupportText}</p></div> : null}{fourWeekSupport && fourWeekSupportCtaUrl ? <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center"><FourWeekSupportCta href={fourWeekSupportCtaUrl} tone="on-dark" location="support_hero" className="w-full justify-center sm:w-auto sm:min-w-80" /><p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--color-text-on-dark-muted)]">{fourWeekSupport.heroCtaSupportText}</p></div> : null}</div>{page.featuredImageUrl && page.featuredImageAlt ? <div className="relative mx-auto mt-12 aspect-[16/7] max-w-5xl overflow-hidden rounded-[var(--radius-card)] border border-white/10 shadow-[var(--shadow-card)]"><Image src={page.featuredImageUrl} alt={page.featuredImageAlt} fill priority className="object-cover" sizes="(max-width: 768px) 100vw, 1024px" /></div> : null}</Container></section>;
+  return <section className="relative overflow-hidden bg-[var(--color-dark)] py-20 text-white sm:py-24 lg:py-28"><div className="stars-layer" /><div className="noise-layer" /><div className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-80 max-w-5xl opacity-35 blur-3xl" style={{ background: "var(--gradient-brand-diagonal)" }} /><Container className="relative"><div className="mx-auto max-w-4xl text-center">{preview ? <p className="mx-auto mb-5 w-fit rounded-full border border-amber-300/40 bg-amber-300/10 px-4 py-2 text-xs font-bold tracking-[0.16em] text-amber-100">NÁHLED KONCEPTU</p> : null}<p className="text-sm font-bold tracking-[0.18em] text-[#bba4ff]">{eyebrow}</p>{preparing ? <p className="mx-auto mt-5 w-fit rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold">Připravujeme</p> : null}<h1 className="mt-5 text-balance text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{page.title}</h1>{personalDietReview ? <PersonalDietReviewHeroCopy /> : fourWeekSupport || fourWeekRenewal ? <HeroSubtitle subtitle={page.subtitle} /> : <p className="mx-auto mt-6 max-w-3xl text-balance text-lg leading-relaxed text-[var(--color-text-on-dark-muted)] sm:text-xl">{page.subtitle}</p>}{personalDietReview && personalDietReviewCtaUrl ? <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center"><PersonalDietReviewCta href={personalDietReviewCtaUrl} tone="on-dark" location="support_hero" className="w-full justify-center sm:w-auto sm:min-w-80" /><p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--color-text-on-dark-muted)]">{personalDietReview.heroCtaSupportText}</p></div> : null}{fourWeekSupport && fourWeekSupportCtaUrl ? <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center"><FourWeekSupportCta href={fourWeekSupportCtaUrl} tone="on-dark" location="support_hero" className="w-full justify-center sm:w-auto sm:min-w-80" /><p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--color-text-on-dark-muted)]">{fourWeekSupport.heroCtaSupportText}</p></div> : null}</div>{page.featuredImageUrl && page.featuredImageAlt ? <div className="relative mx-auto mt-12 aspect-[16/7] max-w-5xl overflow-hidden rounded-[var(--radius-card)] border border-white/10 shadow-[var(--shadow-card)]"><Image src={page.featuredImageUrl} alt={page.featuredImageAlt} fill priority className="object-cover" sizes="(max-width: 768px) 100vw, 1024px" /></div> : null}</Container></section>;
 }
 
 function PersonalDietReviewHeroCopy() {
@@ -53,22 +54,36 @@ function HeroSubtitle({ subtitle }: { subtitle: string }) {
   return <div className="mx-auto mt-6 max-w-3xl space-y-4 text-balance text-lg leading-relaxed text-[var(--color-text-on-dark-muted)] sm:text-xl">{paragraphs.map((paragraph, index) => <p key={index}>{paragraph.segments.map((segment, segmentIndex) => segment.emphasised ? <strong key={segmentIndex} className="font-semibold text-white">{segment.text}</strong> : <Fragment key={segmentIndex}>{segment.text}</Fragment>)}</p>)}</div>;
 }
 
-function SupportOfferSubtitle() {
-  return <>Nemusíš na všechno přicházet sama. Vyber si podle toho, jestli chceš <strong className="font-semibold text-white">jednorázově zjistit, co můžeš ve svém jídelníčku zlepšit</strong>, nebo chceš <strong className="font-semibold text-white">průběžnou podporu během několika týdnů</strong>.</>;
-}
+/*
+ * Podnadpis rozcestníku míval vlastní komponentu s natvrdo zapsaným textem,
+ * zatímco SUPPORT_OFFER_SUBTITLE v lib/support-offer-copy.ts držel tentýž
+ * text podruhé. Na stránku se dostala jen komponenta, takže úprava textu v
+ * datech neudělala nic. Teď čte hero podnadpis stránky, jako všude jinde.
+ */
 
-function Overview({ content, emphasizeServiceNames }: { content: OverviewContent; emphasizeServiceNames: boolean }) {
+function Overview({ content, decisionRows }: { content: OverviewContent; decisionRows: SupportOfferDecisionRow[] | null }) {
   const cards = content.cards.filter((card) => card.active).sort((a, b) => a.sortOrder - b.sortOrder);
   const closingText = content.closingText || content.afterCards;
-  return <section className="bg-[var(--color-surface-muted)] py-[var(--space-section)]"><Container><div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 lg:grid-cols-3">{cards.map((card) => <SupportCard key={card.id} card={card} />)}</div>{content.closingTitle || closingText ? <div className="mx-auto mt-12 max-w-3xl text-center">{content.closingTitle ? <h2 className="text-balance text-2xl font-black sm:text-3xl">{content.closingTitle}</h2> : null}{closingText ? emphasizeServiceNames ? <SupportSelectionCopy text={closingText} hasTitle={Boolean(content.closingTitle)} /> : <p className={`${content.closingTitle ? "mt-4" : ""} text-lg leading-relaxed text-[var(--color-text-muted)]`}>{closingText}</p> : null}</div> : null}{content.finalCta.active ? <div className="mt-9 flex justify-center"><Button href={content.finalCta.url} className="px-8 py-4">{content.finalCta.label}</Button></div> : null}</Container></section>;
+  const zaver = decisionRows?.length ? "rows" : closingText ? "text" : null;
+  return <section className="bg-[var(--color-surface-muted)] py-[var(--space-section)]"><Container><div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 lg:grid-cols-3">{cards.map((card) => <SupportCard key={card.id} card={card} />)}</div>{content.closingTitle || zaver ? <div className={`mx-auto ${zaver === "rows" ? "mt-10 max-w-2xl" : "mt-12 max-w-3xl text-center"}`}>{content.closingTitle ? <h2 className={`text-balance text-2xl font-black sm:text-3xl${zaver === "rows" ? " text-center" : ""}`}>{content.closingTitle}</h2> : null}{zaver === "rows" ? <SupportDecisionRows rows={decisionRows ?? []} hasTitle={Boolean(content.closingTitle)} /> : zaver === "text" ? <p className={`${content.closingTitle ? "mt-4" : ""} text-lg leading-relaxed text-[var(--color-text-muted)]`}>{closingText}</p> : null}</div> : null}{content.finalCta.active ? <div className="mt-9 flex justify-center"><Button href={content.finalCta.url} className="px-8 py-4">{content.finalCta.label}</Button></div> : null}</Container></section>;
 }
 
-const SUPPORT_SERVICE_NAMES = new Set(["Osobní rozbor jídelníčku", "4týdenní podpora", "Osobní vedení"]);
-const SUPPORT_SERVICE_PATTERN = /(Osobní rozbor jídelníčku|4týdenní podpora|Osobní vedení)/g;
-
-function SupportSelectionCopy({ text, hasTitle }: { text: string; hasTitle: boolean }) {
-  return <div className={`${hasTitle ? "mt-4" : ""} space-y-4 text-lg leading-relaxed text-[var(--color-text-muted)]`}>{text.split("\n\n").map((paragraph) => <p key={paragraph}>{paragraph.split(SUPPORT_SERVICE_PATTERN).map((part, index) => SUPPORT_SERVICE_NAMES.has(part) ? <strong key={`${part}-${index}`} className="font-semibold text-[var(--color-text)]">{part}</strong> : part)}</p>)}</div>;
+/**
+ * Tři řádky "když chceš tohle, vyber si tamto".
+ *
+ * Ikona sedí ve stejném kolečku jako odrážky na kartách nad ní, takže
+ * sekce nepřidává do stránky nový tvar ani barvu. Řádek je text, ne odkaz:
+ * tlačítko každé služby je přímo na kartě nad ním.
+ */
+function SupportDecisionRows({ rows, hasTitle }: { rows: SupportOfferDecisionRow[]; hasTitle: boolean }) {
+  return <ul className={`${hasTitle ? "mt-7" : ""} space-y-4`}>{rows.map((row) => { const Icon = decisionIcons[row.icon]; return <li key={row.question} className="flex min-w-0 items-start gap-4 rounded-2xl border border-[var(--color-border-light)] bg-white px-5 py-4 shadow-[var(--shadow-card)] sm:items-center sm:gap-5 sm:px-6"><span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eee8ff] text-[var(--color-accent-purple)]"><Icon className="h-5 w-5" /></span><div className="min-w-0"><p className="text-base font-bold leading-snug sm:text-lg">{row.question}</p><p className="mt-1 text-base leading-relaxed text-[var(--color-text-muted)]">{row.answer}</p></div></li>; })}</ul>;
 }
+
+const decisionIcons: Record<SupportOfferDecisionRow["icon"], typeof ForkKnifeIcon> = {
+  diet: ForkKnifeIcon,
+  feedback: ChatBubblesIcon,
+  coaching: UsersIcon,
+};
 
 type PrivateCtaTone = "brand" | "on-gradient" | "on-dark";
 
@@ -83,13 +98,63 @@ const privateCtaToneClasses: Record<PrivateCtaTone, { variant: "gradient" | "out
   },
   "on-dark": {
     variant: "gradient",
-    className: "border border-white/30 text-white shadow-[0_18px_42px_-14px_rgba(46,110,249,0.95),0_0_30px_-10px_rgba(139,60,249,0.9)] hover:brightness-110 hover:shadow-[0_22px_48px_-14px_rgba(46,110,249,1),0_0_36px_-8px_rgba(139,60,249,0.95)] focus-visible:outline-white",
+    className: PRIVATE_CTA_ON_DARK,
   },
 };
 
 function PrivatePageCta({ href, children, tone = "brand", className = "", target, rel, cta }: { href: string; children: React.ReactNode; tone?: PrivateCtaTone; className?: string; target?: "_blank"; rel?: string; cta?: Record<string, string> }) {
   const style = privateCtaToneClasses[tone];
-  return <Button href={href} target={target} rel={rel} {...cta} variant={style.variant} className={`group min-h-14 min-w-0 max-w-full whitespace-normal break-words px-7 py-4 text-center text-base font-bold leading-snug transition-[transform,filter,box-shadow,background-color] duration-200 ease-out focus-visible:outline-4 focus-visible:outline-offset-4 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-px motion-reduce:transform-none motion-reduce:transition-none [&>svg]:h-5 [&>svg]:w-5 [&>svg]:shrink-0 [&>svg]:transition-transform motion-safe:hover:[&>svg]:translate-x-1 motion-reduce:[&>svg]:transition-none sm:min-h-16 sm:px-9 sm:text-lg ${style.className} ${className}`}>{children}</Button>;
+  return <Button href={href} target={target} rel={rel} {...cta} variant={style.variant} className={`${PRIVATE_CTA_SHAPE} [&>svg]:h-5 [&>svg]:w-5 [&>svg]:shrink-0 [&>svg]:transition-transform motion-safe:hover:[&>svg]:translate-x-1 motion-reduce:[&>svg]:transition-none ${style.className} ${className}`}>{children}</Button>;
+}
+
+/**
+ * Měřicí značky tří tlačítek rozcestníku.
+ *
+ * Do 24. 12. 2026 neměla žádné: jediné měřené CTA na /nabidka-podpory byl
+ * odkaz na Fit Talíř v patičce, takže v GA4 nebylo vidět, kolik žen se
+ * rozhodlo právě na rozcestníku - a to je přitom vstup do celé prodejní
+ * cesty.
+ *
+ * Varianta karty je tentýž klíč, podle kterého se skládá i její text
+ * (copyForCard v lib/support-offer-copy.ts), takže služba, tlačítko a jeho
+ * značka nemůžou odkazovat každá jinam. Zapsané jsou celé a natvrdo, ne
+ * poskládané z částí: `id` má být v reportu dohledatelné grepem.
+ *
+ * Tlačítko osobního vedení má `id` s příponou `_open`, jako `cookbook_preview_open`:
+ * nic nekupuje ani nikam nevede, jen otevírá přihlášku. Dokončená
+ * registrace zájemkyně je jiná událost a nemá dnes žádnou - viz poznámka
+ * u cíle `personal_coaching` v lib/analytics/cta.ts.
+ */
+const overviewCtaMarks: Record<OverviewCard["variant"], CtaMark> = {
+  light: { id: "support_overview_diet_review", location: "support_overview", target: "personal_diet_review" },
+  gradient: { id: "support_overview_four_week", location: "support_overview", target: "four_week_support" },
+  dark: { id: "support_overview_coaching_waitlist_open", location: "support_overview", target: "personal_coaching" },
+};
+
+/**
+ * Věta pod tlačítkem - a stejně vysoké prázdné místo v kartách, které ji
+ * nemají.
+ *
+ * Karty v mřížce jsou stejně vysoké a cena s tlačítkem jsou přilepené k
+ * jejich spodku (`mt-auto`). Věta pod tlačítkem jedné karty tedy neposune
+ * ji, ale obě sousední: mřížka povyroste o její výšku a tlačítka karet bez
+ * věty sjedou o tutéž výšku níž. Přesně takhle rozcestník vypadal do
+ * 24. 12. 2026, kdy tlačítko osobního vedení stálo o 41 px výš než obě
+ * sousední.
+ *
+ * Kartu bez věty proto drží táž věta, jen skrytá: `visibility: hidden` si
+ * nechává rámeček v rozvržení, takže vyhrazené místo je vysoké přesně
+ * tolik co věta sama - v každé šířce okna, i když se jinde zalomí jinak.
+ * Čtečce ji bere `aria-hidden` a hledání na stránce skrytý text nenajde.
+ *
+ * Vyhrazuje se teprve od `lg`, kde mřížka staví všechny tři karty vedle
+ * sebe. Na užším okně stojí karty pod sebou nebo ve dvojici bez věty, takže
+ * není co zarovnávat - a prázdné místo pod tlačítkem by na telefonu jen
+ * natáhlo stránku (o 92 px, změřeno 24. 12. 2026).
+ */
+function SupportCtaNote({ note, muted }: { note: string; muted: string }) {
+  const reserved = note.length === 0;
+  return <p aria-hidden={reserved ? "true" : undefined} className={`mt-3 text-sm leading-relaxed ${reserved ? "hidden invisible lg:block" : muted}`}>{reserved ? SUPPORT_OFFER_COACHING_CTA_NOTE : note}</p>;
 }
 
 const cardStyles: Record<OverviewCard["variant"], { shell: string; muted: string; bullet: string; ctaTone: PrivateCtaTone }> = {
@@ -101,7 +166,11 @@ const cardStyles: Record<OverviewCard["variant"], { shell: string; muted: string
 function SupportCard({ card }: { card: OverviewCard }) {
   const style = cardStyles[card.variant];
   const supportCard = "contactActions" in card ? card as SupportOfferCard : null;
-  return <article className={`flex h-full min-w-0 flex-col rounded-2xl p-6 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)] sm:p-7 ${style.shell}`}><p className="text-xs font-extrabold tracking-[0.16em] opacity-85">{card.eyebrow}</p><h2 className="mt-4 break-words text-2xl font-black leading-tight sm:text-3xl">{card.title}</h2><p className={`mt-4 leading-relaxed ${style.muted}`}>{card.description}</p>{supportCard?.preBenefitsText ? <p className={`mt-4 text-sm leading-relaxed ${style.muted}`}>{supportCard.preBenefitsText}</p> : null}<h3 className="mt-7 text-base font-extrabold">{card.benefitsHeading}</h3><ul className="mt-3 space-y-3">{card.benefits.map((benefit) => <li key={benefit} className="flex min-w-0 gap-2.5"><span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${style.bullet}`}>✓</span><span className="min-w-0 break-words text-sm leading-relaxed">{benefit}</span></li>)}</ul>{card.supportingText ? <p className={`mt-6 text-sm leading-relaxed ${style.muted}`}>{card.supportingText}</p> : null}{supportCard?.emphasisText ? <p className="mt-6 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-bold text-white">{supportCard.emphasisText}</p> : null}{supportCard?.contactText ? <p className={`mt-5 text-sm leading-relaxed ${style.muted}`}>{supportCard.contactText}</p> : null}<div className="mt-auto pt-6">{card.price ? <div className="mb-5"><p className="text-3xl font-black">{card.price}</p>{card.priceNote ? <p className={`mt-1 text-sm ${style.muted}`}>{card.priceNote}</p> : null}</div> : null}{supportCard?.contactActions.length ? <div className="flex min-w-0 flex-wrap gap-3">{supportCard.contactActions.map((action) => { const Icon = action.icon === "mail" ? MailIcon : InstagramIcon; return <Button key={action.href} href={action.href} target={action.external ? "_blank" : undefined} rel={action.external ? "noopener noreferrer" : undefined} aria-label={action.ariaLabel} variant="outline-dark" withArrow={false} className="min-h-11 min-w-36 flex-1 justify-center whitespace-normal px-4 py-2.5 text-center text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Icon className="h-4 w-4 shrink-0" />{action.label}</Button>; })}</div> : card.variant === "dark" ? <CoachingWaitlistCta label={card.ctaLabel} className="w-full" /> : <PrivatePageCta href={`/${card.targetSlug}`} tone={style.ctaTone} className="w-full justify-center">{card.ctaLabel}</PrivatePageCta>}</div></article>;
+  // Značku dostanou jen karty rozcestníku. Obecná přehledová stránka
+  // soukromých stránek jí projde bez měření, protože ctaAttrs(undefined)
+  // nevypíše žádný atribut.
+  const cta = supportCard ? ctaAttrs(overviewCtaMarks[card.variant]) : undefined;
+  return <article className={`flex h-full min-w-0 flex-col rounded-2xl p-6 transition duration-200 hover:-translate-y-1 hover:shadow-[var(--shadow-card-hover)] sm:p-7 ${style.shell}`}><p className="text-xs font-extrabold tracking-[0.16em] opacity-85">{card.eyebrow}</p><h2 className="mt-4 break-words text-2xl font-black leading-tight sm:text-3xl">{card.title}</h2><p className={`mt-4 leading-relaxed ${style.muted}`}>{card.description}</p>{supportCard?.preBenefitsText ? <p className={`mt-4 text-sm leading-relaxed ${style.muted}`}>{supportCard.preBenefitsText}</p> : null}<h3 className="mt-7 text-base font-extrabold">{card.benefitsHeading}</h3><ul className="mt-3 space-y-3">{card.benefits.map((benefit) => <li key={benefit} className="flex min-w-0 gap-2.5"><span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${style.bullet}`}>✓</span><span className="min-w-0 break-words text-sm leading-relaxed">{benefit}</span></li>)}</ul>{card.supportingText ? <p className={`mt-6 text-sm leading-relaxed ${style.muted}`}>{card.supportingText}</p> : null}{supportCard?.emphasisText ? <p className="mt-6 rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-bold text-white">{supportCard.emphasisText}</p> : null}{supportCard?.contactText ? <p className={`mt-5 text-sm leading-relaxed ${style.muted}`}>{supportCard.contactText}</p> : null}<div className="mt-auto pt-6">{card.price ? <div className="mb-5"><p className="text-3xl font-black">{card.price}</p>{card.priceNote ? <p className={`mt-1 text-sm ${style.muted}`}>{card.priceNote}</p> : null}</div> : null}{supportCard?.contactActions.length ? <div className="flex min-w-0 flex-wrap gap-3">{supportCard.contactActions.map((action) => { const Icon = action.icon === "mail" ? MailIcon : InstagramIcon; return <Button key={action.href} href={action.href} target={action.external ? "_blank" : undefined} rel={action.external ? "noopener noreferrer" : undefined} aria-label={action.ariaLabel} variant="outline-dark" withArrow={false} className="min-h-11 min-w-36 flex-1 justify-center whitespace-normal px-4 py-2.5 text-center text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><Icon className="h-4 w-4 shrink-0" />{action.label}</Button>; })}</div> : card.variant === "dark" ? <CoachingWaitlistCta label={card.ctaLabel} className="w-full" cta={cta} /> : <PrivatePageCta href={`/${card.targetSlug}`} tone={style.ctaTone} cta={cta} className="w-full justify-center">{card.ctaLabel}</PrivatePageCta>}{supportCard ? <SupportCtaNote note={supportCard.ctaNote} muted={style.muted} /> : null}</div></article>;
 }
 
 function ServiceDetail({ page, content }: { page: PrivatePage; content: ServiceDetailContent }) {

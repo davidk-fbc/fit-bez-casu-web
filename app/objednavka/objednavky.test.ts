@@ -386,10 +386,16 @@ test("OBJEDNAVKA 13: každá placená služba má na prodejní stránce vlastní
   // tu stránku dostává e-mailem ta, která už čtyři týdny prošla - takže
   // společný cíl s prvními čtyřmi týdny by smíchal první prodej
   // s pokračováním a report by neřekl, co se vlastně prodává.
-  const cile = code(RENDERER).match(/target: "[a-z_]+"/g) ?? [];
+  //
+  // 24. 12. 2026 přibyl čtvrtý cíl, personal_coaching: tlačítko rozcestníku,
+  // které nic neprodává, jen otevírá přihlášku zájemkyň o osobní vedení.
+  // Počítají se RŮZNÉ cíle, ne výskyty - tatáž služba má tlačítko na víc
+  // plochách a každé z nich nese týž cíl.
+  const cile = new Set(code(RENDERER).match(/target: "[a-z_]+"/g) ?? []);
   assert.deepEqual([...cile].sort(), [
     'target: "four_week_renewal"',
     'target: "four_week_support"',
+    'target: "personal_coaching"',
     'target: "personal_diet_review"',
   ]);
 
@@ -401,7 +407,8 @@ test("OBJEDNAVKA 13: každá placená služba má na prodejní stránce vlastní
   );
 
   // A ten cíl je opravdu ve výčtu CtaTarget, ne jen řetězec v komponentě.
-  assert.match(code(CTA), /\| "four_week_renewal";/);
+  // Bez středníku: od 24. 12. 2026 není poslední v pořadí.
+  assert.match(code(CTA), /\| "four_week_renewal"/);
 });
 
 test("OBJEDNAVKA 14: žádná objednávka osobní podpory nemá pod názvem větu a nezůstalo po ní prázdné místo", () => {

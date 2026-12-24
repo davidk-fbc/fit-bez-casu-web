@@ -18,6 +18,8 @@ const layout = root("app/nabidka-podpory/layout.tsx");
 const sitemap = root("app/sitemap.ts");
 const navigation = root("lib/navigation.ts");
 const footer = root("components/Footer.tsx");
+const waitlistCta = root("components/waitlist/CoachingWaitlistCta.tsx");
+const ctaTvar = root("components/private-pages/cta-classes.ts");
 const header = root("components/Header.tsx");
 const homepage = root("app/page.tsx");
 const blogIndex = root("app/blog/(index)/page.tsx");
@@ -105,39 +107,232 @@ test("overview renders the three visual variants in equal-height cards with bott
   assert.match(renderer, /linear-gradient\(135deg,#2f6bff,#9b3ddb\)/); assert.match(renderer, /linear-gradient\(135deg,#10163a,#2a1b57\)/); assert.match(renderer, /bg-white/);
 });
 
-test("support offer applies the requested intro only to the root support overview", () => {
+test("rozcestník: hero má schválený nadpis i podnadpis a čte je z jednoho místa", () => {
   assert.match(supportCopy, /SUPPORT_OFFER_SLUG = "nabidka-podpory"/);
-  assert.match(supportCopy, /Potřebuješ poradit s tím, co řešíš právě teď\?/);
-  assert.match(supportCopy, /Nemusíš na všechno přicházet sama/);
-  assert.match(renderer, /jednorázově zjistit, co můžeš ve svém jídelníčku zlepšit/);
-  assert.match(renderer, /průběžnou podporu během několika týdnů/);
-  assert.match(renderer, /<strong className="font-semibold text-white">/);
+  assert.match(supportCopy, /SUPPORT_OFFER_TITLE = "Na cestě za zdravějším tělem nemusíš být sama\."/);
+  assert.match(supportCopy, /Zjisti, co ve svém stravování zlepšit, získej pravidelnou zpětnou vazbu nebo se s námi vydej na cestu dlouhodobé změny\./);
+  assert.match(supportCopy, /Vyber si podporu podle toho, co právě potřebuješ\./);
+
+  // Podnadpis měl dřív druhou, natvrdo zapsanou kopii přímo v rendereru a
+  // na stránku se dostávala jen ona - úprava textu v datech byla neviditelná.
+  assert.ok(!renderer.includes("SupportOfferSubtitle"), "komponenta s druhou kopií textu je pryč");
+  assert.ok(!renderer.includes("Nemusíš na všechno přicházet sama"), "a s ní i starý text");
+  assert.match(renderer, /\{page\.subtitle\}<\/p>/);
+
   assert.match(route, /applySupportOfferCopy/);
   assert.match(preview, /applySupportOfferCopy/);
 });
 
-test("support offer uses the final selection copy with restrained service-name emphasis", () => {
-  assert.match(supportCopy, /Každá služba řeší jinou situaci\. Vyber si podle toho, co potřebuješ právě teď\./);
-  assert.match(supportCopy, /Pokud si nejsi jistá, kde začít, pomůže ti jednoduché rozdělení\./);
-  assert.match(supportCopy, /Osobní rozbor jídelníčku je pro chvíli, kdy chceš zjistit, co konkrétně ve svém jídelníčku změnit\./);
-  assert.match(supportCopy, /4týdenní podpora se hodí, když chceš mít během několika týdnů pravidelnou zpětnou vazbu/);
-  assert.match(supportCopy, /Osobní vedení připravujeme pro ženy, které chtějí dlouhodobější spolupráci v malé skupině/);
-  assert.match(supportCopy, /skutečně posouvaly k výsledkům, kterých chtějí dosáhnout\./);
-  assert.match(renderer, /emphasizeServiceNames=\{isSupportOfferPage\(page\)\}/);
-  assert.match(renderer, /SUPPORT_SERVICE_NAMES/);
-  assert.match(renderer, /font-semibold text-\[var\(--color-text\)\]/);
-  assert.match(renderer, /text\.split\("\\n\\n"\)/);
+test("rozcestník: starý nadpis ani starý podnadpis nezůstaly nikde ve zdroji", () => {
+  for (const [nazev, zdroj] of [["copy", supportCopy], ["renderer", renderer]] as const) {
+    assert.ok(!zdroj.includes("Potřebuješ poradit s tím, co řešíš právě teď?"), `${nazev} drží starý nadpis`);
+    assert.ok(!zdroj.includes("jednorázově zjistit, co můžeš ve svém jídelníčku zlepšit"), `${nazev} drží starý podnadpis`);
+  }
 });
 
-test("personal diet review copy contains all six requested benefits and preserves its existing detail target", () => {
-  for (const text of [
-    "Jasné zhodnocení tvého běžného jídelníčku",
-    "3 věci, které už děláš dobře",
-    "3 hlavní důvody, které mohou brzdit tvůj posun",
-    "3 konkrétní změny, na které se zaměřit",
-    "Jednoduchý plán pro další dny",
-    "Přehledný osobní výstup, ke kterému se můžeš vracet",
-  ]) assert.ok(supportCopy.includes(text), `missing diet review benefit: ${text}`);
+test("rozcestník: pod kartami jsou tři rozhodovací řádky, ne dva odstavce", () => {
+  assert.match(supportCopy, /SUPPORT_OFFER_CLOSING_TITLE = "Nevíš, kterou podporu si vybrat\?"/);
+  for (const [otazka, odpoved] of [
+    ["Chceš vědět, co konkrétně změnit?", "Vyber si osobní rozbor jídelníčku."],
+    ["Chceš pravidelnou zpětnou vazbu a pomoc v praxi?", "Vyber si 4týdenní podporu."],
+    ["Chceš intenzivnější podporu a dlouhodobou spolupráci?", "Přihlas se mezi zájemkyně o osobní vedení."],
+  ]) {
+    assert.ok(supportCopy.includes(`question: "${otazka}"`), `chybí otázka: ${otazka}`);
+    assert.ok(supportCopy.includes(`answer: "${odpoved}"`), `chybí odpověď: ${odpoved}`);
+  }
+  assert.equal((supportCopy.match(/\n    icon: "/g) ?? []).length, 3, "řádky jsou právě tři");
+
+  // Renderer sahá po afterCards, když je closingText prázdný. Kdyby přepis
+  // vyprázdnil jen jedno z polí, vrátil by se pod karty starý odstavec
+  // z databáze - proto se hlídají obě.
+  assert.match(supportCopy, /afterCards: "",/);
+  assert.match(supportCopy, /closingText: "",/);
+  assert.match(supportCopy, /decisionRows: SUPPORT_OFFER_DECISION_ROWS,/);
+
+  assert.match(renderer, /function SupportDecisionRows/);
+  assert.match(renderer, /decisionRows=\{isSupportOfferPage\(page\) \? page\.content\.decisionRows : null\}/);
+  assert.match(renderer, /diet: ForkKnifeIcon/);
+  assert.match(renderer, /feedback: ChatBubblesIcon/);
+  assert.match(renderer, /coaching: UsersIcon/);
+});
+
+test("rozcestník: rozhodovací řádek je text, ne druhý klikací cíl", () => {
+  const sekce = renderer.slice(renderer.indexOf("function SupportDecisionRows"), renderer.indexOf("const decisionIcons"));
+  assert.ok(sekce.length > 0, "sekce existuje");
+  assert.ok(!/<a[\s>]/.test(sekce), "řádek neobsahuje odkaz");
+  assert.ok(!sekce.includes("href"), "ani cíl odkazu");
+  assert.ok(!sekce.includes("ctaAttrs"), "a nepřidává si vlastní měření");
+});
+
+/** Jen tělo copyForCard, bez komentářů. */
+const kartyCopy = supportCopy
+  .slice(supportCopy.indexOf("function copyForCard"))
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/^\s*\/\/.*$/gm, "");
+
+test("rozcestník: tři karty mají schválené znění a po pěti bodech", () => {
+  for (const [eyebrow, title, heading, body] of [
+    ["KDYŽ CHCEŠ KONEČNĚ VĚDĚT, KDE JE PROBLÉM", "Osobní rozbor jídelníčku", "Co získáš:", "Podíváme se na 5 skutečných dní tvého jídelníčku a ukážeme ti, co má smysl změnit."],
+    ["KDYŽ NECHCEŠ VŠECHNO ŘEŠIT SAMA", "4týdenní podpora", "Co během 4 týdnů získáš:", "Získej pravidelnou zpětnou vazbu, odpovědi na své otázky a pomoc s konkrétními situacemi"],
+    ["KDYŽ CHCEŠ DLOUHODOBOU ZMĚNU", "Osobní vedení", "Pro ženy, které chtějí:", "Tříměsíční program v malé skupině žen"],
+  ]) {
+    assert.ok(kartyCopy.includes(`eyebrow: "${eyebrow}"`), `chybí malý nadpis: ${eyebrow}`);
+    assert.ok(kartyCopy.includes(`title: "${title}"`), `chybí nadpis: ${title}`);
+    assert.ok(kartyCopy.includes(`benefitsHeading: "${heading}"`), `chybí nadpis výčtu: ${heading}`);
+    assert.ok(kartyCopy.includes(body), `chybí popis karty: ${title}`);
+  }
+
+  // Pět bodů na kartu, ne šest - delší výčty dělaly z rozcestníku prodejní
+  // stránku. Validátor v lib/private-pages.ts jich pustí nejvýš osm.
+  const vycty = kartyCopy.match(/benefits: \[[\s\S]*?\]/g) ?? [];
+  assert.equal(vycty.length, 3, "tři výčty");
+  for (const vycet of vycty) assert.equal((vycet.match(/\n          "/g) ?? []).length, 5, "každý o pěti bodech");
+
+  // Starý, delší text karet už se na stránku nedostane.
+  for (const stare of ["Z ROZBORU SI ODNESEŠ", "BĚHEM 4 TÝDNŮ ZÍSKÁŠ", "ZAČÍNÁME 1. LEDNA 2027", "Nebudeme ti zakazovat jídla", "Nebudeš tápat, jestli postupuješ správně"]) {
+    assert.ok(!supportCopy.includes(stare), `zůstal starý text: ${stare}`);
+  }
+});
+
+test("rozcestník: ceny na kartách sedí s objednávkovým katalogem", () => {
+  const katalog = root("lib/orders/catalog.ts");
+  const cena = (slug: string) => {
+    const blok = katalog.slice(katalog.indexOf(`slug: "${slug}"`));
+    return Number(/price: (\d+)/.exec(blok)?.[1]);
+  };
+  assert.equal(cena("osobni-rozbor-jidelnicku"), 490);
+  assert.equal(cena("4tydenni-podpora"), 990);
+  // Karty jsou pozvánka na tytéž produkty, takže obě čísla musí sedět.
+  assert.match(supportCopy, /PERSONAL_DIET_REVIEW_PRICE = "490 Kč"/);
+  assert.match(supportCopy, /FOUR_WEEK_SUPPORT_PRICE = "990 Kč"/);
+
+  // Karta cenu dosud vůbec neukazovala: řádek v databázi má price prázdný,
+  // takže renderer celý blok přeskakoval. Teď ji dodává přepis - a čte
+  // tutéž konstantu jako prodejní stránka, aby se nemohly rozejít.
+  assert.ok(kartyCopy.includes("price: PERSONAL_DIET_REVIEW_PRICE"), "karta rozboru ukazuje cenu");
+  assert.ok(kartyCopy.includes("price: FOUR_WEEK_SUPPORT_PRICE"), "karta podpory ukazuje cenu");
+  assert.ok(kartyCopy.includes('price: "Již brzy"'), "karta vedení drží stejné místo");
+  for (const poznamka of ["Jednorázová platba", "Za celé 4 týdny", "3měsíční program"]) {
+    assert.ok(kartyCopy.includes(`priceNote: "${poznamka}"`), `chybí poznámka u ceny: ${poznamka}`);
+  }
+});
+
+test("rozcestník: tlačítko dialogu má stejný tvar jako tlačítka sousedních karet", () => {
+  const tvar = root("components/private-pages/cta-classes.ts");
+  assert.match(tvar, /min-h-14/);
+  assert.match(tvar, /text-base font-bold/);
+  assert.match(tvar, /sm:min-h-16/);
+  assert.match(tvar, /sm:text-lg/);
+  // Obě větve čtou tentýž řetězec, takže se nemohou rozejít.
+  assert.match(renderer, /PRIVATE_CTA_SHAPE/);
+  assert.match(waitlistCta, /PRIVATE_CTA_SHAPE/);
+  assert.match(waitlistCta, /PRIVATE_CTA_ON_DARK/);
+  // Měří se jen spouštěcí tlačítko na kartě. Pole a odesílací tlačítko
+  // uvnitř dialogu mají vlastní, menší tvar a do tohoto zadání nepatřila.
+  const spoustec = waitlistCta.slice(waitlistCta.indexOf("ref={triggerRef}"), waitlistCta.indexOf("{label}"));
+  assert.ok(spoustec.includes("PRIVATE_CTA_SHAPE"), "spouštěč čte sdílený tvar");
+  assert.ok(!spoustec.includes("min-h-11"), "staré nižší tlačítko je pryč");
+  assert.ok(!spoustec.includes("text-sm"), "i jeho menší písmo");
+});
+
+test("rozcestník: dlouhý text pod kartami i jeho zvýrazňovač jsou pryč", () => {
+  assert.ok(!supportCopy.includes("SUPPORT_OFFER_CLOSING_TEXT"), "stará konstanta je pryč");
+  assert.ok(!supportCopy.includes("Pokud si nejsi jistá, kde začít"), "a s ní i text");
+  assert.ok(!renderer.includes("SupportSelectionCopy"), "zvýrazňovač názvů služeb je pryč");
+  assert.ok(!renderer.includes("SUPPORT_SERVICE_NAMES"), "včetně svého seznamu");
+});
+
+test("rozcestník: pod tlačítkem osobního vedení stojí nezávazná věta a sousední karty drží její místo", () => {
+  assert.match(
+    supportCopy,
+    /SUPPORT_OFFER_COACHING_CTA_NOTE =\s*"Nezávazně\. Jen ti dáme vědět, až otevřeme první místa\."/,
+  );
+
+  // Větu nese jediná karta - ta, jejíž tlačítko nikam nevede. U obou
+  // sousedních je pole prázdné, a prázdné musí zůstat: jejich tlačítko
+  // otevírá prodejní stránku, kde se teprve kupuje.
+  const kartyStyl = supportCopy.slice(supportCopy.indexOf("const CARD_COPY"), supportCopy.indexOf("export function applySupportOfferCopy"));
+  assert.equal((kartyStyl.match(/ctaNote: /g) ?? []).length, 3, "pole má každá ze tří karet");
+  assert.equal((kartyStyl.match(/ctaNote: SUPPORT_OFFER_COACHING_CTA_NOTE/g) ?? []).length, 1, "a větu právě jedna");
+  assert.equal((kartyStyl.match(/ctaNote: ""/g) ?? []).length, 2, "zbylé dvě ji nemají");
+
+  // Stojí POD tlačítkem, ne nad ním.
+  const spodek = renderer.slice(renderer.indexOf('<div className="mt-auto pt-6">'), renderer.indexOf("</article>"));
+  assert.ok(spodek.indexOf("<CoachingWaitlistCta") < spodek.indexOf("<SupportCtaNote"), "věta je pod tlačítkem");
+
+  // A karta bez věty drží její místo skrytou kopií. Kdyby se místo
+  // nevyhradilo, mřížka povyroste o výšku věty a tlačítka obou sousedních
+  // karet - přilepená k spodku karty přes mt-auto - sjedou níž; přesně tak
+  // stálo tlačítko osobního vedení o 41 px výš než ona, než se to 24. 12.
+  // 2026 srovnalo.
+  const poznamka = renderer.slice(renderer.indexOf("function SupportCtaNote"), renderer.indexOf("const cardStyles"));
+  assert.ok(poznamka.length > 0, "komponenta existuje");
+  assert.ok(poznamka.includes("SUPPORT_OFFER_COACHING_CTA_NOTE"), "vyhrazené místo je táž věta, takže je stejně vysoké");
+  assert.ok(poznamka.includes('aria-hidden={reserved ? "true" : undefined}'), "skrytou kopii čtečka přeskočí");
+  const trida = /className=\{`([^`]+)`\}/.exec(poznamka)?.[1] ?? "";
+  assert.ok(trida.includes("invisible"), "visibility:hidden si nechává rámeček v rozvržení");
+  // A vyhrazuje se jen tam, kde je co zarovnávat: od `lg` stojí všechny tři
+  // karty vedle sebe. Na užším okně jsou pod sebou, takže prázdné místo pod
+  // tlačítkem by stránku jen natáhlo - proto `hidden` pod tou hranicí a
+  // `lg:block` nad ní, v tomhle pořadí.
+  assert.ok(/hidden invisible lg:block/.test(trida), "místo se vyhrazuje od lg, ne na telefonu");
+});
+
+test("rozcestník: každé ze tří tlačítek má vlastní měřicí identifikátor", () => {
+  // Do 24. 12. 2026 nenesla tlačítka rozcestníku žádnou značku: jediné
+  // měřené CTA na stránce byl odkaz na Fit Talíř v patičce, takže v GA4
+  // nebylo poznat, kolik žen se rozhodlo právě tady.
+  const ctaZdroj = root("lib/analytics/cta.ts");
+  const znacky = [...renderer.matchAll(/\{ id: "(support_overview_[a-z_]+)", location: "([a-z_]+)", target: "([a-z_]+)" \}/g)];
+  assert.equal(znacky.length, 3, "tři značky");
+
+  const ids = znacky.map((znacka) => znacka[1]);
+  assert.equal(new Set(ids).size, 3, "žádné dvě tlačítka nesdílejí identifikátor");
+  assert.deepEqual([...ids].sort(), [
+    "support_overview_coaching_waitlist_open",
+    "support_overview_diet_review",
+    "support_overview_four_week",
+  ]);
+
+  for (const [, , plocha, cil] of znacky) {
+    assert.equal(plocha, "support_overview", "všechna tři tlačítka stojí na téže ploše");
+    // A plocha i cíl jsou opravdu ve výčtech, ne jen řetězce v komponentě.
+    assert.ok(ctaZdroj.includes(`| "${cil}"`), `cíl ${cil} chybí ve výčtu CtaTarget`);
+  }
+  assert.ok(ctaZdroj.includes('| "support_overview";'), "plocha chybí ve výčtu CtaLocation");
+
+  // Obě větve tlačítka značku opravdu dostanou - odkaz i dialog.
+  assert.ok(renderer.includes("ctaAttrs(overviewCtaMarks[card.variant])"), "značka se skládá z varianty karty");
+  assert.match(renderer, /<CoachingWaitlistCta label=\{card\.ctaLabel\} className="w-full" cta=\{cta\} \/>/);
+  assert.match(renderer, /<PrivatePageCta href=\{`\/\$\{card\.targetSlug\}`\} tone=\{style\.ctaTone\} cta=\{cta\}/);
+  assert.ok(waitlistCta.includes("{...cta}"), "spouštěcí tlačítko atributy vypíše");
+});
+
+test("rozcestník: klik na osobní vedení se nepočítá jako dokončená registrace", () => {
+  // Značku nese jediný prvek, a je jím tlačítko na kartě. Dialog je v DOM
+  // jeho sourozenec, ne potomek, takže closest() z odesílacího tlačítka na
+  // ni nedosáhne - kdyby dosáhl, jeden zájem by se započítal dvakrát.
+  assert.equal((waitlistCta.match(/\{\.\.\.cta\}/g) ?? []).length, 1, "značku vypisuje jediný prvek");
+  const spoustec = waitlistCta.slice(waitlistCta.indexOf("ref={triggerRef}"), waitlistCta.indexOf("{label}"));
+  assert.ok(spoustec.includes("{...cta}"), "a je to spouštěč dialogu");
+
+  // Dokončená registrace dnes vlastní měření nemá. Dokud ho nedostane,
+  // nesmí si ho komponenta vyrobit sama: `cta_click` s tímto cílem znamená
+  // "otevřela přihlášku", ne "přihlásila se", a vlastní zápis do dataLayer
+  // odsud by z jednoho zájmu udělal dvě čísla. Čte se zdroják bez
+  // komentářů - vysvětlivky výš ty názvy citují.
+  const bezKomentaru = waitlistCta.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  for (const zakazane of ["dataLayer", "gtag(", "fbq(", "pushBeginCheckout", "purchase"]) {
+    assert.ok(!bezKomentaru.includes(zakazane), `přihláška nesmí hlásit sama: ${zakazane}`);
+  }
+
+  // A v reportu to říká i samo id: končí na _open, jako otevření ukázky
+  // kuchařky, které také není nákup.
+  assert.ok(renderer.includes('id: "support_overview_coaching_waitlist_open"'));
+});
+test("personal diet review card keeps its label and preserves its existing detail target", () => {
+  // Body výčtu hlídá "rozcestník: tři karty mají schválené znění" - od
+  // úpravy z 24. 12. 2026 jich je pět a mají jiné znění.
   assert.match(supportCopy, /Zjistit více o osobním rozboru/);
   assert.match(supportCopy, /\.\.\.card/);
   assert.doesNotMatch(supportCopy, /targetSlug:\s*"nabidka-podpory\/osobni-rozbor/);
@@ -218,9 +413,11 @@ test("all personal diet review purchase CTAs reuse the existing resolved sales l
 test("personal diet review preserves its disclaimer and responsive safeguards", () => {
   assert.match(renderer, /content\.additionalInfo \? <p className="rounded-2xl/);
   assert.match(renderer, /overflow-hidden bg-white/);
-  assert.match(renderer, /min-w-0 break-words/);
   assert.match(renderer, /w-full justify-center sm:w-auto sm:min-w-80/);
-  assert.match(renderer, /min-h-14/);
+  // Dlouhé slovo v odrážce se musí zalomit uvnitř karty.
+  assert.match(renderer, /min-w-0 break-words/);
+  // Výška tlačítka se přestěhovala do sdíleného tvaru, který čte i dialog.
+  assert.match(ctaTvar, /min-h-14/);
 });
 
 test("four-week support detail has the approved hero, audience and price", () => {
@@ -342,16 +539,9 @@ test("all four-week purchase CTAs reuse the existing resolved sales link and slu
   assert.match(renderer, /w-full justify-center sm:w-auto sm:min-w-80/);
 });
 
-test("four-week support copy contains all six requested benefits including WhatsApp", () => {
-  for (const text of [
-    "Pravidelnou týdenní zpětnou vazbu",
-    "Odpovědi na otázky, které se objeví v praxi",
-    "Pomoc s konkrétními situacemi z tvého týdne",
-    "Doporučení upravená podle toho, co právě řešíš",
-    "Jasnou prioritu, na kterou se zaměřit dál",
-    // The overview card now names both channels, like the detail page does.
-    "Možnost průběžně se ptát ve WhatsApp skupině i soukromě",
-  ]) assert.ok(supportCopy.includes(text), `missing four-week support benefit: ${text}`);
+test("four-week support card names both channels, like the detail page does", () => {
+  // Zbytek výčtu hlídá "rozcestník: tři karty mají schválené znění".
+  assert.ok(supportCopy.includes("Možnost průběžně se ptát ve WhatsApp skupině i soukromě"), "karta jmenuje oba kanály");
   assert.ok(
     !supportCopy.includes("Možnost průběžně se ptát i ve WhatsApp skupině"),
     "the group-only bullet must not come back"
@@ -363,23 +553,16 @@ test("four-week support copy contains all six requested benefits including Whats
 test("personal guidance stays the dark third-card variant and now carries its launch date", () => {
   assert.match(supportCopy, /case "dark"/);
   // September 2026 arrived and passed while the card still promised it.
-  // The date is now a real one, and the card collects interest rather than
-  // only announcing a month.
-  assert.match(supportCopy, /ZAČÍNÁME 1\. LEDNA 2027/);
-  assert.match(supportCopy, /Osobní vedení spouštíme 1\. ledna 2027\./);
+  // Datum už nenese malý nadpis, ale zvýrazněný řádek uvnitř karty - malý
+  // nadpis od 24. 12. 2026 říká situaci, stejně jako u obou sousedních karet.
+  assert.match(supportCopy, /eyebrow: "KDYŽ CHCEŠ DLOUHODOBOU ZMĚNU"/);
+  assert.match(supportCopy, /emphasisText: "Osobní vedení spouštíme 1\. ledna 2027\."/);
   assert.ok(!supportCopy.includes("září 2026"), "the stale date must not come back");
-  // The description no longer says "individuální" or "1:1": the programme is
-  // a small group, and the old wording promised one-to-one coaching.
-  assert.match(supportCopy, /3měsíční program v malé skupině žen, kde se budeme pravidelně věnovat i tvé konkrétní situaci\./);
-  for (const text of [
-    "Pravidelnou osobní podporu",
-    "Řešit svou konkrétní situaci více do hloubky",
-    "Mít prostor průběžně konzultovat další kroky",
-    "Dlouhodobější spolupráci během 3 měsíců",
-    "Podporu přizpůsobenou tomu, co právě řeší",
-  ]) assert.ok(supportCopy.includes(text), `missing personal guidance benefit: ${text}`);
-  assert.match(supportCopy, /content\.cards\.map/);
-  assert.doesNotMatch(renderer, /lg:grid-cols-2/);
+  assert.ok(!supportCopy.includes("ZAČÍNÁME 1. LEDNA 2027"), "datum už není malým nadpisem");
+  // Program je malá skupina, ne spolupráce jeden na jednoho. Popis to musí
+  // říct i teď, když výčet pod ním mluví o individuálním přístupu.
+  assert.match(supportCopy, /Tříměsíční program v malé skupině žen/);
+  assert.ok(!supportCopy.includes("1:1"), "karta neslibuje spolupráci jeden na jednoho");
 });
 
 test("personal guidance collects interest through the waitlist, not a mailto", () => {
@@ -389,8 +572,8 @@ test("personal guidance collects interest through the waitlist, not a mailto", (
   // only one of which can be found later by a tag.
   assert.ok(!supportCopy.includes('href: "mailto:info@fitbezcasu.cz"'), "the manual prompt is gone");
   assert.match(supportCopy, /contactActions: \[\],/);
-  assert.match(supportCopy, /Chceš vědět, až otevřeme první místa\?/);
-  assert.match(supportCopy, /ctaLabel: "CHCI VĚDĚT, AŽ OTEVŘETE MÍSTA"/);
+  assert.match(supportCopy, /Chceš být mezi prvními, kdo se dozví o otevření programu\? Nech nám svůj e-mail\./);
+  assert.match(supportCopy, /ctaLabel: "Chci vědět, až otevřete místa"/);
 
   // The channels themselves are unchanged where they still belong.
   assert.match(footer, /href: "https:\/\/www\.instagram\.com\/fitbezcasu\/"/);
@@ -410,9 +593,15 @@ test("overview CTAs use contrast-specific private-page tones at one shared size"
   assert.match(renderer, /light: .*ctaTone: "brand"/);
   assert.match(renderer, /gradient: .*ctaTone: "on-gradient"/);
   assert.match(renderer, /dark: .*ctaTone: "on-dark"/);
-  assert.match(renderer, /<PrivatePageCta href=\{`\/\$\{card\.targetSlug\}`\} tone=\{style\.ctaTone\} className="w-full justify-center">/);
-  assert.match(renderer, /min-h-14/);
-  assert.match(renderer, /sm:min-h-16/);
+  // Od 24. 12. 2026 nese tlačítko i měřicí značku; hlídá ji "rozcestník:
+  // každé ze tří tlačítek má vlastní měřicí identifikátor".
+  assert.match(renderer, /<PrivatePageCta href=\{`\/\$\{card\.targetSlug\}`\} tone=\{style\.ctaTone\} cta=\{cta\} className="w-full justify-center">/);
+  // Jedna velikost pro všechny tři karty - včetně té, jejíž tlačítko
+  // otevírá dialog místo odkazu.
+  assert.match(ctaTvar, /min-h-14/);
+  assert.match(ctaTvar, /sm:min-h-16/);
+  assert.match(renderer, /PRIVATE_CTA_SHAPE/);
+  assert.match(waitlistCta, /PRIVATE_CTA_SHAPE/);
 });
 
 test("private-page primary CTAs have premium interactive and reduced-motion states", () => {
@@ -426,7 +615,9 @@ test("private-page primary CTAs have premium interactive and reduced-motion stat
     "motion-reduce:transform-none",
     "motion-reduce:transition-none",
     "motion-safe:hover:[&>svg]:translate-x-1",
-  ]) assert.ok(renderer.includes(token), `missing CTA state ${token}`);
+    // Tvar i stíny se přestěhovaly do sdíleného souboru; hlídá se obojí
+    // dohromady, aby se stavy nedaly ztratit přesunem.
+  ]) assert.ok((renderer + ctaTvar).includes(token), `missing CTA state ${token}`);
   assert.match(icons, /ArrowRightIcon[\s\S]*aria-hidden="true"/);
 });
 
@@ -484,7 +675,10 @@ test("active service CTA and renewal CTA stay available in the main content flow
   assert.match(renderer, /content\.sections\.cta && ctaUrl \?/); assert.match(renderer, /Cena pokračování/); assert.match(renderer, /ctaUrl \?/);
   assert.match(renderer, /<PrivatePageCta href=\{ctaUrl\}[\s\S]*sm:min-w-80/);
   assert.match(renderer, /w-full justify-center sm:w-auto/);
-  assert.match(renderer, /whitespace-normal break-words/);
+  // Dlouhý popisek se musí zalomit, ne přetéct. Tvar tlačítka se přestěhoval
+  // do sdíleného souboru, aby ho se stejným zněním četl i dialog zájemkyň.
+  assert.match(root("components/private-pages/cta-classes.ts"), /whitespace-normal break-words/);
+  assert.match(renderer, /PRIVATE_CTA_SHAPE/);
 });
 
 test("renewal final note is omitted completely when the CMS value is empty", () => {

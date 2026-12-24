@@ -53,7 +53,14 @@ export type CtaLocation =
   // kolik toho musela přečíst, než se rozhodla.
   | "support_hero"
   | "support_purchase"
-  | "support_final";
+  | "support_final"
+  // Rozcestník /nabidka-podpory. Jedna plocha na všechna tři tlačítka:
+  // stojí vedle sebe v jedné mřížce karet, takže je od sebe odlišuje `id`,
+  // ne místo na stránce. Klik odsud je rozhodnutí "tohle si chci přečíst",
+  // ne nákup - ten se měří až na prodejní stránce služby, a právě proto má
+  // rozcestník vlastní plochu: jinak by se jeho kliky slily s tlačítky
+  // prodejních stránek a report by neřekl, kolik žen se rozhodlo tady.
+  | "support_overview";
 
 /** Which offer the click is heading for - not the URL, which may change. */
 export type CtaTarget =
@@ -71,7 +78,14 @@ export type CtaTarget =
   // jde o jiný nákup jiné zákaznice: tyhle stránky dostává e-mailem ta,
   // která už čtyři týdny prošla. Společný cíl by smíchal první prodej
   // s pokračováním, a to jsou dvě úplně jiné čísla.
-  | "four_week_renewal";
+  | "four_week_renewal"
+  // Osobní vedení. Jediný cíl, který se zatím neprodává: tlačítko otevírá
+  // přihlášku zájemkyň, takže `cta_click` s tímto cílem znamená "otevřela
+  // přihlášku", ne "přihlásila se". Dokončená registrace vlastní měření
+  // nemá - lib/waitlist/ ani components/waitlist/ nikam nic neposílají -
+  // a kdyby ho dostala, patří jí vlastní událost, ne druhý cta_click:
+  // jinak by jeden zájem spadl do stejného čísla dvakrát.
+  | "personal_coaching";
 
 export type CtaMark = {
   /** Stable id for this element, e.g. "header_meal_plan". Never generated. */

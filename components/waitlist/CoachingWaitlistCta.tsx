@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+
+import { BRAND_GRADIENT_STYLE, PRIVATE_CTA_BUTTON_BASE, PRIVATE_CTA_ON_DARK, PRIVATE_CTA_SHAPE } from "@/components/private-pages/cta-classes";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 /**
@@ -49,7 +51,15 @@ const CONSENT_TEXT =
 
 type Status = "idle" | "submitting" | "done" | "error";
 
-export function CoachingWaitlistCta({ label, className }: { label: string; className?: string }) {
+/**
+ * `cta` jsou měřicí atributy tlačítka, které otevírá dialog - pro
+ * delegovaný posluchač v components/analytics/cta-tracking.tsx. Nese je
+ * jedině ono: odeslání přihlášky je jiná událost než její otevření, a
+ * <dialog> je v DOM sourozenec tohoto tlačítka, ne jeho potomek, takže
+ * closest() z tlačítka "Odesíláme…" na tuhle značku nedosáhne. Kdyby
+ * dosáhl, jeden zájem by se v reportu objevil dvakrát.
+ */
+export function CoachingWaitlistCta({ label, className, cta }: { label: string; className?: string; cta?: Record<string, string> }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [fieldError, setFieldError] = useState("");
@@ -167,7 +177,11 @@ export function CoachingWaitlistCta({ label, className }: { label: string; class
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex min-h-11 items-center justify-center rounded-full border border-white/40 bg-white/10 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${className ?? ""}`}
+        // Tentýž tvar jako tlačítka sousedních karet; liší se jen tím, že
+        // nikam nevede, a proto nemá šipku.
+        className={`${PRIVATE_CTA_BUTTON_BASE} ${PRIVATE_CTA_SHAPE} ${PRIVATE_CTA_ON_DARK} justify-center ${className ?? ""}`}
+        style={BRAND_GRADIENT_STYLE}
+        {...cta}
       >
         {label}
       </button>

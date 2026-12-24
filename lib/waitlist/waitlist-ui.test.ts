@@ -16,7 +16,9 @@ const MODAL = readSource("components/waitlist/CoachingWaitlistCta.tsx");
 const RENDERER = readSource("components/private-pages/PrivatePageRenderer.tsx");
 
 test("WAITLIST UI 1: the coaching card carries the new date and nothing of the old one", () => {
-  assert.match(COPY, /eyebrow: "ZAČÍNÁME 1\. LEDNA 2027"/);
+  // Datum nese od 24. 12. 2026 jen zvýrazněný řádek uvnitř karty; malý
+  // nadpis říká situaci, ve které se program hodí.
+  assert.match(COPY, /eyebrow: "KDYŽ CHCEŠ DLOUHODOBOU ZMĚNU"/);
   assert.match(COPY, /emphasisText: "Osobní vedení spouštíme 1\. ledna 2027\."/);
 
   // The card promised September 2026 well into September 2026.
@@ -34,10 +36,20 @@ test("WAITLIST UI 2: 'září 2026' appears nowhere in the shipped source", () =
   }
 });
 
-test("WAITLIST UI 3: the card invites people onto the list and says it costs nothing", () => {
-  assert.match(COPY, /ctaLabel: "CHCI VĚDĚT, AŽ OTEVŘETE MÍSTA"/);
-  assert.match(COPY, /Chceš vědět, až otevřeme první místa\? Nech nám svůj e-mail a ozveme se ti mezi prvními\./);
-  assert.match(COPY, /supportingText: "Nezávazně\. Jen ti dáme vědět, až bude možné se přihlásit\."/);
+test("WAITLIST UI 3: the card invites people onto the list and says what it is for", () => {
+  assert.match(COPY, /ctaLabel: "Chci vědět, až otevřete místa"/);
+  assert.match(COPY, /Chceš být mezi prvními, kdo se dozví o otevření programu\? Nech nám svůj e-mail\./);
+  // Že přihlášení k ničemu nezavazuje, říká věta pod tlačítkem - tedy
+  // dřív, než na něj zákaznice klikne - a potom i text souhlasu v dialogu.
+  // Mezi 24. 12. 2026 ráno a večerem to neříkalo nic z obojího: schválené
+  // znění karty tu větu vypustilo a zůstala jen uvnitř dialogu, o klik dál.
+  assert.match(
+    COPY,
+    /SUPPORT_OFFER_COACHING_CTA_NOTE =\s*"Nezávazně\. Jen ti dáme vědět, až otevřeme první místa\."/,
+  );
+  assert.match(COPY, /ctaNote: SUPPORT_OFFER_COACHING_CTA_NOTE/);
+  assert.match(MODAL, /Souhlas můžu kdykoliv odvolat\./);
+  assert.match(COPY, /price: "Již brzy"/);
 });
 
 test("WAITLIST UI 4: the dark card's button opens the dialog instead of navigating", () => {
@@ -114,21 +126,27 @@ test("WAITLIST UI 10: the product is 'Osobní vedení' - never '1:1' anywhere a 
     assert.ok(!source.includes("1:1"), `${file} still contains a bare "1:1"`);
   }
 
-  // "individuální" survives only in the other two services' medical
-  // disclaimers, which are about a nutritionist's advice, not this product.
-  const coachingCard = COPY.slice(COPY.indexOf('case "dark"'), COPY.indexOf('ctaLabel: "CHCI VĚDĚT'));
-  assert.ok(!/individuáln/i.test(coachingCard), "the card must not promise individual coaching");
+  // Schválené znění karty z 24. 12. 2026 slibuje "individuální přístup".
+  // To je přístup uvnitř malé skupiny, ne spolupráce jeden na jednoho - a
+  // aby to tak četla i zákaznice, musí tatáž karta pojmenovat skupinu.
+  const coachingCard = COPY.slice(COPY.indexOf('case "dark"'), COPY.indexOf('ctaLabel: "Chci vědět'));
+  assert.ok(coachingCard.length > 0, "karta se našla");
+  assert.ok(coachingCard.includes("v malé skupině žen"), "karta pojmenuje skupinu");
+  for (const slib of ["individuální vedení", "individuální podporu", "individuální spolupráci", "individuální program"]) {
+    assert.ok(!coachingCard.includes(slib), `karta slibuje ${slib}`);
+  }
 });
 
 test("WAITLIST UI 11: the card and the dialog both name the product, and the date is unchanged", () => {
   assert.match(COPY, /title: "Osobní vedení",/);
-  assert.match(COPY, /3měsíční program v malé skupině žen/);
+  assert.match(COPY, /Tříměsíční program v malé skupině žen/);
   assert.match(MODAL, /Osobní vedení\s*<\/h2>/);
   assert.match(MODAL, /spuštění Osobního vedení\. Souhlas můžu kdykoliv odvolat\./);
 
-  // The launch date survives the rename.
-  assert.match(COPY, /eyebrow: "ZAČÍNÁME 1\. LEDNA 2027"/);
+  // The launch date survives the rename - a od 24. 12. 2026 ho nese
+  // zvýrazněný řádek v kartě, ne její malý nadpis.
   assert.match(COPY, /Osobní vedení spouštíme 1\. ledna 2027\./);
+  assert.match(COPY, /priceNote: "3měsíční program"/);
 });
 
 test("WAITLIST UI 12: the rename did not touch the working integration", () => {
