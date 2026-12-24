@@ -19,10 +19,15 @@ import { heroPlainText, parseHeroCopy } from "./hero-copy";
 import { applySupportOfferCopy, isFourWeekSupportPage, FOUR_WEEK_SUPPORT_SLUG } from "./support-offer-copy";
 import type { PrivatePage, ServiceDetailContent } from "./private-pages";
 
-/** The two sentences the hero has to carry, whatever the markup around them. */
+/**
+ * The two sentences the hero has to carry, whatever the markup around them.
+ * Schválené znění z 23. 12. 2026: první slibuje týdenní zpětnou vazbu,
+ * druhá oba kanály WhatsAppu. Obě jsou to, co zákaznice kupuje, takže ani
+ * jedna nesmí z hero zmizet.
+ */
 const REQUIRED_HERO_SENTENCES = [
-  "Po dobu 4 týdnů s námi můžeš pravidelně řešit, co se právě děje, získávat zpětnou vazbu a podle potřeby upravovat další kroky.",
-  "K dispozici budeš mít také WhatsApp skupinu a možnost napsat nám soukromě, když svůj dotaz nechceš řešit před ostatními."
+  "Během 4 týdnů budeme společně řešit tvoje konkrétní situace. Každý týden získáš osobní zpětnou vazbu, doporučení a jasný směr, jak pokračovat dál.",
+  "Kdykoliv budeš potřebovat poradit, můžeš nám napsat přes WhatsApp – do skupiny nebo soukromě."
 ];
 
 /**
@@ -129,7 +134,10 @@ test("HERO 5: the rendered hero carries both required sentences", () => {
   }
 
   assert.equal((html.match(/<p>/g) ?? []).length, 3, "three paragraphs");
-  assert.match(html, /<strong class="font-semibold text-white">4 týdnů<\/strong>/, "emphasis survives");
+  // Schválené znění nic nezvýrazňuje, takže v hero žádné <strong> být
+  // nesmí. Že zvýraznění pořád funguje, drží HERO 3 (parser) a HERO 6
+  // (markup, který renderer opravdu vypisuje).
+  assert.ok(!html.includes("<strong"), "schválený text nic nezvýrazňuje");
   assert.ok(!html.includes("**"), "markers must never reach the page");
 });
 
@@ -137,7 +145,8 @@ test("HERO 6: the page renderer uses this data - no second copy of the words", (
   const renderer = readSource("components/private-pages/PrivatePageRenderer.tsx");
 
   // The hero must read page.subtitle…
-  assert.match(renderer, /fourWeekSupport \? <HeroSubtitle subtitle=\{page\.subtitle\} \/>/);
+  // Od 23. 12. 2026 tudy chodí i stránka obnovy: taky má dvouodstavcový hero.
+  assert.match(renderer, /fourWeekSupport \|\| fourWeekRenewal \? <HeroSubtitle subtitle=\{page\.subtitle\} \/>/);
   assert.match(renderer, /parseHeroCopy\(subtitle\)/);
 
   // …and must not hold the sentences itself. This is the check that would
@@ -170,7 +179,7 @@ test("HERO 7: the sentences exist once in the whole repo", () => {
     for (const sentence of REQUIRED_HERO_SENTENCES) {
       assert.ok(!contents.includes(sentence), `${file} must not repeat: ${sentence.slice(0, 40)}…`);
       // Nor a lightly-reworded near-duplicate of the distinctive clause.
-      assert.ok(!contents.includes("napsat nám soukromě, když"), `${file} must not hold a second version of the hero`);
+      assert.ok(!contents.includes("přes WhatsApp – do skupiny"), `${file} must not hold a second version of the hero`);
     }
   }
 });

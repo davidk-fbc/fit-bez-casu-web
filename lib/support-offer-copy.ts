@@ -1,8 +1,9 @@
-import type { OverviewCard, OverviewContent, PrivatePage, ServiceDetailContent } from "@/lib/private-pages";
+import type { OverviewCard, OverviewContent, PrivatePage, RenewalContent, ServiceDetailContent } from "@/lib/private-pages";
 
 export const SUPPORT_OFFER_SLUG = "nabidka-podpory";
 export const PERSONAL_DIET_REVIEW_SLUG = "nabidka-podpory/osobni-rozbor-jidelnicku";
 export const FOUR_WEEK_SUPPORT_SLUG = "nabidka-podpory/emailova-konzultace";
+export const FOUR_WEEK_RENEWAL_SLUG = "nabidka-podpory/obnoveni-emailove-konzultace";
 export const SUPPORT_OFFER_TITLE = "Potřebuješ poradit s tím, co řešíš právě teď?";
 export const SUPPORT_OFFER_SUBTITLE =
   "Nemusíš na všechno přicházet sama. Vyber si podle toho, jestli chceš jednorázově zjistit, co můžeš ve svém jídelníčku zlepšit, nebo chceš průběžnou podporu během několika týdnů.";
@@ -37,9 +38,15 @@ export type SupportOfferPage = Omit<PrivatePage, "content" | "pageType"> & {
 
 export type PersonalDietReviewContent = ServiceDetailContent & {
   benefitsIntro: string;
+  authorsTitle: string;
+  authorsParagraphs: string[];
+  authorsSignature: string;
+  authorsPhotoAlt: string;
   purchaseTitle: string;
   purchaseText: string;
   purchaseItems: string[];
+  /** Pod velkou cenou: ze se plati jednou a nic se neobnovuje. */
+  pricePaymentNote: string;
   purchaseSupportText: string;
   faq: Array<{ question: string; answer: string }>;
   finalTitle: string;
@@ -59,6 +66,8 @@ export type FourWeekSupportContent = ServiceDetailContent & {
   purchaseTitle: string;
   purchaseText: string;
   purchaseItems: string[];
+  /** Pod velkou cenou: ze se plati jednou a nic se samo neprodluzuje. */
+  pricePaymentNote: string;
   purchaseSupportText: string;
   everydayLifeTitle: string;
   everydayLifeText: string[];
@@ -75,14 +84,31 @@ export type FourWeekSupportPage = Omit<PrivatePage, "content" | "pageType"> & {
   content: FourWeekSupportContent;
 };
 
+/**
+ * Stránka obnovy nemá vlastní typ obsahu: bere `RenewalContent` tak, jak
+ * ho čte databáze. Přepisují se jen schválené texty, zbytek (nadpisy obou
+ * sekcí, cena, cíl tlačítka, poznámka pod stránkou) zůstává z řádku.
+ */
+export type FourWeekRenewalPage = Omit<PrivatePage, "content" | "pageType"> & {
+  pageType: "service_renewal";
+  content: RenewalContent;
+};
+
 const PERSONAL_DIET_REVIEW_CTA_LABEL = "Chci svůj osobní rozbor";
 const PERSONAL_DIET_REVIEW_PRICE = "490 Kč";
+// Materiály (dotazník, instrukce, přístup do Fit Talíře) odcházejí až po
+// potvrzení platby, ne při vytvoření objednávky. Celá prodejní stránka to
+// musí říkat stejně - jinak zákaznice při převodu čeká e-mail, který ještě
+// nemůže přijít.
 const PERSONAL_DIET_REVIEW_SUPPORT_TEXT =
-  "Po objednávce ti přijde e-mail se vstupním dotazníkem, instrukcemi a přístupem do Fit Talíře na 30 dní.";
+  "Po zaplacení objednávky ti přijde e-mail se vstupním dotazníkem, instrukcemi a přístupem do Fit Talíře na 30 dní.";
 const FOUR_WEEK_SUPPORT_CTA_LABEL = "Chci 4týdenní podporu";
 const FOUR_WEEK_SUPPORT_PRICE = "990 Kč";
+// Informace k zahájení odcházejí až po potvrzení platby, ne při vytvoření
+// objednávky. Celá stránka to říká stejně - jinak zákaznice při převodu
+// čeká e-mail, který ještě nemůže přijít.
 const FOUR_WEEK_SUPPORT_SUPPORT_TEXT =
-  "Po objednávce ti pošleme informace k zahájení 4týdenní spolupráce.";
+  "Po zaplacení ti e-mailem pošleme všechny informace k zahájení spolupráce.";
 
 const CARD_COPY: Record<OverviewCard["variant"], Omit<SupportOfferCard, keyof OverviewCard>> = {
   light: {
@@ -120,6 +146,10 @@ export function applySupportOfferCopy(page: PrivatePage): PrivatePage {
     return applyFourWeekSupportCopy(page);
   }
 
+  if (page.pageType === "service_renewal" && page.slug === FOUR_WEEK_RENEWAL_SLUG) {
+    return applyFourWeekRenewalCopy(page);
+  }
+
   if (page.pageType !== "support_overview" || page.slug !== SUPPORT_OFFER_SLUG) return page;
 
   const content = page.content as OverviewContent;
@@ -152,6 +182,10 @@ export function isFourWeekSupportPage(page: PrivatePage): page is FourWeekSuppor
   return page.pageType === "service_detail" && page.slug === FOUR_WEEK_SUPPORT_SLUG;
 }
 
+export function isFourWeekRenewalPage(page: PrivatePage): page is FourWeekRenewalPage {
+  return page.pageType === "service_renewal" && page.slug === FOUR_WEEK_RENEWAL_SLUG;
+}
+
 function applyPersonalDietReviewCopy(page: PrivatePage): PersonalDietReviewPage {
   const content = page.content as ServiceDetailContent;
 
@@ -163,7 +197,7 @@ function applyPersonalDietReviewCopy(page: PrivatePage): PersonalDietReviewPage 
       "Možná se snažíš jíst lépe, hlídáš si porce a vybíráš zdravější jídla. Přesto máš večer hlad, honí tě chutě nebo se váha nehýbe tak, jak sis představovala.\n\nZ pěti běžných dní zjistíme, kde může být skutečný problém, co už děláš dobře a které změny pro tebe mají největší smysl.",
     content: {
       ...content,
-      eyebrow: "PŘESTAŇ HÁDAT, CO DĚLÁŠ ŠPATNĚ",
+      eyebrow: "OSOBNÍ ROZBOR TVÉHO JÍDELNÍČKU",
       sections: {
         ...content.sections,
         audience: true,
@@ -184,44 +218,47 @@ function applyPersonalDietReviewCopy(page: PrivatePage): PersonalDietReviewPage 
       benefitsTitle: "Co přesně z rozboru získáš",
       benefitsIntro:
         "Na konci nebudeš mít jen seznam toho, co děláš špatně. Budeš vědět, co ponechat, co změnit a na co se zaměřit jako první.",
+      // Pořadí je záměrné a schválené: Fit Talíř je až poslední. Hlavní
+      // produkt je osobní rozbor, aplikace je bonus, který k němu patří -
+      // a když stála první, četlo se to jako prodej aplikace.
       benefits: [
         {
-          title: "30 dní Fit Talíře",
-          text: "Hned po nákupu dostaneš na 30 dní přístup do základního Fit Talíře, kam si jednoduše zapíšeš 5 běžných dní svého jídla.",
-        },
-        {
-          title: "Zhodnocení pěti běžných dní",
-          text: "Nebudeme hodnotit jeden ukázkový „dokonalý“ den. Podíváme se na to, jak jíš v práci, doma, během náročnějších dní i o víkendu.",
+          title: "Osobní zhodnocení pěti běžných dní",
+          text: "Podíváme se na tvoje skutečné stravování, nejen na jeden ukázkový den.",
         },
         {
           title: "3 věci, které už děláš dobře",
-          text: "Nezačneš s pocitem, že musíš všechno překopat. Ukážeme ti, na čem už můžeš stavět.",
+          text: "Ukážeme ti, na čem můžeš stavět a co má smysl zachovat.",
         },
         {
-          title: "3 hlavní brzdy",
-          text: "Pojmenujeme problémy, které mohou mít největší vliv na hlad, chutě, energii nebo hubnutí.",
+          title: "3 hlavní brzdy tvých výsledků",
+          text: "Zjistíš, které oblasti tvého stravování stojí za pozornost.",
         },
         {
-          title: "3 konkrétní první kroky",
-          text: "Dostaneš změny, které můžeš začít používat hned. Žádný seznam dvaceti pravidel, který tě jen zahltí.",
+          title: "3 konkrétní doporučení přímo pro tebe",
+          text: "Dostaneš praktické změny vycházející z tvého vlastního jídelníčku.",
         },
         {
           title: "Akční plán na 7 dní",
-          text: "Budeš přesně vědět, na co se během následujícího týdne zaměřit a co si v praxi vyzkoušet.",
+          text: "Budeš přesně vědět, jak s doporučeními začít pracovat v běžném životě.",
         },
         {
-          title: "Osobní výstup",
-          text: "Všechno dostaneš přehledně sepsané, aby ses k doporučením mohla kdykoliv vrátit.",
+          title: "Přehledný osobní rozbor v PDF",
+          text: "Ke všem doporučením se můžeš kdykoliv vrátit.",
+        },
+        {
+          title: "Bonus: 30 dní aplikace Fit Talíř",
+          text: "Získáš přístup do základní verze aplikace pro jednoduchý zápis jídel a přehled o svém stravování.",
         },
       ],
       processTitle: "Jak osobní rozbor probíhá",
       process: [
         {
           title: "Objednáš si Osobní rozbor jídelníčku",
-          text: "Po nákupu ti přijde e-mail se vstupním dotazníkem a všemi instrukcemi.",
+          text: "Po zaplacení objednávky ti přijde e-mail se vstupním dotazníkem a všemi instrukcemi.",
         },
         {
-          title: "Dostaneš 30 dní Fit Talíře",
+          title: "Získáš přístup do Fit Talíře na 30 dní",
           text: "Ve Fit Talíři si zapíšeš 5 běžných dní svého jídla. Ideálně tak, aby mezi nimi byl alespoň jeden víkendový den.",
         },
         {
@@ -234,13 +271,30 @@ function applyPersonalDietReviewCopy(page: PrivatePage): PersonalDietReviewPage 
         },
         {
           title: "Připravíme tvůj osobní rozbor",
-          text: "Podíváme se na celý obraz tvého stravování a pošleme ti konkrétní vyhodnocení toho, co už funguje, co tě nejvíc brzdí a jaké kroky mají smysl udělat jako první.",
+          // Lhůta běží od ÚPLNÝCH podkladů, ne od nákupu. Totéž říká i
+          // odpověď v nejčastějších otázkách, kde navíc zůstává druhá
+          // polovina dohody: podklady dodáš do 30 dnů od nákupu.
+          text: "Podíváme se na celý obraz tvého stravování a připravíme konkrétní vyhodnocení toho, co už funguje, co tě nejvíc brzdí a jaké kroky mají smysl udělat jako první. Hotový osobní rozbor ti pošleme e-mailem v PDF do 5 pracovních dnů od obdržení všech potřebných podkladů.",
         },
       ],
       closingTitle: "",
       closingText: "",
       objectionTitle: "",
       objectionText: "",
+      // Kdo rozbor píše. Stojí mezi průběhem služby a cenou záměrně: ve
+      // chvíli, kdy už ví, co dostane, a rozhoduje se, jestli tomu věří.
+      // Fotka je ta, kterou web používá i na homepage a v kuchařce -
+      // skutečná společná fotografie, žádná fotobanka.
+      authorsTitle: "Kdo se podívá na tvůj jídelníček?",
+      authorsParagraphs: [
+        "Jsme Klára a David, zakladatelé Fit bez času.",
+        "Věříme, že zdravé stravování má být součástí běžného života, ne další povinností, která ti bere čas a energii.",
+        "Každý osobní rozbor připravujeme společně. Zajímá nás nejen to, co jíš, ale také tvůj každodenní režim, možnosti, návyky a cíle.",
+        "Chceme ti ukázat konkrétní změny, které dávají smysl právě pro tebe a které dokážeš dlouhodobě udržet.",
+        "Těšíme se, až ti pomůžeme najít cestu k lepšímu stravování.",
+      ],
+      authorsSignature: "Klára a David 💙",
+      authorsPhotoAlt: "Klára a David, zakladatelé Fit bez času",
       price: PERSONAL_DIET_REVIEW_PRICE,
       cta: {
         ...content.cta,
@@ -249,20 +303,27 @@ function applyPersonalDietReviewCopy(page: PrivatePage): PersonalDietReviewPage 
       },
       buttonNote: PERSONAL_DIET_REVIEW_SUPPORT_TEXT,
       heroCtaSupportText:
-        "Osobní rozbor jídelníčku za 490 Kč. Po objednávce ti pošleme vstupní dotazník a přesný postup.",
+        "Osobní rozbor jídelníčku za 490 Kč. Po zaplacení objednávky ti pošleme vstupní dotazník a přesný postup.",
       purchaseTitle: "Osobní rozbor jídelníčku za 490 Kč",
       purchaseText:
-        "Za jednu cenu získáš 30 dní Fit Talíře pro zápis jídla, kompletní zhodnocení pěti běžných dní a konkrétní doporučení, se kterými můžeš začít pracovat hned.",
+        "Získáš kompletní osobní rozbor svého jídelníčku, konkrétní doporučení a akční plán na 7 dní. Navíc dostaneš přístup do aplikace Fit Talíř na 30 dní v ceně.",
+      // Stejné pořadí a stejné názvy jako v sekci benefitů výš. Vstupní
+      // dotazník zůstává první (je to první věc, která se stane), Fit
+      // Talíř poslední.
       purchaseItems: [
         "Vstupní dotazník a přesné instrukce",
-        "30 dní přístupu do základního Fit Talíře pro zápis jídel",
-        "Zhodnocení 5 běžných dní",
+        "Osobní zhodnocení pěti běžných dní",
         "3 věci, které už děláš dobře",
-        "3 hlavní brzdy",
-        "3 konkrétní první kroky",
+        "3 hlavní brzdy tvých výsledků",
+        "3 konkrétní doporučení přímo pro tebe",
         "Akční plán na 7 dní",
-        "Přehledný osobní výstup",
+        "Přehledný osobní rozbor v PDF",
+        "Bonus: 30 dní aplikace Fit Talíř",
       ],
+      // Ověřeno v kódu Fit Talíře: nákup zakládá pevné 30denní oprávnění
+      // (app_access / bonus_30_days, permanent: false) a produkt není mezi
+      // RECURRING_PRODUCT_CODES. Nic se tedy samo neobnovuje.
+      pricePaymentNote: "Jednorázová platba. Bez předplatného.",
       purchaseSupportText: PERSONAL_DIET_REVIEW_SUPPORT_TEXT,
       faq: [
         {
@@ -278,12 +339,12 @@ function applyPersonalDietReviewCopy(page: PrivatePage): PersonalDietReviewPage 
         {
           question: "Kam si budu zapisovat jídlo?",
           answer:
-            "Po nákupu dostaneš na 30 dní přístup do základního Fit Talíře. Do něj si zapíšeš 5 běžných dní, ideálně tak, aby mezi nimi byl alespoň jeden víkendový den. Nechceme „ukázkový“ jídelníček. Potřebujeme vidět, jak jíš doopravdy.",
+            "Po zaplacení objednávky dostaneš na 30 dní přístup do základního Fit Talíře. Do něj si zapíšeš 5 běžných dní, ideálně tak, aby mezi nimi byl alespoň jeden víkendový den. Nechceme „ukázkový“ jídelníček. Potřebujeme vidět, jak jíš doopravdy.",
         },
         {
           question: "Jak vám jídelníček pošlu?",
           answer:
-            "Po nákupu dostaneš přesné instrukce. Vyplníš vstupní dotazník a pošleš nám e-mailem potřebné podklady a screenshoty jídelníčku z Fit Talíře.",
+            "Po zaplacení objednávky dostaneš přesné instrukce. Vyplníš vstupní dotazník a pošleš nám e-mailem potřebné podklady a screenshoty jídelníčku z Fit Talíře.",
         },
         {
           question: "Musím se před rozborem snažit jíst dokonale?",
@@ -331,16 +392,16 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
   return {
     ...page,
     pageType: "service_detail",
-    title: "4 týdny podpory, během kterých můžeš průběžně řešit, co se ti daří i kde tápeš",
+    title: "4 týdny osobní podpory, které ti pomohou zvládnout hubnutí v běžném životě",
     subtitle:
       // The hero renders this directly (see PrivatePageRenderer's
       // HeroSubtitle): a blank line starts a paragraph, **like this** is
-      // emphasised. The two emphasised phrases are the ones the hardcoded
-      // hero used to bold, kept so the page looks exactly as it did.
-      "Možná víš, co bys chtěla změnit, ale v běžném životě přicházejí situace, se kterými si nejsi jistá. Jeden týden se daří, další přijde **hlad, chutě, náročný víkend** nebo pocit, že se nikam neposouváš.\n\nPo dobu **4 týdnů** s námi můžeš pravidelně řešit, co se právě děje, získávat zpětnou vazbu a podle potřeby upravovat další kroky.\n\nK dispozici budeš mít také WhatsApp skupinu a možnost napsat nám soukromě, když svůj dotaz nechceš řešit před ostatními.",
+      // emphasised. Schválené znění z 23. 12. 2026 nezvýrazňuje nic, takže
+      // tu žádné ** nejsou - je to úmysl, ne opomenutí.
+      "Možná víš, co bys chtěla změnit, ale ne vždy se ti to daří. Přijdou chutě, náročné dny, víkendy nebo chvíle, kdy si nejsi jistá, jestli postupuješ správně.\n\nBěhem 4 týdnů budeme společně řešit tvoje konkrétní situace. Každý týden získáš osobní zpětnou vazbu, doporučení a jasný směr, jak pokračovat dál.\n\nKdykoliv budeš potřebovat poradit, můžeš nám napsat přes WhatsApp – do skupiny nebo soukromě.",
     content: {
       ...content,
-      eyebrow: "KDYŽ NECHCEŠ VŠECHNO ŘEŠIT SAMA",
+      eyebrow: "KDYŽ NECHCEŠ NA HUBNUTÍ BÝT SAMA",
       sections: {
         ...content.sections,
         audience: true,
@@ -396,7 +457,7 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
       processTitle: "Jak 4týdenní podpora probíhá",
       process: [
         {
-          title: "Po objednávce dostaneš informace k zahájení",
+          title: "Po zaplacení dostaneš informace k zahájení",
           text: "Vysvětlíme ti, jak bude spolupráce během následujících 4 týdnů fungovat a co od tebe budeme potřebovat.",
         },
         {
@@ -427,9 +488,8 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
         label: FOUR_WEEK_SUPPORT_CTA_LABEL,
       },
       buttonNote: FOUR_WEEK_SUPPORT_SUPPORT_TEXT,
-      heroCtaSupportText:
-        "4 týdny osobní podpory za 990 Kč. Po objednávce ti pošleme informace k zahájení spolupráce.",
-      purchaseTitle: "4týdenní podpora za 990 Kč",
+      heroCtaSupportText: "4 týdny osobní podpory za 990 Kč. Jednorázová platba.",
+      purchaseTitle: "Vše, co získáš během 4 týdnů podpory",
       purchaseText:
         "Po dobu 4 týdnů budeš mít pravidelnou zpětnou vazbu, prostor řešit konkrétní otázky a podporu při situacích, které přicházejí v běžném životě.",
       purchaseItems: [
@@ -441,6 +501,12 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
         "Průběžné otázky ve WhatsApp skupině",
         "Možnost napsat nám soukromě na WhatsApp",
       ],
+      // Ověřeno: 4týdenní podpora je jednorázový produkt (153111) a její
+      // pokračování je samostatná objednávka obnovy (153112), kterou
+      // posíláme ručně e-mailem. Nic se samo neprodlužuje a žádná platba
+      // se neopakuje. (Název obchodu se sem psát nesmí - hlídka níž hlídá,
+      // aby v těchhle textech nebyla adresa formuláře.)
+      pricePaymentNote: "Jednorázová platba. Bez automatického prodlužování.",
       purchaseSupportText: FOUR_WEEK_SUPPORT_SUPPORT_TEXT,
       everydayLifeTitle: "Vědět, co dělat, je jedna věc. Zvládnout to v běžném životě je druhá.",
       everydayLifeText: [
@@ -464,6 +530,13 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
             "Ano. Během celé spolupráce nám můžeš psát přes WhatsApp a ptát se na věci, které právě řešíš. Obvykle odpovídáme do 24 hodin. Pokud jde o něco osobnějšího, můžeš nám napsat soukromě.",
         },
         {
+          // Dobrovolnost skupiny stojí hned u otázky, jestli se dá ptát
+          // během týdne - obě jsou o témže kanálu a čtou se spolu.
+          question: "Je WhatsApp skupina povinná?",
+          answer:
+            "Ne. Zapojení do WhatsApp skupiny je zcela dobrovolné. Pokud ti více vyhovuje soukromá komunikace, můžeš nám psát přímo.",
+        },
+        {
           question: "Je součástí spolupráce nový jídelníček?",
           answer:
             "Ne. V rámci 4týdenní podpory ti nevytváříme nový jídelníček na míru. Pracujeme s tím, co už jíš, co máš nastavené a co během spolupráce skutečně řešíš.",
@@ -481,7 +554,7 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
         {
           question: "Kdy 4 týdny začínají běžet?",
           answer:
-            "Spolupráce začíná dnem nákupu a trvá 4 týdny.",
+            "Spolupráce začíná dnem uhrazení objednávky a trvá 4 týdny.",
         },
         {
           question: "Co když během spolupráce onemocním nebo budu potřebovat pauzu?",
@@ -491,7 +564,7 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
         {
           question: "Co když budu chtít pokračovat i po 4 týdnech?",
           answer:
-            "Pokud ti spolupráce vyhovuje a budeš chtít pokračovat, můžeme se před koncem domluvit na další možnosti podpory.",
+            "Pokud ti spolupráce vyhovuje, můžeš si podporu prodloužit o další 4 týdny. Prodloužení je dobrovolné a platba se automaticky neopakuje.",
         },
         {
           question: "Je podpora vhodná při zdravotních problémech?",
@@ -504,6 +577,59 @@ function applyFourWeekSupportCopy(page: PrivatePage): FourWeekSupportPage {
         "Během 4 týdnů nebudeš na každou otázku a problém sama. Můžeš využít WhatsApp skupinu, napsat nám soukromě a každý týden dostaneš osobní zpětnou vazbu podle toho, co právě řešíš.",
       finalCtaTitle: "Chceš mít během dalších 4 týdnů pravidelnou podporu?",
       finalPriceText: "4týdenní podpora za 990 Kč",
+    },
+  };
+}
+
+
+/**
+ * Prodejní stránka obnovy 4týdenní podpory.
+ *
+ * PROČ TO STOJÍ TADY A NE V DATABÁZI
+ * ----------------------------------
+ * Texty téhle stránky jako jediné z nabídky podpory žily jen v řádku
+ * Supabase. Úprava textů by tak znamenala zápis do produkční databáze -
+ * bez historie, bez revize a bez možnosti vrátit se o verzi zpět. Ostatní
+ * dvě prodejní stránky už se přepisují tady, takže obnova jde stejnou
+ * cestou: řádek v databázi se nemění a nemusí.
+ *
+ * CO SE PŘEPISUJE A CO NE
+ * -----------------------
+ * Jen schválené texty (23. 12. 2026): malý a hlavní nadpis, text hero,
+ * šest bodů výčtu, text "Proč má pokračování smysl", nadpis cenové sekce,
+ * poznámka pod cenou, text tlačítka a věta pod ním.
+ *
+ * NEPŘEPISUJE se cena, nadpisy obou sekcí, `cta.active` ani
+ * `cta.salesLinkKey` - z nich plyne adresa tlačítka, a ta má zůstat tím,
+ * čím byla. Měření tlačítka je v rendereru, ne tady.
+ */
+function applyFourWeekRenewalCopy(page: PrivatePage): FourWeekRenewalPage {
+  const content = page.content as RenewalContent;
+
+  return {
+    ...page,
+    pageType: "service_renewal",
+    title: "Navážeme na to, co už se ti podařilo, a společně se posuneme dál",
+    // Prázdný řádek odděluje odstavce, stejně jako u 4týdenní podpory.
+    subtitle:
+      "První čtyři týdny máme za sebou nebo se blížíme k jejich konci. Už lépe víme, co ti funguje, kde potřebuješ podporu a na čem má smysl dál pracovat.\n\nBěhem dalších 4 týdnů budeme pokračovat v pravidelné zpětné vazbě, řešit tvoje otázky a pomáhat ti upevňovat návyky, které zapadají do tvého běžného života.",
+    content: {
+      ...content,
+      eyebrow: "POKRAČUJ DALŠÍ 4 TÝDNY",
+      benefits: [
+        "Pravidelná týdenní osobní zpětná vazba e-mailem.",
+        "Konkrétní doporučení podle tvé aktuální situace.",
+        "Jasná priorita, na kterou se každý týden zaměříme.",
+        "Průběžná podpora ve WhatsApp skupině.",
+        "Možnost napsat nám soukromě na WhatsApp.",
+        "Postupné upevňování návyků, které ti fungují.",
+      ],
+      continuityText:
+        "První čtyři týdny nám pomáhají zjistit, co ti skutečně funguje a kde ještě potřebuješ podporu.\n\nDalší čtyři týdny jsou příležitostí upevnit nové návyky, navázat na dosavadní pokroky a získat větší jistotu v každodenním stravování.\n\nNemusíme začínat od začátku. Navážeme tam, kde jsme skončili.",
+      priceTitle: "Další 4 týdny osobní podpory",
+      priceNote: "Jednorázová platba. Bez automatického prodlužování.",
+      cta: { ...content.cta, label: "Chci pokračovat další 4 týdny" },
+      ctaSupportText: "Po zaplacení ti e-mailem potvrdíme pokračování spolupráce.",
     },
   };
 }

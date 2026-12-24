@@ -54,8 +54,12 @@ export type OrderableProduct = {
   /**
    * Jedna věta pod názvem na objednávkové stránce. Krátká a věcná: sem
    * dorazila rozhodnutá, takže se tu už neprodává.
+   *
+   * Nepovinná. Produkt bez ní má pod názvem rovnou formulář: šablona
+   * odstavec vůbec nevykreslí, takže po vynechané větě nezůstane prázdné
+   * místo.
    */
-  orderNote: string;
+  orderNote?: string;
   /** Kam vedou prodejní stránky tohohle produktu - jen pro dohledání. */
   salesPath: string;
   thankYou: {
@@ -108,7 +112,10 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
     price: 490,
     currency: "CZK",
     category: "osobni-podpora",
-    orderNote: "Po objednávce ti pošleme vstupní dotazník a přesný postup.",
+    // Bez věty pod názvem (23. 12. 2026). Stála tu "Po objednávce ti
+    // pošleme vstupní dotazník a přesný postup." - jenže dotazník odchází
+    // až po ZAPLACENÍ, jak říká prodejní i děkovací stránka. Na posledním
+    // kroku nákupu tak stál jediný text, který to měl obráceně.
     salesPath: "/nabidka-podpory/osobni-rozbor-jidelnicku",
     thankYou: {
       nextSteps: [
@@ -126,7 +133,9 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
     price: 990,
     currency: "CZK",
     category: "osobni-podpora",
-    orderNote: "Po objednávce ti pošleme informace k zahájení spolupráce.",
+    // Bez věty pod názvem (23. 12. 2026), ze stejného důvodu jako u rozboru
+    // jídelníčku: informace k zahájení odcházejí až po ZAPLACENÍ, jak teď
+    // říká prodejní i děkovací stránka.
     salesPath: "/nabidka-podpory/emailova-konzultace",
     thankYou: {
       nextSteps: [
@@ -156,7 +165,11 @@ export const ORDERABLE_PRODUCTS: readonly OrderableProduct[] = [
     price: 990,
     currency: "CZK",
     category: "osobni-podpora",
-    orderNote: "Po objednávce ti pošleme potvrzení a informace k pokračování.",
+    // Bez věty pod názvem (23. 12. 2026), ze stejného důvodu jako u obou
+    // předchozích služeb: stála tu "Po objednávce ti pošleme potvrzení a
+    // informace k pokračování.", jenže potvrzení odchází až po ZAPLACENÍ,
+    // jak teď říká prodejní i děkovací stránka. Všechny tři objednávky
+    // osobní podpory tak mají pod názvem rovnou formulář.
     salesPath: "/nabidka-podpory/obnoveni-emailove-konzultace",
     thankYou: {
       heading: "Děkujeme, že pokračuješ s námi!",

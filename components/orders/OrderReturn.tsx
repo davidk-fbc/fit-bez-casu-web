@@ -169,7 +169,7 @@ export function OrderReturn() {
         role="status"
         aria-live="polite"
       >
-        <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">Zjišťujeme stav platby…</p>
+        <p className="text-base leading-relaxed text-[var(--color-text-muted)]">Zjišťujeme stav platby…</p>
       </div>
     );
   }
@@ -198,7 +198,7 @@ export function OrderReturn() {
           </span>
           Platba je potvrzená
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
+        <p className="mt-2 text-base leading-relaxed text-[var(--color-text-muted)]">
           Objednávka je zaplacená. Co bude následovat, najdeš hned pod tímhle rámečkem.
         </p>
       </div>
@@ -218,7 +218,7 @@ export function OrderReturn() {
           </span>
           Platbu ještě čekáme
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
+        <p className="mt-2 text-base leading-relaxed text-[var(--color-text-muted)]">
           Pokyny k platbě máš v e-mailu. U karty to bývá otázka chvilky, u převodu až po připsání na účet.
           Jakmile platba dorazí, pokračujeme krokem níž.
         </p>
@@ -232,7 +232,7 @@ export function OrderReturn() {
       role="status"
       aria-live="polite"
     >
-      <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
+      <p className="text-base leading-relaxed text-[var(--color-text-muted)]">
         U platby kartou bývá potvrzení otázkou chvilky, u převodu až po připsání částky na účet. Co bude
         následovat, najdeš hned pod tímhle rámečkem.
       </p>

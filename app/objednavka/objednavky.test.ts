@@ -90,7 +90,12 @@ test("OBJEDNAVKA 2: katalog je jediný zdroj pravdy a sám si neodporuje", () =>
     assert.match(product.slug, /^[a-z0-9-]+$/, `${product.slug}: slug patří do adresy`);
     assert.ok(product.price > 0, `${product.slug}: cena je kladná`);
     assert.equal(product.currency, "CZK");
-    assert.ok(product.name.length > 0 && product.orderNote.length > 0);
+    assert.ok(product.name.length > 0, `${product.slug}: produkt se jmenuje`);
+    // Věta pod názvem je od 23. 12. 2026 nepovinná - rozbor jídelníčku ji
+    // nemá. Prázdný řetězec ale ne: to by byl odstavec bez obsahu.
+    if (product.orderNote !== undefined) {
+      assert.ok(product.orderNote.length > 0, `${product.slug}: prázdná věta pod názvem na stránku nepatří`);
+    }
     assert.ok(product.thankYou.nextSteps.length > 0, `${product.slug}: děkovací stránka říká, co bude dál`);
     // Formulář se skládá z klíče, nikdy se nepíše ručně podruhé.
     assert.equal(simpleShopFormUrl(product), `https://form.simpleshop.cz/${product.formKey}/buy/`);
@@ -397,4 +402,85 @@ test("OBJEDNAVKA 13: každá placená služba má na prodejní stránce vlastní
 
   // A ten cíl je opravdu ve výčtu CtaTarget, ne jen řetězec v komponentě.
   assert.match(code(CTA), /\| "four_week_renewal";/);
+});
+
+test("OBJEDNAVKA 14: žádná objednávka osobní podpory nemá pod názvem větu a nezůstalo po ní prázdné místo", () => {
+  // 23. 12. 2026: ze všech tří objednávek osobní podpory zmizela věta,
+  // která slibovala doručení po OBJEDNÁNÍ, zatímco prodejní i děkovací
+  // stránka ho váží na ZAPLACENÍ.
+  //
+  // Hlídá se pravidlo, ne výčet: větu pod názvem nesmí mít ŽÁDNÁ služba
+  // osobní podpory, takže i služba přidaná později musí být jednotná,
+  // nebo tenhle test spadne.
+  const osobniPodpora = ORDERABLE_PRODUCTS.filter((product) => product.category === "osobni-podpora");
+  for (const slug of ["osobni-rozbor-jidelnicku", "4tydenni-podpora", "obnova-4tydenni-podpory"]) {
+    assert.ok(
+      osobniPodpora.some((product) => product.slug === slug),
+      `${slug} patří do osobní podpory`,
+    );
+  }
+  for (const sluzba of osobniPodpora) {
+    assert.equal(sluzba.orderNote, undefined, `${sluzba.slug} nemá větu pod názvem`);
+  }
+  // Zdroják bez komentářů: vysvětlivky výš ty věty citují, a citace není
+  // text na stránce.
+  for (const veta of [
+    "Po objednávce ti pošleme vstupní dotazník",
+    "Po objednávce ti pošleme informace k zahájení spolupráce",
+    "Po objednávce ti pošleme potvrzení a informace k pokračování",
+  ]) assert.ok(!code(CATALOG).includes(veta), `ta věta se do katalogu nesmí vrátit: ${veta}`);
+
+  // Chybějící věta nesmí zůstat jako prázdný odstavec: šablona ho
+  // vykresluje jen tehdy, když nějakou větu opravdu dostane.
+  assert.match(SHELL, /\{note \? \(/, "odstavec stojí a padá s větou");
+  assert.match(SHELL, /\) : null\}/);
+  assert.ok(!/note \?\? ""/.test(code(SHELL)), "prázdný řetězec není náhrada za chybějící větu");
+
+  // Zbytek stránky zůstává: nadpis, název produktu i formulář.
+  assert.match(ORDER, /heading="Dokonči objednávku"/);
+  assert.match(ORDER, /product=\{product\.name\}/);
+  assert.match(ORDER, /note=\{product\.orderNote\}/);
+  assert.match(ORDER, /formKey=\{product\.formKey\}/);
+
+  // Kuchařka svoji větu má dál - úprava se jí zatím netýkala, a tím se
+  // zároveň ověřuje, že věta pod názvem jde pořád vykreslit.
+  const kucharka = findOrderableProduct("vanocni-kucharka");
+  assert.ok(kucharka, "vanocni-kucharka je v katalogu");
+  assert.ok(kucharka.orderNote && kucharka.orderNote.length > 0, "kuchařce věta pod názvem zůstává");
+});
+
+test("OBJEDNAVKA 15: děkovací stránka je čitelná - běžný text 16 px, nadpis a čísla kroků větší", () => {
+  // 23. 12. 2026: typografická úprava společné šablony všech čtyř
+  // děkovacích stránek. Žádné copy, žádná logika - jen velikost písma.
+  // Hlídá se pravidlo, ne počet: běžný text na téhle stránce nesmí
+  // zůstat na text-sm ani v jednom z obou souborů, ze kterých se skládá.
+  const RETURN_SRC = readSource("../../components/orders/OrderReturn.tsx");
+  for (const [jmeno, zdroj] of [
+    ["poděkování", THANKS],
+    ["rámeček se stavem platby", RETURN_SRC],
+  ] as const) {
+    assert.ok(!/text-sm leading-relaxed/.test(code(zdroj)), `${jmeno}: běžný text zůstal na text-sm`);
+    assert.match(code(zdroj), /text-base leading-relaxed/, `${jmeno}: běžný text má být text-base`);
+  }
+  // Tři běžné texty poděkování: krok, odstavec pod čárou, kontakt pod
+  // rámečkem. Čtyři v rámečku: jeden pro každý stav platby.
+  assert.equal((code(THANKS).match(/text-base leading-relaxed/g) ?? []).length, 3);
+  assert.equal((code(RETURN_SRC).match(/text-base leading-relaxed/g) ?? []).length, 4);
+
+  // Nadpis rámečku je větší než text pod ním.
+  assert.match(THANKS, /className="text-lg font-extrabold tracking-tight[^"]*">Co bude dál<\/h2>/);
+
+  // Číslo kroku: větší písmo i kolečko, aby v něm nesedělo natěsno.
+  assert.match(THANKS, /h-7 w-7 shrink-0[^"]*text-sm font-black/);
+  assert.ok(!/h-6 w-6[^"]*text-xs font-black/.test(code(THANKS)), "staré malé kolečko je pryč");
+
+  // Co se měnit nesmělo.
+  assert.match(SHELL, /text-3xl font-bold leading-\[1\.1\]/, "hlavní nadpis beze změny");
+  assert.match(SHELL, /mt-2 text-center text-lg font-semibold/, "název produktu beze změny");
+  assert.match(SHELL, /h-9 w-9 shrink-0/, "logo beze změny");
+  assert.match(THANKS, /rounded-full px-7 py-3 text-sm font-bold text-white/, "tlačítko zpět beze změny");
+  assert.match(ORDER_FOOTER, /text-center text-xs leading-relaxed/, "právní patička beze změny");
+
+  // A objednávkové stránky se téhle úpravy netýkaly.
+  assert.ok(!code(ORDER).includes("text-base leading-relaxed"), "objednávka zůstala, jak byla");
 });

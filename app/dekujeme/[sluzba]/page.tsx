@@ -78,28 +78,28 @@ export default async function ThankYouPage({ params }: { params: Promise<{ sluzb
           u služby, která si radu s hromadnou poštou nese ve svém textu,
           řekla dvakrát. */}
       <section className="mt-8 rounded-2xl border border-[var(--color-border-light)] bg-white p-6">
-        <h2 className="text-base font-extrabold tracking-tight text-[var(--color-text)]">Co bude dál</h2>
-        <ol className="mt-4 space-y-3">
+        <h2 className="text-lg font-extrabold tracking-tight text-[var(--color-text)]">Co bude dál</h2>
+        <ol className="mt-4 space-y-4">
           {product.thankYou.nextSteps.map((step, index) => (
             <li key={step} className="flex gap-3">
               <span
                 aria-hidden="true"
-                className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-xs font-black text-[var(--color-accent-purple)]"
+                className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-muted)] text-sm font-black text-[var(--color-accent-purple)]"
               >
                 {index + 1}
               </span>
-              <span className="min-w-0 text-sm leading-relaxed text-[var(--color-text-muted)]">{step}</span>
+              <span className="min-w-0 text-base leading-relaxed text-[var(--color-text-muted)]">{step}</span>
             </li>
           ))}
         </ol>
         {product.thankYou.emailNote ? (
-          <p className="mt-5 border-t border-[var(--color-border-light)] pt-4 text-sm leading-relaxed text-[var(--color-text-muted)]">
+          <p className="mt-5 border-t border-[var(--color-border-light)] pt-4 text-base leading-relaxed text-[var(--color-text-muted)]">
             {product.thankYou.emailNote}
           </p>
         ) : null}
       </section>
 
-      <p className="mt-5 text-center text-sm leading-relaxed text-[var(--color-text-muted)]">
+      <p className="mt-5 text-center text-base leading-relaxed text-[var(--color-text-muted)]">
         Kdyby cokoli nedorazilo nebo nesedělo, napiš nám na{" "}
         <a
           href="mailto:podpora@fitbezcasu.cz"
