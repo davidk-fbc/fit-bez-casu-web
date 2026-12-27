@@ -77,12 +77,12 @@ vymyšlený: je to přesně to, co nasazený procesor u každého nákupu dělá
 
 | Co | Kde | Pozn. |
 | --- | --- | --- |
-| Testovací objednávka podle scénáře | SimpleShop | postup a očekávané výsledky v 22 |
-| `sql-etapa-7/04-po-testovaci-objednavce-jeden-dotaz.sql` | Supabase | až po testovací objednávce |
-| Vypnout TEST režim a ověřit ho u všech čtyř produktů | SimpleShop | bod R1 |
+| Vypnout TEST režim u 153111 a 153112, ověřit 153110 a 164538 | SimpleShop | bod R1; zvenčí se ověřit nedá |
+| Rozhodnout o smazání testovacího klienta (zůstal bez služby) | administrace | smazání je možné a bezpečné, viz 21, oddíl 8 |
 | Export objednávek od 7. 12. | SimpleShop | z dřívějších etap |
 | Ruční úprava e-mailu č. 19, rozhodnutí o odkazu na WhatsApp | Systeme.io | z dřívějších etap |
 | Aktivace připravených e-mailů | Systeme.io | podle tvého rozhodnutí ručně |
+| Označit neplatnou druhou uloženou hodnotu `CRON_SECRET` | VPS | ať příště nestojí hodinu hledání |
 
 Kroky „NOVÝ NÁVRH 01" (6438075, 6438222, 6438232) **neaktivovat** — jsou to
 nehotové návrhy a 6438223 je doslovný duplikát aktivního kroku (14).

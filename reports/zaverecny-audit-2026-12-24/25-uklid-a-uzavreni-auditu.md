@@ -164,7 +164,7 @@ z jeho vlastních dat (24, oddíl 11).
 | Ruční úprava e-mailu č. 19, rozhodnutí o odkazu na WhatsApp | z dřívějších etap |
 | Ruční aktivace připravených vzdělávacích e-mailů | tvoje rozhodnutí |
 | Označit neplatnou druhou uloženou hodnotu `CRON_SECRET` | ať příště nehledáš hodinu |
-| Rozhodnout o pushnutí dokumentace auditu na `main` | commit je hotový, nevypushovaný |
+| Rozhodnout o smazání testovacího klienta (zůstal bez služby) | smazání je možné a bezpečné (21, oddíl 8) |
 
 Kroky „NOVÝ NÁVRH 01" (6438075, 6438222, 6438232) **neaktivovat**.
 

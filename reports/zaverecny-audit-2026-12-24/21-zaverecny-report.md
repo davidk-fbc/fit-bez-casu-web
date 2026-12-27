@@ -130,7 +130,7 @@ Jediné, co návrat neumí vzít zpět, jsou už odeslané e-maily.
   commit `ea344ac`.
 * Identifikátory skutečných zákaznických objednávek jsou v dokumentaci
   nahrazené pseudonymy (25, oddíl I).
-* `fit-bez-casu-web` — pracovní strom **čistý**; dokumenty tohohle auditu
+* `fit-bez-casu-web` — pracovní strom **čistý** a shodný s originem; dokumenty tohohle auditu
   jsou zařazené do repozitáře jedním commitem na `main`, který zatím **není
   vypushovaný**. Push spustí ve Vercelu produkční nasazení webu, i když se
   dokumenty do sestavení nepromítají.
@@ -188,3 +188,17 @@ důvod `test_data_deleted`), a kdyby na něj některá ještě vedla, smazání
 klienta by skončilo chybou `client_delete_conflict` místo toho, aby událost
 strhlo s sebou. Funkce maže výhradně poznámky, úkoly, odkazy a řádek klienta;
 nad tabulkou událostí jen drží zámek.
+
+### Produkce a repozitáře k uzavření
+
+| Co | Stav |
+| --- | --- |
+| `admin-fit-bez-casu` | pracovní strom **čistý**, shodný s originem |
+| `fit-bez-casu-web` | pracovní strom **čistý**, dokumentace auditu **vypushovaná** na `main` běžným posunem bez přepisu historie |
+| web.fitbezcasu.cz | odpovídá **200** |
+| admin.fitbezcasu.cz | nepřihlášeně **200 na `/login`**, tedy brána drží |
+| Plánovač na VPS | časovač **aktivní**, poslední běh v řádu desítek sekund, další do pěti minut |
+
+Co z toho ověřit nejde: **které sestavení Vercel nasadil**. Push spustil
+produkční nasazení webu, ale přístup do Vercelu nemám, takže jeho dokončení
+dokládá jen to, že web dál odpovídá. Dokumenty se do sestavení nepromítají.
