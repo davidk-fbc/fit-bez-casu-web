@@ -202,3 +202,18 @@ nad tabulkou událostí jen drží zámek.
 Co z toho ověřit nejde: **které sestavení Vercel nasadil**. Push spustil
 produkční nasazení webu, ale přístup do Vercelu nemám, takže jeho dokončení
 dokládá jen to, že web dál odpovídá. Dokumenty se do sestavení nepromítají.
+
+### Kontrola objednávek od 7. 12.
+
+Porovnáním seznamu prodejů ve SimpleShopu s oběma evidencemi (26) vyšlo, že
+po 7. 12. **neexistuje zákaznická objednávka Fit bez času, která by někde
+chyběla**. Jediný skutečný nákup v tom období je kuchařka ze 7. 12. a ta je
+v měření doručená do GA4 i Mety; všech sedm dalších dokladů jsou naše
+testovací objednávky, všechny dohledané v administraci. Zbytek seznamu patří
+Hraváriu nebo jde o majitelovy vlastní nákupy.
+
+Výhrada: rozdělení stojí na částkách, protože seznam prodejů nezobrazuje
+produkt. Uzavře ji až sloupec s produktem nebo export (26, oddíl 5).
+
+Při té kontrole se opravilo dřívější tvrzení dokumentů 18 a 24: obnova
+z 22. 12. nebyla zákaznická, byl to testovací doklad TEST00007.

@@ -60,7 +60,7 @@ odečtem a musel ho potvrdit majitel ve Vercelu.
 | Systeme.io | Karta „Konfigurace systeme.io" v administraci, živé volání API v 10:26 | Všechny tři štítky nalezeny pod přesnými názvy (`zakaznik-osobni-rozbor`, `zakaznik-4-tydny-podpory`, `zakaznik-obnova-4-tydny-podpory`). |
 | Administrace — přehled | Přihlášený odečet stránky `/integrations/simpleshop-systeme` | Vykresluje se. **12 událostí**, všechny `Dokončeno` — sedí s počtem ze zálohy. |
 | Administrace — nová karta | Tamtéž | „Nic nečeká na zásah — žádná objednávka není rozpracovaná a žádná uvítací zpráva nečeká na dořešení." |
-| Administrace — detail | Událost zákaznické obnovy z 22. 12. | Nové pole **UVÍTACÍ E-MAIL: „Mimo evidenci (před přímým doručováním)"** = stav `legacy`. Časová osa i ostatní pole beze změny. |
+| Administrace — detail | Událost testovací obnovy z 22. 12. (TEST00007) | Nové pole **UVÍTACÍ E-MAIL: „Mimo evidenci (před přímým doručováním)"** = stav `legacy`. Časová osa i ostatní pole beze změny. |
 | Nepřihlášený přístup | `/` a `/integrations/simpleshop-systeme` | `307 → /login`, tedy beze změny. |
 | Cron `meta-sync` | `GET` bez tokenu | `401` jako dřív, `POST` → `405`. Denní synchronizace Mety nedotčena. |
 

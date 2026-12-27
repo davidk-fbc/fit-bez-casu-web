@@ -113,8 +113,8 @@ Je to záměr — administrace si nedovolí vymyslet období podpory, na které
 nenavazuje nic doloženého. Stojí ale za vědomí, že **uzavírání týdnů je
 tím pádem podmínkou prodeje obnovy**, ne jen evidencí.
 
-Zákaznická obnova z 22. 12. prošla jako **Dokončeno**, takže u té
-klientky uzavřené týdny byly.
+Testovací obnova z 22. 12. (TEST00007) prošla jako **Dokončeno**, takže
+u toho testovacího klienta uzavřené týdny byly.
 
 ## 5. Dokončení testu ve správném pořadí
 
